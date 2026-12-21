@@ -39,3 +39,9 @@ medirse y se conservan como **NO VERIFICADO**.
    cambio porcentual usa el valor absoluto del período anterior como divisor y
    no rechaza importes negativos. El cálculo puede procesarlos; no se verificó
    qué restricciones de datos hacen posible ese caso en producción.
+
+5. **Authorizer JWT nulo.** `claims.FromHTTPAPI` desreferencia
+   `RequestContext.Authorizer.JWT` sin comprobar si alguno es nulo. En una
+   petición GET sin ese contexto la Lambda entra en pánico en vez de devolver
+   una respuesta de autorización. El usuario aprobó responder `401
+   UNAUTHORIZED`; la corrección se valida junto con la normalización de `apigw`.

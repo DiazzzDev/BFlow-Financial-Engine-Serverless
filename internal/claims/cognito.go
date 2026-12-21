@@ -13,7 +13,11 @@ type Cognito struct {
 }
 
 func FromHTTPAPI(request events.APIGatewayV2HTTPRequest) (Cognito, error) {
-	return FromJWTClaims(request.RequestContext.Authorizer.JWT.Claims)
+	authorizer := request.RequestContext.Authorizer
+	if authorizer == nil || authorizer.JWT == nil {
+		return Cognito{}, fmt.Errorf("Cognito JWT authorizer context is missing")
+	}
+	return FromJWTClaims(authorizer.JWT.Claims)
 }
 
 func FromJWTClaims(values map[string]string) (Cognito, error) {

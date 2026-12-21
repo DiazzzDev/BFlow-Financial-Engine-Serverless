@@ -13,7 +13,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
-	"github.com/diazzzdev/bflow-serverless/internal/claims"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
@@ -46,18 +46,13 @@ func NewHandler(db authz.Queryer, domain Domain, logger *slog.Logger) *Handler {
 }
 
 func (h *Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
-	path := request.RawPath
-	if path == "" {
-		path = request.RequestContext.HTTP.Path
-	}
-	if path == "" {
-		path = "/"
-	}
-	if request.RequestContext.HTTP.Method != http.MethodGet {
+	normalized := apigw.Normalize(request)
+	path := normalized.Path
+	if normalized.Method != http.MethodGet {
 		return h.writeError(http.StatusMethodNotAllowed, "Method not allowed", path, "")
 	}
 
-	cognito, err := claims.FromHTTPAPI(request)
+	cognito, err := normalized.CognitoClaims()
 	if err != nil {
 		return h.writeError(http.StatusUnauthorized, "Unauthorized", path, "UNAUTHORIZED")
 	}
@@ -300,14 +295,7 @@ func (h *Handler) internalError(path, operation string, err error) (events.APIGa
 }
 
 func requestQuery(request events.APIGatewayV2HTTPRequest) (url.Values, error) {
-	if request.RawQueryString != "" {
-		return url.ParseQuery(request.RawQueryString)
-	}
-	values := make(url.Values, len(request.QueryStringParameters))
-	for key, value := range request.QueryStringParameters {
-		values.Set(key, value)
-	}
-	return values, nil
+	return apigw.Normalize(request).QueryValues()
 }
 
 func walletRoute(path string) (authz.ReadOperation, string, bool) {
