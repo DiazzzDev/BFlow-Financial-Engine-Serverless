@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -41,15 +42,6 @@ const (
 	NotificationsUnread    ReadOperation = "notifications.unread-count"
 )
 
-type QueryRower interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}
-
-type Queryer interface {
-	QueryRower
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}
-
 func RequiresActiveAccount(operation ReadOperation) bool {
 	switch operation {
 	case DashboardBalance, DashboardAverages, DashboardRecent,
@@ -63,7 +55,7 @@ func RequiresActiveAccount(operation ReadOperation) bool {
 	}
 }
 
-func ResolveUserID(ctx context.Context, db QueryRower, subject string, operation ReadOperation) (string, error) {
+func ResolveUserID(ctx context.Context, db pg.QueryRower, subject string, operation ReadOperation) (string, error) {
 	if subject == "" {
 		return "", fmt.Errorf("Cognito subject is required")
 	}
@@ -86,7 +78,7 @@ func ResolveUserID(ctx context.Context, db QueryRower, subject string, operation
 	return userID, nil
 }
 
-func WalletIDs(ctx context.Context, db Queryer, userID string) ([]pgtype.UUID, error) {
+func WalletIDs(ctx context.Context, db pg.Queryer, userID string) ([]pgtype.UUID, error) {
 	rows, err := db.Query(ctx, `
 		SELECT wallet_id
 		FROM wallet_users
@@ -111,7 +103,7 @@ func WalletIDs(ctx context.Context, db Queryer, userID string) ([]pgtype.UUID, e
 	return walletIDs, nil
 }
 
-func RequireWalletMember(ctx context.Context, db QueryRower, userID, walletID string) error {
+func RequireWalletMember(ctx context.Context, db pg.QueryRower, userID, walletID string) error {
 	var exists bool
 	err := db.QueryRow(ctx, `
 		SELECT EXISTS (
@@ -130,7 +122,7 @@ func RequireWalletMember(ctx context.Context, db QueryRower, userID, walletID st
 	return nil
 }
 
-func RequireBudgetOwner(ctx context.Context, db QueryRower, userID, budgetID string) error {
+func RequireBudgetOwner(ctx context.Context, db pg.QueryRower, userID, budgetID string) error {
 	var exists bool
 	err := db.QueryRow(ctx, `
 		SELECT EXISTS (

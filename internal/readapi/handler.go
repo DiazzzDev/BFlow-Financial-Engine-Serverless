@@ -17,6 +17,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -33,12 +34,12 @@ const (
 )
 
 type Handler struct {
-	db     authz.Queryer
+	db     pg.Queryer
 	domain Domain
 	logger *slog.Logger
 }
 
-func NewHandler(db authz.Queryer, domain Domain, logger *slog.Logger) *Handler {
+func NewHandler(db pg.Queryer, domain Domain, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}

@@ -7,8 +7,8 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
-	"github.com/diazzzdev/bflow-serverless/internal/db"
 	"github.com/diazzzdev/bflow-serverless/internal/logging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/diazzzdev/bflow-serverless/internal/secrets"
 )
 
@@ -28,12 +28,12 @@ func Start(domain Domain) error {
 	if err != nil {
 		return fmt.Errorf("resolve database connection secret: %w", err)
 	}
-	pool, err := db.Open(ctx, dsn)
+	pool, err := pg.Open(ctx, dsn)
 	if err != nil {
 		return fmt.Errorf("open Postgres pool: %w", err)
 	}
+	defer pool.Close()
 	handler := NewHandler(pool, domain, logger)
 	lambda.Start(handler.Handle)
-	pool.Close()
 	return nil
 }
