@@ -14,10 +14,10 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
-	"github.com/diazzzdev/bflow-serverless/internal/response"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -242,7 +242,7 @@ func (h *Handler) unreadNotificationCount(ctx context.Context, path, userID stri
 }
 
 func (h *Handler) success(path, message string, data any) (events.APIGatewayV2HTTPResponse, error) {
-	return response.JSON(http.StatusOK, response.Success(message, data, path))
+	return httpx.JSON(http.StatusOK, httpx.Success(message, data, path))
 }
 
 func (h *Handler) successLocalized(path, key string, data any, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
@@ -286,7 +286,7 @@ func (h *Handler) badRequest(path string, cause error) (events.APIGatewayV2HTTPR
 }
 
 func (h *Handler) writeError(status int, message, path, code string) (events.APIGatewayV2HTTPResponse, error) {
-	return response.JSON(status, response.Error(message, path, code))
+	return httpx.JSON(status, httpx.Failure(message, path, code))
 }
 
 func (h *Handler) internalError(path, operation string, err error) (events.APIGatewayV2HTTPResponse, error) {

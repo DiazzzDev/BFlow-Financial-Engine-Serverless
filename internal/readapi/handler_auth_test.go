@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/response"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
 func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
@@ -24,7 +24,7 @@ func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
 	if result.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("Handle() status = %d, want %d", result.StatusCode, http.StatusUnauthorized)
 	}
-	var envelope response.Envelope
+	var envelope httpx.Envelope
 	if err := json.Unmarshal([]byte(result.Body), &envelope); err != nil {
 		t.Fatalf("decode response envelope: %v", err)
 	}
