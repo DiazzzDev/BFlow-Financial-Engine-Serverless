@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -32,32 +33,32 @@ type dashboardAveragesResponse struct {
 }
 
 type recentActivityResponse struct {
-	ID            string        `json:"id"`
-	Type          string        `json:"type"`
-	Name          string        `json:"name"`
-	Description   *string       `json:"description"`
-	Date          string        `json:"date"`
-	CreatedAt     instantTime   `json:"createdAt"`
-	Amount        decimalNumber `json:"amount"`
-	Currency      string        `json:"currency"`
-	WalletName    string        `json:"walletName"`
-	Source        *string       `json:"source"`
-	CategoryIcon  *string       `json:"categoryIcon"`
-	CategoryColor *string       `json:"categoryColor"`
+	ID            string            `json:"id"`
+	Type          string            `json:"type"`
+	Name          string            `json:"name"`
+	Description   *string           `json:"description"`
+	Date          string            `json:"date"`
+	CreatedAt     timex.InstantTime `json:"createdAt"`
+	Amount        decimalNumber     `json:"amount"`
+	Currency      string            `json:"currency"`
+	WalletName    string            `json:"walletName"`
+	Source        *string           `json:"source"`
+	CategoryIcon  *string           `json:"categoryIcon"`
+	CategoryColor *string           `json:"categoryColor"`
 }
 
 type budgetHealthResponse struct {
-	ID           string        `json:"id"`
-	DisplayName  string        `json:"displayName"`
-	UpdatedAt    instantTime   `json:"updatedAt"`
-	Status       string        `json:"status"`
-	Currency     string        `json:"currency"`
-	BudgetLimit  decimalNumber `json:"budgetLimit"`
-	Spent        decimalNumber `json:"spent"`
-	Remaining    decimalNumber `json:"remaining"`
-	Percentage   int           `json:"percentage"`
-	WalletName   *string       `json:"walletName"`
-	CategoryName *string       `json:"categoryName"`
+	ID           string            `json:"id"`
+	DisplayName  string            `json:"displayName"`
+	UpdatedAt    timex.InstantTime `json:"updatedAt"`
+	Status       string            `json:"status"`
+	Currency     string            `json:"currency"`
+	BudgetLimit  decimalNumber     `json:"budgetLimit"`
+	Spent        decimalNumber     `json:"spent"`
+	Remaining    decimalNumber     `json:"remaining"`
+	Percentage   int               `json:"percentage"`
+	WalletName   *string           `json:"walletName"`
+	CategoryName *string           `json:"categoryName"`
 }
 
 func (h *Handler) dashboardRoute(ctx context.Context, path string, request events.APIGatewayV2HTTPRequest, subject string) (events.APIGatewayV2HTTPResponse, error, bool) {
@@ -346,7 +347,7 @@ func (h *Handler) dashboardBudgetsHealth(ctx context.Context, path, userID strin
 			displayName = *row.CategoryName
 		}
 		items = append(items, budgetHealthResponse{
-			ID: row.ID, DisplayName: displayName, UpdatedAt: instantTime(row.UpdatedAt),
+			ID: row.ID, DisplayName: displayName, UpdatedAt: timex.InstantTime(row.UpdatedAt),
 			Status: budget.Status, Currency: row.Currency,
 			BudgetLimit: budget.BudgetLimit, Spent: budget.Spent,
 			Remaining: budget.Remaining, Percentage: budget.Percentage,
@@ -382,24 +383,20 @@ func (h *Handler) dashboardDateTotal(ctx context.Context, table, alias string, a
 }
 
 func businessMonthRange() (string, string, error) {
-	location, err := time.LoadLocation("America/El_Salvador")
+	location, err := timex.LoadBusinessLocation()
 	if err != nil {
 		return "", "", err
 	}
-	now := time.Now().In(location)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
-	start := today.AddDate(0, 0, 1-today.Day())
+	start, today := timex.BusinessMonthRange(time.Now(), location)
 	return start.Format("2006-01-02"), today.Format("2006-01-02"), nil
 }
 
 func yearAndMonthRanges() (*time.Location, time.Time, time.Time, error) {
-	location, err := time.LoadLocation("America/El_Salvador")
+	location, err := timex.LoadBusinessLocation()
 	if err != nil {
 		return nil, time.Time{}, time.Time{}, err
 	}
-	now := time.Now().In(location)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
-	start := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, location)
+	start, today := timex.BusinessMonthRange(time.Now(), location)
 	return location, start, today, nil
 }
 

@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
 func (h *Handler) budgetDetail(ctx context.Context, path, userID string, row budgetRow, base budgetResponse) (budgetDetailResponse, error) {
-	location, err := time.LoadLocation("America/El_Salvador")
+	location, err := timex.LoadBusinessLocation()
 	if err != nil {
 		return budgetDetailResponse{}, fmt.Errorf("load business timezone: %w", err)
 	}

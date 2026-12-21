@@ -13,30 +13,31 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type transactionResponse struct {
-	ID                    string        `json:"id"`
-	Type                  string        `json:"type"`
-	Title                 string        `json:"title"`
-	Description           *string       `json:"description"`
-	Amount                decimalNumber `json:"amount"`
-	Date                  instantTime   `json:"date"`
-	WalletID              string        `json:"walletId"`
-	WalletName            string        `json:"walletName"`
-	CounterpartWalletID   *string       `json:"counterpartWalletId"`
-	CounterpartWalletName *string       `json:"counterpartWalletName"`
-	CategoryID            *string       `json:"categoryId"`
-	CategoryName          *string       `json:"categoryName"`
-	CategoryIcon          *string       `json:"categoryIcon"`
-	CategoryColor         *string       `json:"categoryColor"`
-	ContributorID         string        `json:"contributorId"`
-	ContributorName       *string       `json:"contributorName"`
-	ContributorEmail      *string       `json:"contributorEmail"`
-	ContributorPictureURL *string       `json:"contributorPictureUrl"`
-	Status                *string       `json:"status"`
-	Source                *string       `json:"source"`
+	ID                    string            `json:"id"`
+	Type                  string            `json:"type"`
+	Title                 string            `json:"title"`
+	Description           *string           `json:"description"`
+	Amount                decimalNumber     `json:"amount"`
+	Date                  timex.InstantTime `json:"date"`
+	WalletID              string            `json:"walletId"`
+	WalletName            string            `json:"walletName"`
+	CounterpartWalletID   *string           `json:"counterpartWalletId"`
+	CounterpartWalletName *string           `json:"counterpartWalletName"`
+	CategoryID            *string           `json:"categoryId"`
+	CategoryName          *string           `json:"categoryName"`
+	CategoryIcon          *string           `json:"categoryIcon"`
+	CategoryColor         *string           `json:"categoryColor"`
+	ContributorID         string            `json:"contributorId"`
+	ContributorName       *string           `json:"contributorName"`
+	ContributorEmail      *string           `json:"contributorEmail"`
+	ContributorPictureURL *string           `json:"contributorPictureUrl"`
+	Status                *string           `json:"status"`
+	Source                *string           `json:"source"`
 }
 
 func (h *Handler) transactionRoute(ctx context.Context, path string, request events.APIGatewayV2HTTPRequest, subject string) (events.APIGatewayV2HTTPResponse, error, bool) {

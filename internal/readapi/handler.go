@@ -16,6 +16,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/claims"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/diazzzdev/bflow-serverless/internal/response"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -188,13 +189,13 @@ type categoryResponse struct {
 }
 
 type notificationResponse struct {
-	ID          string      `json:"id"`
-	Title       string      `json:"title"`
-	Message     string      `json:"message"`
-	Type        string      `json:"type"`
-	Read        *bool       `json:"read"`
-	CreatedAt   instantTime `json:"createdAt"`
-	ReferenceID *string     `json:"referenceId"`
+	ID          string            `json:"id"`
+	Title       string            `json:"title"`
+	Message     string            `json:"message"`
+	Type        string            `json:"type"`
+	Read        *bool             `json:"read"`
+	CreatedAt   timex.InstantTime `json:"createdAt"`
+	ReferenceID *string           `json:"referenceId"`
 }
 
 func (h *Handler) listNotifications(ctx context.Context, path, userID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {

@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -18,73 +19,73 @@ import (
 type decimalNumber = money.Decimal
 
 type walletResponse struct {
-	ID           string        `json:"id"`
-	Name         string        `json:"name"`
-	Description  string        `json:"description"`
-	Currency     string        `json:"currency"`
-	Balance      decimalNumber `json:"balance"`
-	InitialValue decimalNumber `json:"initialValue"`
-	CreatedAt    instantTime   `json:"createdAt"`
-	UpdatedAt    *instantTime  `json:"updatedAt"`
-	Role         string        `json:"role"`
-	Default      bool          `json:"defaultWallet"`
-	MemberCount  int32         `json:"memberCount"`
+	ID           string             `json:"id"`
+	Name         string             `json:"name"`
+	Description  string             `json:"description"`
+	Currency     string             `json:"currency"`
+	Balance      decimalNumber      `json:"balance"`
+	InitialValue decimalNumber      `json:"initialValue"`
+	CreatedAt    timex.InstantTime  `json:"createdAt"`
+	UpdatedAt    *timex.InstantTime `json:"updatedAt"`
+	Role         string             `json:"role"`
+	Default      bool               `json:"defaultWallet"`
+	MemberCount  int32              `json:"memberCount"`
 }
 
 type walletMemberResponse struct {
-	ID         string      `json:"id"`
-	Email      string      `json:"email"`
-	Name       *string     `json:"name"`
-	PictureURL *string     `json:"pictureUrl"`
-	Role       string      `json:"role"`
-	JoinedAt   instantTime `json:"joinedAt"`
+	ID         string            `json:"id"`
+	Email      string            `json:"email"`
+	Name       *string           `json:"name"`
+	PictureURL *string           `json:"pictureUrl"`
+	Role       string            `json:"role"`
+	JoinedAt   timex.InstantTime `json:"joinedAt"`
 }
 
 type expenseSummaryResponse struct {
-	ID                     string        `json:"id"`
-	Title                  string        `json:"title"`
-	Description            *string       `json:"description"`
-	Amount                 decimalNumber `json:"amount"`
-	Date                   string        `json:"date"`
-	Category               any           `json:"category"`
-	Recurring              *bool         `json:"recurring"`
-	WalletID               string        `json:"walletId"`
-	WalletName             string        `json:"walletName"`
-	ContributorID          string        `json:"contributorId"`
-	ContributorName        string        `json:"contributorName"`
-	Source                 any           `json:"source"`
-	CreatedAt              instantTime   `json:"createdAt"`
-	EditCount              any           `json:"editCount"`
-	CategorizationChanges  any           `json:"categorizationChanges"`
-	ConfidenceScore        any           `json:"confidenceScore"`
-	RecurrencePattern      any           `json:"recurrencePattern"`
-	RecurringTransactionID any           `json:"recurringTransactionId"`
-	ReceiptFileID          any           `json:"receiptFileId"`
+	ID                     string            `json:"id"`
+	Title                  string            `json:"title"`
+	Description            *string           `json:"description"`
+	Amount                 decimalNumber     `json:"amount"`
+	Date                   string            `json:"date"`
+	Category               any               `json:"category"`
+	Recurring              *bool             `json:"recurring"`
+	WalletID               string            `json:"walletId"`
+	WalletName             string            `json:"walletName"`
+	ContributorID          string            `json:"contributorId"`
+	ContributorName        string            `json:"contributorName"`
+	Source                 any               `json:"source"`
+	CreatedAt              timex.InstantTime `json:"createdAt"`
+	EditCount              any               `json:"editCount"`
+	CategorizationChanges  any               `json:"categorizationChanges"`
+	ConfidenceScore        any               `json:"confidenceScore"`
+	RecurrencePattern      any               `json:"recurrencePattern"`
+	RecurringTransactionID any               `json:"recurringTransactionId"`
+	ReceiptFileID          any               `json:"receiptFileId"`
 }
 
 type incomeSummaryResponse struct {
-	ID                     string        `json:"id"`
-	Title                  string        `json:"title"`
-	Description            *string       `json:"description"`
-	Amount                 decimalNumber `json:"amount"`
-	Date                   string        `json:"date"`
-	Category               any           `json:"category"`
-	WalletID               string        `json:"walletId"`
-	WalletName             string        `json:"walletName"`
-	ContributorID          string        `json:"contributorId"`
-	ContributorName        string        `json:"contributorName"`
-	Source                 any           `json:"source"`
-	CreatedAt              instantTime   `json:"createdAt"`
-	EditCount              any           `json:"editCount"`
-	CategorizationChanges  any           `json:"categorizationChanges"`
-	ConfidenceScore        any           `json:"confidenceScore"`
-	Recurring              *bool         `json:"recurring"`
-	RecurrencePattern      any           `json:"recurrencePattern"`
-	RecurringTransactionID any           `json:"recurringTransactionId"`
+	ID                     string            `json:"id"`
+	Title                  string            `json:"title"`
+	Description            *string           `json:"description"`
+	Amount                 decimalNumber     `json:"amount"`
+	Date                   string            `json:"date"`
+	Category               any               `json:"category"`
+	WalletID               string            `json:"walletId"`
+	WalletName             string            `json:"walletName"`
+	ContributorID          string            `json:"contributorId"`
+	ContributorName        string            `json:"contributorName"`
+	Source                 any               `json:"source"`
+	CreatedAt              timex.InstantTime `json:"createdAt"`
+	EditCount              any               `json:"editCount"`
+	CategorizationChanges  any               `json:"categorizationChanges"`
+	ConfidenceScore        any               `json:"confidenceScore"`
+	Recurring              *bool             `json:"recurring"`
+	RecurrencePattern      any               `json:"recurrencePattern"`
+	RecurringTransactionID any               `json:"recurringTransactionId"`
 }
 
 type walletInfoResponse struct {
-	LastActivity         *instantTime              `json:"lastActivity"`
+	LastActivity         *timex.InstantTime        `json:"lastActivity"`
 	HighestExpense       *string                   `json:"highestExpense"`
 	HighestExpenseAmount *decimalNumber            `json:"highestExpenseAmount"`
 	ExpensesThisMonth    decimalNumber             `json:"expensesThisMonth"`
@@ -175,7 +176,7 @@ func (h *Handler) listWallets(ctx context.Context, path, userID string, values u
 			return h.internalError(path, "scan wallet", err)
 		}
 		if updatedAt.Valid {
-			value := instantTime(updatedAt.Time)
+			value := timex.InstantTime(updatedAt.Time)
 			item.UpdatedAt = &value
 		}
 		items = append(items, item)
@@ -209,7 +210,7 @@ func (h *Handler) walletDetail(ctx context.Context, path, userID, walletID strin
 		return h.internalError(path, "load authorized wallet", err)
 	}
 	if updatedAt.Valid {
-		value := instantTime(updatedAt.Time)
+		value := timex.InstantTime(updatedAt.Time)
 		item.UpdatedAt = &value
 	}
 	return h.successLocalized(path, "wallet.retrieved", item, headers)
@@ -367,13 +368,13 @@ func (h *Handler) walletIncomes(ctx context.Context, path, userID, walletID stri
 }
 
 func (h *Handler) walletInfo(ctx context.Context, path, userID, walletID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	location, err := time.LoadLocation("America/El_Salvador")
+	location, err := timex.LoadBusinessLocation()
 	if err != nil {
 		return h.internalError(path, "load business timezone", err)
 	}
-	today := time.Now().In(location)
-	firstDay := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, location)
-	lastDay := firstDay.AddDate(0, 1, -1)
+	now := time.Now()
+	today := now.In(location)
+	firstDay, lastDay := timex.CalendarMonthRange(now, location)
 
 	var item walletInfoResponse
 	var lastActivity pgtype.Timestamptz
@@ -416,7 +417,7 @@ func (h *Handler) walletInfo(ctx context.Context, path, userID, walletID string,
 		return h.internalError(path, "query wallet information", err)
 	}
 	if lastActivity.Valid {
-		value := instantTime(lastActivity.Time)
+		value := timex.InstantTime(lastActivity.Time)
 		item.LastActivity = &value
 	}
 	if highestExpense.Valid {

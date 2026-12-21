@@ -14,48 +14,49 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type budgetResponse struct {
-	ID                string        `json:"id"`
-	WalletID          *string       `json:"walletId"`
-	WalletName        *string       `json:"walletName"`
-	CategoryID        *string       `json:"categoryId"`
-	CategoryName      *string       `json:"categoryName"`
-	Scope             string        `json:"scope"`
-	Period            string        `json:"period"`
-	StartDate         string        `json:"startDate"`
-	BudgetLimit       decimalNumber `json:"budgetLimit"`
-	Spent             decimalNumber `json:"spent"`
-	Remaining         decimalNumber `json:"remaining"`
-	Percentage        int           `json:"percentage"`
-	Status            string        `json:"status"`
-	ThresholdWarning  int           `json:"thresholdWarning"`
-	ThresholdCritical int           `json:"thresholdCritical"`
-	CreatedAt         instantTime   `json:"createdAt"`
-	UpdatedAt         instantTime   `json:"updatedAt"`
+	ID                string            `json:"id"`
+	WalletID          *string           `json:"walletId"`
+	WalletName        *string           `json:"walletName"`
+	CategoryID        *string           `json:"categoryId"`
+	CategoryName      *string           `json:"categoryName"`
+	Scope             string            `json:"scope"`
+	Period            string            `json:"period"`
+	StartDate         string            `json:"startDate"`
+	BudgetLimit       decimalNumber     `json:"budgetLimit"`
+	Spent             decimalNumber     `json:"spent"`
+	Remaining         decimalNumber     `json:"remaining"`
+	Percentage        int               `json:"percentage"`
+	Status            string            `json:"status"`
+	ThresholdWarning  int               `json:"thresholdWarning"`
+	ThresholdCritical int               `json:"thresholdCritical"`
+	CreatedAt         timex.InstantTime `json:"createdAt"`
+	UpdatedAt         timex.InstantTime `json:"updatedAt"`
 }
 
 type budgetListResponse struct {
-	ID                string         `json:"id"`
-	WalletID          *string        `json:"walletId"`
-	WalletName        *string        `json:"walletName"`
-	CategoryID        *string        `json:"categoryId"`
-	CategoryName      *string        `json:"categoryName"`
-	Scope             string         `json:"scope"`
-	Period            string         `json:"period"`
-	StartDate         string         `json:"startDate"`
-	BudgetLimit       decimalNumber  `json:"budgetLimit"`
-	Spent             *decimalNumber `json:"spent"`
-	Remaining         *decimalNumber `json:"remaining"`
-	Percentage        *int           `json:"percentage"`
-	Status            string         `json:"status"`
-	ThresholdWarning  int            `json:"thresholdWarning"`
-	ThresholdCritical int            `json:"thresholdCritical"`
-	CreatedAt         instantTime    `json:"createdAt"`
-	UpdatedAt         instantTime    `json:"updatedAt"`
+	ID                string            `json:"id"`
+	WalletID          *string           `json:"walletId"`
+	WalletName        *string           `json:"walletName"`
+	CategoryID        *string           `json:"categoryId"`
+	CategoryName      *string           `json:"categoryName"`
+	Scope             string            `json:"scope"`
+	Period            string            `json:"period"`
+	StartDate         string            `json:"startDate"`
+	BudgetLimit       decimalNumber     `json:"budgetLimit"`
+	Spent             *decimalNumber    `json:"spent"`
+	Remaining         *decimalNumber    `json:"remaining"`
+	Percentage        *int              `json:"percentage"`
+	Status            string            `json:"status"`
+	ThresholdWarning  int               `json:"thresholdWarning"`
+	ThresholdCritical int               `json:"thresholdCritical"`
+	CreatedAt         timex.InstantTime `json:"createdAt"`
+	UpdatedAt         timex.InstantTime `json:"updatedAt"`
 }
 
 type budgetDetailResponse struct {
@@ -381,7 +382,7 @@ func budgetMetadata(row budgetRow) budgetListResponse {
 		Scope: row.Scope, Period: row.Period, StartDate: row.StartDate,
 		BudgetLimit: row.Amount, Status: row.LastAlertStatus,
 		ThresholdWarning: row.ThresholdWarning, ThresholdCritical: row.ThresholdCritical,
-		CreatedAt: instantTime(row.CreatedAt), UpdatedAt: instantTime(row.UpdatedAt),
+		CreatedAt: timex.InstantTime(row.CreatedAt), UpdatedAt: timex.InstantTime(row.UpdatedAt),
 	}
 }
 
@@ -420,8 +421,8 @@ func calculateBudget(row budgetRow) (budgetResponse, error) {
 		BudgetLimit: row.Amount, Spent: row.Spent,
 		Remaining: decimalNumber(remaining.FloatString(2)), Percentage: percentage,
 		Status: status, ThresholdWarning: row.ThresholdWarning,
-		ThresholdCritical: row.ThresholdCritical, CreatedAt: instantTime(row.CreatedAt),
-		UpdatedAt: instantTime(row.UpdatedAt),
+		ThresholdCritical: row.ThresholdCritical, CreatedAt: timex.InstantTime(row.CreatedAt),
+		UpdatedAt: timex.InstantTime(row.UpdatedAt),
 	}, nil
 }
 

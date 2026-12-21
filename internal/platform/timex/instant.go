@@ -1,4 +1,4 @@
-package readapi
+package timex
 
 import (
 	"database/sql"
@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-type instantTime time.Time
+type InstantTime time.Time
 
-func (value instantTime) MarshalJSON() ([]byte, error) {
+func (value InstantTime) MarshalJSON() ([]byte, error) {
 	instant := time.Time(value).UTC()
 	nanoseconds := instant.Nanosecond()
 	layout := "2006-01-02T15:04:05Z"
@@ -25,28 +25,28 @@ func (value instantTime) MarshalJSON() ([]byte, error) {
 	return json.Marshal(instant.Format(layout))
 }
 
-func (value *instantTime) Scan(source any) error {
+func (value *InstantTime) Scan(source any) error {
 	switch typed := source.(type) {
 	case time.Time:
-		*value = instantTime(typed)
+		*value = InstantTime(typed)
 		return nil
 	case string:
 		parsed, err := time.Parse(time.RFC3339Nano, typed)
 		if err != nil {
 			return fmt.Errorf("parse PostgreSQL instant: %w", err)
 		}
-		*value = instantTime(parsed)
+		*value = InstantTime(parsed)
 		return nil
 	case []byte:
 		parsed, err := time.Parse(time.RFC3339Nano, string(typed))
 		if err != nil {
 			return fmt.Errorf("parse PostgreSQL instant: %w", err)
 		}
-		*value = instantTime(parsed)
+		*value = InstantTime(parsed)
 		return nil
 	default:
 		return fmt.Errorf("cannot scan PostgreSQL instant from %T", source)
 	}
 }
 
-var _ sql.Scanner = (*instantTime)(nil)
+var _ sql.Scanner = (*InstantTime)(nil)
