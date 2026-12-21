@@ -3,6 +3,10 @@ package wallets
 import (
 	"errors"
 	"fmt"
+
+	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
 var ErrWalletNotAccessible = errors.New("wallet is not accessible")
@@ -49,7 +53,6 @@ type accessStage int
 
 const (
 	resolveUserStage accessStage = iota
-	validateWalletStage
 	checkWalletMembershipStage
 )
 
@@ -64,4 +67,55 @@ func (err *accessError) Error() string {
 
 func (err *accessError) Unwrap() error {
 	return err.cause
+}
+
+func walletError(fallback string) apigw.ErrorMapper {
+	return func(err error) error {
+		var apiError *httpx.APIError
+		if errors.As(err, &apiError) {
+			return err
+		}
+		var accessErr *accessError
+		if errors.As(err, &accessErr) {
+			return mapWalletAccessError(accessErr)
+		}
+		var validationErr *apigw.ValidationError
+		if errors.As(err, &validationErr) {
+			return httpx.BadRequestError(err)
+		}
+		if errors.Is(err, ErrWalletNotAccessible) {
+			return fmt.Errorf("%w: %w", httpx.ErrWalletDenied, err)
+		}
+		var sortErr *invalidSortError
+		if errors.As(err, &sortErr) {
+			return httpx.BadRequestError(err)
+		}
+		var operationErr *operationError
+		if errors.As(err, &operationErr) {
+			return httpx.InternalError(operationErr.operation, err)
+		}
+		var repositoryErr *repositoryError
+		if errors.As(err, &repositoryErr) {
+			return httpx.InternalError(repositoryErr.operation, err)
+		}
+		if errors.Is(err, authz.ErrUserNotFound) || errors.Is(err, authz.ErrAccountNotActive) {
+			return err
+		}
+		return httpx.InternalError(fallback, err)
+	}
+}
+
+func mapWalletAccessError(err *accessError) error {
+	switch err.stage {
+	case resolveUserStage:
+		if errors.Is(err.cause, authz.ErrUserNotFound) || errors.Is(err.cause, authz.ErrAccountNotActive) {
+			return err.cause
+		}
+		return httpx.InternalError("resolve read authorization", err.cause)
+	default:
+		if errors.Is(err.cause, authz.ErrWalletMembership) {
+			return fmt.Errorf("%w: %w", httpx.ErrWalletDenied, err.cause)
+		}
+		return httpx.InternalError("check wallet membership", err.cause)
+	}
 }
