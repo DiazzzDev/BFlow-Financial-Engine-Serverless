@@ -2,7 +2,6 @@ package readapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math/big"
 	"net/url"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -61,66 +59,7 @@ type budgetHealthResponse struct {
 	CategoryName *string           `json:"categoryName"`
 }
 
-func (h *Handler) dashboardRoute(ctx context.Context, path string, request events.APIGatewayV2HTTPRequest, subject string) (events.APIGatewayV2HTTPResponse, error, bool) {
-	var operation authz.ReadOperation
-	switch path {
-	case "/api/v1/dashboard/balance":
-		operation = authz.DashboardBalance
-	case "/api/v1/dashboard/averages":
-		operation = authz.DashboardAverages
-	case "/api/v1/dashboard/recent-activity":
-		operation = authz.DashboardRecent
-	case "/api/v1/dashboard/budgets-health":
-		operation = authz.DashboardBudgetsHealth
-	default:
-		return events.APIGatewayV2HTTPResponse{}, nil, false
-	}
-	userID, err := authz.ResolveUserID(ctx, h.db, subject, operation)
-	if err != nil {
-		response, responseErr := h.writeAuthzError(err, path, request.Headers)
-		return response, responseErr, true
-	}
-	switch operation {
-	case authz.DashboardBalance:
-		values, queryErr := requestQuery(request)
-		if queryErr != nil {
-			response, responseErr := h.badRequest(path, queryErr)
-			return response, responseErr, true
-		}
-		response, responseErr := h.dashboardBalance(ctx, path, userID, values, request.Headers)
-		return response, responseErr, true
-	case authz.DashboardAverages:
-		response, responseErr := h.dashboardAverages(ctx, path, userID, request.Headers)
-		return response, responseErr, true
-	case authz.DashboardRecent:
-		values, queryErr := requestQuery(request)
-		if queryErr != nil {
-			response, responseErr := h.badRequest(path, queryErr)
-			return response, responseErr, true
-		}
-		response, responseErr := h.dashboardRecent(ctx, path, userID, values, request.Headers)
-		return response, responseErr, true
-	case authz.DashboardBudgetsHealth:
-		response, responseErr := h.dashboardBudgetsHealth(ctx, path, userID, request.Headers)
-		return response, responseErr, true
-	default:
-		return events.APIGatewayV2HTTPResponse{}, nil, false
-	}
-}
-
-func (h *Handler) dashboardBalance(ctx context.Context, path, userID string, values url.Values, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	walletID, err := optionalUUID(values.Get("walletId"), "walletId")
-	if err != nil {
-		return h.badRequest(path, err)
-	}
-	if walletID != nil {
-		if err := authz.RequireWalletMember(ctx, h.db, userID, *walletID); err != nil {
-			if errors.Is(err, authz.ErrWalletMembership) {
-				return h.walletDenied(path, headers, true)
-			}
-			return h.internalError(path, "check dashboard wallet membership", err)
-		}
-	}
+func (h *Handler) dashboardBalance(ctx context.Context, path, userID string, walletID *string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
 	var total decimalNumber
 	if err := h.db.QueryRow(ctx, `
 		SELECT COALESCE(SUM(w.balance), 0)::text

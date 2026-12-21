@@ -4,14 +4,13 @@ import (
 	"context"
 	"fmt"
 	"math/big"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -38,75 +37,6 @@ type transactionResponse struct {
 	ContributorPictureURL *string           `json:"contributorPictureUrl"`
 	Status                *string           `json:"status"`
 	Source                *string           `json:"source"`
-}
-
-func (h *Handler) transactionRoute(ctx context.Context, path string, request events.APIGatewayV2HTTPRequest, subject string) (events.APIGatewayV2HTTPResponse, error, bool) {
-	var operation authz.ReadOperation
-	var walletID string
-	global := false
-	matched := false
-	if path == "/api/v1/transactions" {
-		operation = authz.TransactionsGlobal
-		global = true
-		matched = true
-	} else {
-		walletID, matched = transactionWalletRoute(path)
-		if !matched {
-			return events.APIGatewayV2HTTPResponse{}, nil, false
-		}
-		operation = authz.TransactionsWallet
-	}
-
-	userID, err := authz.ResolveUserID(ctx, h.db, subject, operation)
-	if err != nil {
-		response, responseErr := h.writeAuthzError(err, path, request.Headers)
-		return response, responseErr, true
-	}
-	if !global {
-		if !validUUID(walletID) {
-			response, responseErr := h.badRequest(path, fmt.Errorf("wallet id must be a UUID"))
-			return response, responseErr, true
-		}
-		if err := authz.RequireWalletMember(ctx, h.db, userID, walletID); err != nil {
-			if err == authz.ErrWalletMembership {
-				response, responseErr := h.writeError(
-					http.StatusForbidden,
-					"User does not have access to this wallet",
-					path,
-					"FORBIDDEN",
-				)
-				return response, responseErr, true
-			}
-			response, responseErr := h.internalError(path, "check transaction wallet membership", err)
-			return response, responseErr, true
-		}
-	}
-
-	values, err := requestQuery(request)
-	if err != nil {
-		response, responseErr := h.badRequest(path, err)
-		return response, responseErr, true
-	}
-	page, err := paging.ParseRequest(values)
-	if err != nil {
-		response, responseErr := h.badRequest(path, err)
-		return response, responseErr, true
-	}
-	response, err := h.listTransactions(ctx, path, userID, walletID, global, page, values, request.Headers)
-	return response, err, true
-}
-
-func transactionWalletRoute(path string) (string, bool) {
-	const prefix = "/api/v1/wallets/"
-	const suffix = "/transactions"
-	if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) {
-		return "", false
-	}
-	walletID := strings.TrimSuffix(strings.TrimPrefix(path, prefix), suffix)
-	if walletID == "" || strings.Contains(walletID, "/") {
-		return "", false
-	}
-	return walletID, true
 }
 
 func (h *Handler) listTransactions(ctx context.Context, path, userID, walletID string, global bool, page paging.Request, values url.Values, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
@@ -149,7 +79,7 @@ func (h *Handler) listTransactions(ctx context.Context, path, userID, walletID s
 	var filterWalletID *string
 	if global && values.Get("filterWalletId") != "" {
 		value := values.Get("filterWalletId")
-		if !validUUID(value) {
+		if !apigw.ValidUUID(value) {
 			return h.badRequest(path, fmt.Errorf("filterWalletId must be a UUID"))
 		}
 		filterWalletID = &value
@@ -404,7 +334,7 @@ func uuidQueryList(values []string) ([]string, error) {
 			if item == "" {
 				continue
 			}
-			if !validUUID(item) {
+			if !apigw.ValidUUID(item) {
 				return nil, fmt.Errorf("query list contains an invalid UUID")
 			}
 			result = append(result, item)

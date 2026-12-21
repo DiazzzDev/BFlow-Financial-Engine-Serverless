@@ -5,13 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
@@ -452,7 +451,7 @@ func optionalUUID(value, name string) (*string, error) {
 	if value == "" {
 		return nil, nil
 	}
-	if !validUUID(value) {
+	if !apigw.ValidUUID(value) {
 		return nil, fmt.Errorf("%s must be a UUID", name)
 	}
 	return &value, nil
@@ -469,96 +468,4 @@ func optionalEnum(value string, accepted ...string) (*string, error) {
 		}
 	}
 	return nil, fmt.Errorf("invalid enum value")
-}
-
-func (h *Handler) budgetRoute(ctx context.Context, path string, request events.APIGatewayV2HTTPRequest, subject string) (events.APIGatewayV2HTTPResponse, error, bool) {
-	operation, resourceID, resourceKind, matched := parseBudgetRoute(path)
-	if !matched {
-		return events.APIGatewayV2HTTPResponse{}, nil, false
-	}
-	userID, err := authz.ResolveUserID(ctx, h.db, subject, operation)
-	if err != nil {
-		response, responseErr := h.writeAuthzError(err, path, request.Headers)
-		return response, responseErr, true
-	}
-	if resourceKind == "wallet" {
-		if !validUUID(resourceID) {
-			response, responseErr := h.badRequest(path, fmt.Errorf("wallet id must be a UUID"))
-			return response, responseErr, true
-		}
-		if err := authz.RequireWalletMember(ctx, h.db, userID, resourceID); err != nil {
-			if errors.Is(err, authz.ErrWalletMembership) {
-				response, responseErr := h.writeError(
-					http.StatusForbidden,
-					"You do not have access to this wallet",
-					path,
-					"WALLET_ACCESS_DENIED",
-				)
-				return response, responseErr, true
-			}
-			response, responseErr := h.internalError(path, "check budget wallet membership", err)
-			return response, responseErr, true
-		}
-		if operation == authz.BudgetsWallet {
-			response, responseErr := h.budgetsByWallet(ctx, path, userID, resourceID, request.Headers)
-			return response, responseErr, true
-		}
-		response, responseErr := h.budgetSummary(ctx, path, userID, resourceID, request.Headers)
-		return response, responseErr, true
-	}
-	if operation == authz.BudgetsList {
-		values, queryErr := requestQuery(request)
-		if queryErr != nil {
-			response, responseErr := h.badRequest(path, queryErr)
-			return response, responseErr, true
-		}
-		response, responseErr := h.listBudgets(ctx, path, userID, values, request.Headers)
-		return response, responseErr, true
-	}
-	if !validUUID(resourceID) {
-		response, responseErr := h.badRequest(path, fmt.Errorf("budget id must be a UUID"))
-		return response, responseErr, true
-	}
-	if err := authz.RequireBudgetOwner(ctx, h.db, userID, resourceID); err != nil {
-		if errors.Is(err, authz.ErrBudgetNotOwned) {
-			response, responseErr := h.writeError(404, "Budget not found", path, "RESOURCE_NOT_FOUND")
-			return response, responseErr, true
-		}
-		response, responseErr := h.internalError(path, "check budget ownership", err)
-		return response, responseErr, true
-	}
-	response, responseErr := h.budgetByID(ctx, path, userID, resourceID, operation == authz.BudgetDetail, request.Headers)
-	return response, responseErr, true
-}
-
-func parseBudgetRoute(path string) (authz.ReadOperation, string, string, bool) {
-	if path == "/api/v1/budgets" {
-		return authz.BudgetsList, "", "", true
-	}
-	const walletPrefix = "/api/v1/budgets/wallet/"
-	if strings.HasPrefix(path, walletPrefix) {
-		value := strings.TrimPrefix(path, walletPrefix)
-		if strings.HasSuffix(value, "/summary") {
-			return authz.BudgetWalletSummary, strings.TrimSuffix(value, "/summary"), "wallet", true
-		}
-		if !strings.Contains(value, "/") && value != "" {
-			return authz.BudgetsWallet, value, "wallet", true
-		}
-		return "", "", "", false
-	}
-	if !strings.HasPrefix(path, "/api/v1/budgets/") {
-		return "", "", "", false
-	}
-	parts := strings.Split(strings.TrimPrefix(path, "/api/v1/budgets/"), "/")
-	if len(parts) != 2 || parts[0] == "" {
-		return "", "", "", false
-	}
-	switch parts[1] {
-	case "detail":
-		return authz.BudgetDetail, parts[0], "budget", true
-	case "status":
-		return authz.BudgetStatus, parts[0], "budget", true
-	default:
-		return "", "", "", false
-	}
 }

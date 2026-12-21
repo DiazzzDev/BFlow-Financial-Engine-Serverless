@@ -15,7 +15,8 @@ func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
 		RawPath: "/api/v1/categories",
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
-			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodGet},
+			RouteKey: "GET /api/v1/categories",
+			HTTP:     events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodGet},
 		},
 	})
 	if err != nil {
@@ -30,6 +31,28 @@ func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
 	}
 	if envelope.Code != "UNAUTHORIZED" {
 		t.Fatalf("response code = %q, want UNAUTHORIZED", envelope.Code)
+	}
+}
+
+func TestHandleDispatchesUsingRouteKey(t *testing.T) {
+	handler := NewHandler(nil, CategoriesDomain, nil)
+	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
+		RawPath: "/api/v1/categories",
+		RequestContext: events.APIGatewayV2HTTPRequestContext{
+			RouteKey: "GET /api/v1/not-configured",
+			HTTP:     events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodGet},
+			Authorizer: &events.APIGatewayV2HTTPRequestContextAuthorizerDescription{
+				JWT: &events.APIGatewayV2HTTPRequestContextAuthorizerJWTDescription{
+					Claims: map[string]string{"sub": "subject-1", "token_use": "access"},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if result.StatusCode != http.StatusNotFound {
+		t.Fatalf("Handle() status = %d, want %d", result.StatusCode, http.StatusNotFound)
 	}
 }
 

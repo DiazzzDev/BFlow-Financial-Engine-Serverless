@@ -107,11 +107,14 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				"token_use": "access",
 				"client_id": clientID,
 			}
+			routeKey, pathParameters := readAPIRouteMetadata(test.path)
 			request := events.APIGatewayV2HTTPRequest{
 				RawPath:        test.path,
 				RawQueryString: test.query,
+				PathParameters: pathParameters,
 				Headers:        map[string]string{"accept-language": "en"},
 				RequestContext: events.APIGatewayV2HTTPRequestContext{
+					RouteKey: routeKey,
 					HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
 						Method: http.MethodGet,
 						Path:   test.path,
@@ -149,4 +152,43 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 			}
 		})
 	}
+}
+
+func readAPIRouteMetadata(path string) (string, map[string]string) {
+	switch path {
+	case "/api/v1/categories":
+		return "GET /api/v1/categories", nil
+	case "/api/v1/dashboard/balance", "/api/v1/dashboard/averages",
+		"/api/v1/dashboard/recent-activity", "/api/v1/dashboard/budgets-health",
+		"/api/v1/wallets", "/api/v1/transactions", "/api/v1/budgets",
+		"/api/v1/notifications", "/api/v1/notifications/unread-count":
+		return "GET " + path, nil
+	}
+
+	if strings.HasPrefix(path, "/api/v1/wallets/") && strings.HasSuffix(path, "/transactions") {
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/v1/wallets/"), "/transactions")
+		return "GET /api/v1/wallets/{walletId}/transactions", map[string]string{"walletId": id}
+	}
+	if strings.HasPrefix(path, "/api/v1/wallets/") {
+		parts := strings.Split(strings.TrimPrefix(path, "/api/v1/wallets/"), "/")
+		key := "GET /api/v1/wallets/{id}"
+		if len(parts) == 2 {
+			key += "/" + parts[1]
+		}
+		return key, map[string]string{"id": parts[0]}
+	}
+	if strings.HasPrefix(path, "/api/v1/budgets/wallet/") {
+		value := strings.TrimPrefix(path, "/api/v1/budgets/wallet/")
+		id := strings.TrimSuffix(value, "/summary")
+		key := "GET /api/v1/budgets/wallet/{walletId}"
+		if strings.HasSuffix(value, "/summary") {
+			key += "/summary"
+		}
+		return key, map[string]string{"walletId": id}
+	}
+	if strings.HasPrefix(path, "/api/v1/budgets/") {
+		parts := strings.Split(strings.TrimPrefix(path, "/api/v1/budgets/"), "/")
+		return "GET /api/v1/budgets/{id}/" + parts[1], map[string]string{"id": parts[0]}
+	}
+	return "", nil
 }

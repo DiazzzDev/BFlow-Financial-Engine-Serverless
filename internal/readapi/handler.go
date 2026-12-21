@@ -9,14 +9,12 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -48,100 +46,23 @@ func NewHandler(db pg.Queryer, domain Domain, logger *slog.Logger) *Handler {
 
 func (h *Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	normalized := apigw.Normalize(request)
-	path := normalized.Path
-	if normalized.Method != http.MethodGet {
-		return h.writeError(http.StatusMethodNotAllowed, "Method not allowed", path, "")
-	}
-
-	cognito, err := normalized.CognitoClaims()
+	identity, err := apigw.Chain(
+		apigw.RequireMethod(http.MethodGet),
+		apigw.RequireClaims(),
+	)(ctx, normalized, apigw.Identity{})
 	if err != nil {
-		return h.writeError(http.StatusUnauthorized, "Unauthorized", path, "UNAUTHORIZED")
+		if errors.Is(err, apigw.ErrMethodNotAllowed) {
+			return h.writeError(http.StatusMethodNotAllowed, "Method not allowed", normalized.Path, "")
+		}
+		return h.writeError(http.StatusUnauthorized, "Unauthorized", normalized.Path, "UNAUTHORIZED")
 	}
 
-	switch h.domain {
-	case CategoriesDomain:
-		if path == "/api/v1/categories" {
-			return h.listCategories(ctx, path, request.Headers)
-		}
-	case DashboardDomain:
-		dashboardResponse, dashboardErr, handled := h.dashboardRoute(ctx, path, request, cognito.Subject)
-		if handled {
-			return dashboardResponse, dashboardErr
-		}
-	case WalletsDomain:
-		operation, walletID, matched := walletRoute(path)
-		if !matched {
-			break
-		}
-		userID, resolveErr := authz.ResolveUserID(ctx, h.db, cognito.Subject, operation)
-		if resolveErr != nil {
-			return h.writeAuthzError(resolveErr, path, request.Headers)
-		}
-		if operation == authz.WalletList {
-			values, queryErr := requestQuery(request)
-			if queryErr != nil {
-				return h.badRequest(path, queryErr)
-			}
-			return h.listWallets(ctx, path, userID, values, request.Headers)
-		}
-		if !validUUID(walletID) {
-			return h.badRequest(path, fmt.Errorf("wallet id must be a UUID"))
-		}
-		if err := authz.RequireWalletMember(ctx, h.db, userID, walletID); err != nil {
-			if errors.Is(err, authz.ErrWalletMembership) {
-				return h.walletDenied(path, request.Headers, false)
-			}
-			return h.internalError(path, "check wallet membership", err)
-		}
-		switch operation {
-		case authz.WalletDetail:
-			return h.walletDetail(ctx, path, userID, walletID, request.Headers)
-		case authz.WalletMembers:
-			return h.walletMembers(ctx, path, userID, walletID, request.Headers)
-		case authz.WalletExpenses, authz.WalletIncomes:
-			values, queryErr := requestQuery(request)
-			if queryErr != nil {
-				return h.badRequest(path, queryErr)
-			}
-			page, pageErr := paging.ParseRequest(values)
-			if pageErr != nil {
-				return h.badRequest(path, pageErr)
-			}
-			if operation == authz.WalletExpenses {
-				return h.walletExpenses(ctx, path, userID, walletID, page, request.Headers)
-			}
-			return h.walletIncomes(ctx, path, userID, walletID, page, request.Headers)
-		case authz.WalletInfo:
-			return h.walletInfo(ctx, path, userID, walletID, request.Headers)
-		}
-	case TransactionsDomain:
-		transactionResponse, transactionErr, handled := h.transactionRoute(ctx, path, request, cognito.Subject)
-		if handled {
-			return transactionResponse, transactionErr
-		}
-	case BudgetsDomain:
-		budgetResponse, budgetErr, handled := h.budgetRoute(ctx, path, request, cognito.Subject)
-		if handled {
-			return budgetResponse, budgetErr
-		}
-	case NotificationsDomain:
-		operation := authz.NotificationsList
-		if path == "/api/v1/notifications/unread-count" {
-			operation = authz.NotificationsUnread
-		} else if path != "/api/v1/notifications" {
-			break
-		}
-		userID, resolveErr := authz.ResolveUserID(ctx, h.db, cognito.Subject, operation)
-		if resolveErr != nil {
-			return h.writeAuthzError(resolveErr, path, request.Headers)
-		}
-		if operation == authz.NotificationsUnread {
-			return h.unreadNotificationCount(ctx, path, userID, request.Headers)
-		}
-		return h.listNotifications(ctx, path, userID, request.Headers)
+	handler, ok := routeTables[h.domain][normalized.RouteKey]
+	if ok {
+		return handler(h, ctx, normalized, identity)
 	}
 
-	return h.writeError(http.StatusNotFound, "Endpoint not found", path, "RESOURCE_NOT_FOUND")
+	return h.writeError(http.StatusNotFound, "Endpoint not found", normalized.Path, "RESOURCE_NOT_FOUND")
 }
 
 func (h *Handler) listCategories(ctx context.Context, path string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
@@ -293,49 +214,6 @@ func (h *Handler) writeError(status int, message, path, code string) (events.API
 func (h *Handler) internalError(path, operation string, err error) (events.APIGatewayV2HTTPResponse, error) {
 	h.logger.Error("read API request failed", "domain", h.domain, "operation", operation, "path", path, "error", err)
 	return h.writeError(http.StatusInternalServerError, "Internal server error", path, "INTERNAL_SERVER_ERROR")
-}
-
-func requestQuery(request events.APIGatewayV2HTTPRequest) (url.Values, error) {
-	return apigw.Normalize(request).QueryValues()
-}
-
-func walletRoute(path string) (authz.ReadOperation, string, bool) {
-	if path == "/api/v1/wallets" {
-		return authz.WalletList, "", true
-	}
-	if !strings.HasPrefix(path, "/api/v1/wallets/") {
-		return "", "", false
-	}
-	parts := strings.Split(strings.TrimPrefix(path, "/api/v1/wallets/"), "/")
-	if len(parts) == 1 && parts[0] != "" {
-		return authz.WalletDetail, parts[0], true
-	}
-	if len(parts) != 2 || parts[0] == "" {
-		return "", "", false
-	}
-	operations := map[string]authz.ReadOperation{
-		"info":     authz.WalletInfo,
-		"expenses": authz.WalletExpenses,
-		"incomes":  authz.WalletIncomes,
-		"members":  authz.WalletMembers,
-	}
-	operation, ok := operations[parts[1]]
-	return operation, parts[0], ok
-}
-
-func validUUID(value string) bool {
-	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' {
-		return false
-	}
-	for i, r := range value {
-		if i == 8 || i == 13 || i == 18 || i == 23 {
-			continue
-		}
-		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
-			return false
-		}
-	}
-	return true
 }
 
 func queryInt(values url.Values, key string, fallback int) (int, error) {
