@@ -11,11 +11,11 @@ import (
 )
 
 func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
-	handler := NewHandler(nil, CategoriesDomain, nil)
+	handler := NewHandler(nil, WalletsDomain, nil)
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
-		RawPath: "/api/v1/categories",
+		RawPath: "/api/v1/wallets",
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
-			RouteKey: "GET /api/v1/categories",
+			RouteKey: "GET /api/v1/wallets",
 			HTTP:     events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodGet},
 		},
 	})
@@ -35,9 +35,9 @@ func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
 }
 
 func TestHandleDispatchesUsingRouteKey(t *testing.T) {
-	handler := NewHandler(nil, CategoriesDomain, nil)
+	handler := NewHandler(nil, WalletsDomain, nil)
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
-		RawPath: "/api/v1/categories",
+		RawPath: "/api/v1/wallets",
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			RouteKey: "GET /api/v1/not-configured",
 			HTTP:     events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodGet},
@@ -57,7 +57,7 @@ func TestHandleDispatchesUsingRouteKey(t *testing.T) {
 }
 
 func TestHandleChecksMethodBeforeReadingAuthorizer(t *testing.T) {
-	handler := NewHandler(nil, CategoriesDomain, nil)
+	handler := NewHandler(nil, WalletsDomain, nil)
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodPost},

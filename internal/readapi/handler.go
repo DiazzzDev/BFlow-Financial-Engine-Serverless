@@ -27,7 +27,6 @@ const (
 	WalletsDomain       Domain = "wallets"
 	TransactionsDomain  Domain = "transactions"
 	BudgetsDomain       Domain = "budgets"
-	CategoriesDomain    Domain = "categories"
 	NotificationsDomain Domain = "notifications"
 )
 
@@ -63,46 +62,6 @@ func (h *Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPReq
 	}
 
 	return h.writeError(http.StatusNotFound, "Endpoint not found", normalized.Path, "RESOURCE_NOT_FOUND")
-}
-
-func (h *Handler) listCategories(ctx context.Context, path string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	rows, err := h.db.Query(ctx, `
-		SELECT id::text, name, type, icon, color
-		FROM categories
-	`)
-	if err != nil {
-		return h.internalError(path, "query categories", err)
-	}
-	defer rows.Close()
-
-	categories := make([]categoryResponse, 0)
-	for rows.Next() {
-		var item categoryResponse
-		var icon, color pgtype.Text
-		if err := rows.Scan(&item.ID, &item.Name, &item.Type, &icon, &color); err != nil {
-			return h.internalError(path, "scan category", err)
-		}
-		if icon.Valid {
-			item.Icon = &icon.String
-		}
-		if color.Valid {
-			item.Color = &color.String
-		}
-		categories = append(categories, item)
-	}
-	if err := rows.Err(); err != nil {
-		return h.internalError(path, "iterate categories", err)
-	}
-
-	return h.successLocalized(path, "category.retrieved", categories, headers)
-}
-
-type categoryResponse struct {
-	ID    string  `json:"id"`
-	Name  string  `json:"name"`
-	Type  string  `json:"type"`
-	Icon  *string `json:"icon"`
-	Color *string `json:"color"`
 }
 
 type notificationResponse struct {

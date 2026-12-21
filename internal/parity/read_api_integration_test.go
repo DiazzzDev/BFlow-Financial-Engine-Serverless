@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/categories"
 	"github.com/diazzzdev/bflow-serverless/internal/readapi"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -46,7 +47,7 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		domain  readapi.Domain
 		subject string
 	}{
-		{name: "categories", path: "/api/v1/categories", domain: readapi.CategoriesDomain, subject: "parity-owner"},
+		{name: "categories", path: "/api/v1/categories", subject: "parity-owner"},
 		{name: "dashboard balance", path: "/api/v1/dashboard/balance", domain: readapi.DashboardDomain, subject: "parity-owner"},
 		{name: "dashboard balance wallet filter", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000201", domain: readapi.DashboardDomain, subject: "parity-owner"},
 		{name: "dashboard averages", path: "/api/v1/dashboard/averages", domain: readapi.DashboardDomain, subject: "parity-owner"},
@@ -126,8 +127,16 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 					},
 				},
 			}
-			handler := readapi.NewHandler(pool, test.domain, nil)
-			goResponse, err := handler.Handle(context.Background(), request)
+			var goResponse events.APIGatewayV2HTTPResponse
+			if test.name == "categories" {
+				repository := categories.NewRepository(pool)
+				service := categories.NewService(repository)
+				handler := categories.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else {
+				handler := readapi.NewHandler(pool, test.domain, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			}
 			if err != nil {
 				t.Fatalf("call Go handler: %v", err)
 			}

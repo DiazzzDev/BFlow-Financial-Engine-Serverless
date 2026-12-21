@@ -14,9 +14,6 @@ import (
 type routeHandler func(*Handler, context.Context, apigw.Request, apigw.Identity) (events.APIGatewayV2HTTPResponse, error)
 
 var routeTables = map[Domain]map[string]routeHandler{
-	CategoriesDomain: {
-		"GET /api/v1/categories": routeCategories,
-	},
 	DashboardDomain: {
 		"GET /api/v1/dashboard/balance":         dashboardRouteHandler(authz.DashboardBalance),
 		"GET /api/v1/dashboard/averages":        dashboardRouteHandler(authz.DashboardAverages),
@@ -46,10 +43,6 @@ var routeTables = map[Domain]map[string]routeHandler{
 		"GET /api/v1/notifications":              notificationRouteHandler(authz.NotificationsList),
 		"GET /api/v1/notifications/unread-count": notificationRouteHandler(authz.NotificationsUnread),
 	},
-}
-
-func routeCategories(h *Handler, ctx context.Context, request apigw.Request, _ apigw.Identity) (events.APIGatewayV2HTTPResponse, error) {
-	return h.listCategories(ctx, request.Path, request.Headers)
 }
 
 func dashboardRouteHandler(operation authz.ReadOperation) routeHandler {

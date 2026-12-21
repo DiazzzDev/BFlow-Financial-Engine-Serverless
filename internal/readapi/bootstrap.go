@@ -7,9 +7,9 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
-	"github.com/diazzzdev/bflow-serverless/internal/logging"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/logging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
-	"github.com/diazzzdev/bflow-serverless/internal/secrets"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/secrets"
 )
 
 func Start(domain Domain) error {
