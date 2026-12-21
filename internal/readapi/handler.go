@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/claims"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/response"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -104,7 +105,7 @@ func (h *Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPReq
 			if queryErr != nil {
 				return h.badRequest(path, queryErr)
 			}
-			page, pageErr := parsePageRequest(values)
+			page, pageErr := paging.ParseRequest(values)
 			if pageErr != nil {
 				return h.badRequest(path, pageErr)
 			}

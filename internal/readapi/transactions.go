@@ -12,6 +12,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -85,7 +86,7 @@ func (h *Handler) transactionRoute(ctx context.Context, path string, request eve
 		response, responseErr := h.badRequest(path, err)
 		return response, responseErr, true
 	}
-	page, err := parsePageRequest(values)
+	page, err := paging.ParseRequest(values)
 	if err != nil {
 		response, responseErr := h.badRequest(path, err)
 		return response, responseErr, true
@@ -107,7 +108,7 @@ func transactionWalletRoute(path string) (string, bool) {
 	return walletID, true
 }
 
-func (h *Handler) listTransactions(ctx context.Context, path, userID, walletID string, global bool, page pageRequest, values url.Values, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
+func (h *Handler) listTransactions(ctx context.Context, path, userID, walletID string, global bool, page paging.Request, values url.Values, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
 	query := strings.TrimSpace(values.Get("query"))
 	var transactionType *string
 	if value := values.Get("type"); value != "" {
@@ -366,7 +367,7 @@ func (h *Handler) listTransactions(ctx context.Context, path, userID, walletID s
 	if err := rows.Err(); err != nil {
 		return h.internalError(path, "iterate transaction history", err)
 	}
-	return h.successLocalized(path, transactionMessageKey(global), pageResult(items, total, len(items), page), headers)
+	return h.successLocalized(path, transactionMessageKey(global), paging.NewResponse(items, total, len(items), page), headers)
 }
 
 func transactionMessageKey(global bool) string {
@@ -376,7 +377,7 @@ func transactionMessageKey(global bool) string {
 	return "transactionHistory.wallet.retrieved"
 }
 
-func transactionSort(orders []sortOrder) (string, string) {
+func transactionSort(orders []paging.SortOrder) (string, string) {
 	if len(orders) == 0 {
 		return "txn_date", "DESC"
 	}

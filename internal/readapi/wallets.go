@@ -10,6 +10,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -100,7 +101,7 @@ type upcomingTransactionItem struct {
 }
 
 func (h *Handler) listWallets(ctx context.Context, path, userID string, values url.Values, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	page, err := parsePageRequest(values)
+	page, err := paging.ParseRequest(values)
 	if err != nil {
 		return h.badRequest(path, err)
 	}
@@ -143,7 +144,7 @@ func (h *Handler) listWallets(ctx context.Context, path, userID string, values u
 		return h.internalError(path, "count user wallets", err)
 	}
 
-	order, err := sqlOrder(page.Sort, map[string]string{
+	order, err := paging.SQLOrder(page.Sort, map[string]string{
 		"id": "w.id", "name": "w.name", "description": "w.description",
 		"currency": "w.currency", "balance": "w.balance",
 		"initialvalue": "w.initial_value", "createdat": "w.created_at",
@@ -182,7 +183,7 @@ func (h *Handler) listWallets(ctx context.Context, path, userID string, values u
 	if err := rows.Err(); err != nil {
 		return h.internalError(path, "iterate wallets", err)
 	}
-	data := pageResult(items, total, len(items), page)
+	data := paging.NewResponse(items, total, len(items), page)
 	return h.successLocalized(path, "wallet.list.retrieved", data, headers)
 }
 
@@ -251,7 +252,7 @@ func (h *Handler) walletMembers(ctx context.Context, path, userID, walletID stri
 	return h.successLocalized(path, "wallet.members.retrieved", items, headers)
 }
 
-func (h *Handler) walletExpenses(ctx context.Context, path, userID, walletID string, page pageRequest, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
+func (h *Handler) walletExpenses(ctx context.Context, path, userID, walletID string, page paging.Request, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
 	var total int64
 	if err := h.db.QueryRow(ctx, `
 		SELECT count(*) FROM expenses e
@@ -263,7 +264,7 @@ func (h *Handler) walletExpenses(ctx context.Context, path, userID, walletID str
 	`, walletID, userID).Scan(&total); err != nil {
 		return h.internalError(path, "count wallet expenses", err)
 	}
-	order, err := sqlOrder(page.Sort, transactionEntitySortColumns("e"))
+	order, err := paging.SQLOrder(page.Sort, transactionEntitySortColumns("e"))
 	if err != nil {
 		return h.badRequest(path, err)
 	}
@@ -305,10 +306,10 @@ func (h *Handler) walletExpenses(ctx context.Context, path, userID, walletID str
 	if err := rows.Err(); err != nil {
 		return h.internalError(path, "iterate wallet expenses", err)
 	}
-	return h.successLocalized(path, "wallet.expenses.retrieved", pageResult(items, total, len(items), page), headers)
+	return h.successLocalized(path, "wallet.expenses.retrieved", paging.NewResponse(items, total, len(items), page), headers)
 }
 
-func (h *Handler) walletIncomes(ctx context.Context, path, userID, walletID string, page pageRequest, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
+func (h *Handler) walletIncomes(ctx context.Context, path, userID, walletID string, page paging.Request, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
 	var total int64
 	if err := h.db.QueryRow(ctx, `
 		SELECT count(*) FROM incomes i
@@ -320,7 +321,7 @@ func (h *Handler) walletIncomes(ctx context.Context, path, userID, walletID stri
 	`, walletID, userID).Scan(&total); err != nil {
 		return h.internalError(path, "count wallet incomes", err)
 	}
-	order, err := sqlOrder(page.Sort, transactionEntitySortColumns("i"))
+	order, err := paging.SQLOrder(page.Sort, transactionEntitySortColumns("i"))
 	if err != nil {
 		return h.badRequest(path, err)
 	}
@@ -362,7 +363,7 @@ func (h *Handler) walletIncomes(ctx context.Context, path, userID, walletID stri
 	if err := rows.Err(); err != nil {
 		return h.internalError(path, "iterate wallet incomes", err)
 	}
-	return h.successLocalized(path, "wallet.incomes.retrieved", pageResult(items, total, len(items), page), headers)
+	return h.successLocalized(path, "wallet.incomes.retrieved", paging.NewResponse(items, total, len(items), page), headers)
 }
 
 func (h *Handler) walletInfo(ctx context.Context, path, userID, walletID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
@@ -475,25 +476,6 @@ func transactionEntitySortColumns(alias string) map[string]string {
 		"recurring":             alias + ".recurring",
 		"recurrencepattern":     alias + ".recurrence_pattern",
 	}
-}
-
-func sqlOrder(orders []sortOrder, columns map[string]string) (string, error) {
-	if len(orders) == 0 {
-		return "", nil
-	}
-	parts := make([]string, 0, len(orders))
-	for _, order := range orders {
-		column, ok := columns[strings.ToLower(order.Property)]
-		if !ok {
-			return "", fmt.Errorf("unsupported sort property %q", order.Property)
-		}
-		direction := "DESC"
-		if order.Ascending {
-			direction = "ASC"
-		}
-		parts = append(parts, column+" "+direction)
-	}
-	return " ORDER BY " + strings.Join(parts, ", "), nil
 }
 
 func numericText(value any) (string, error) {

@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -178,7 +179,7 @@ const budgetListRowSelect = `
 `
 
 func (h *Handler) listBudgets(ctx context.Context, path, userID string, values url.Values, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	page, err := parsePageRequest(values)
+	page, err := paging.ParseRequest(values)
 	if err != nil {
 		return h.badRequest(path, err)
 	}
@@ -219,7 +220,7 @@ func (h *Handler) listBudgets(ctx context.Context, path, userID string, values u
 	if err := h.db.QueryRow(ctx, "SELECT count(*) FROM budgets b LEFT JOIN wallets w ON w.id=b.wallet_id LEFT JOIN categories c ON c.id=b.category_id "+filter, args...).Scan(&total); err != nil {
 		return h.internalError(path, "count user budgets", err)
 	}
-	order, err := sqlOrder(page.Sort, budgetSortColumns())
+	order, err := paging.SQLOrder(page.Sort, budgetSortColumns())
 	if err != nil {
 		return h.badRequest(path, err)
 	}
@@ -240,7 +241,7 @@ func (h *Handler) listBudgets(ctx context.Context, path, userID string, values u
 	if err := rows.Err(); err != nil {
 		return h.internalError(path, "iterate user budgets", err)
 	}
-	return h.successLocalized(path, "budget.list.retrieved", pageResult(items, total, len(items), page), headers)
+	return h.successLocalized(path, "budget.list.retrieved", paging.NewResponse(items, total, len(items), page), headers)
 }
 
 func (h *Handler) budgetsByWallet(ctx context.Context, path, userID, walletID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
