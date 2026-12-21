@@ -39,10 +39,6 @@ var routeTables = map[Domain]map[string]routeHandler{
 		"GET /api/v1/budgets/{id}/status":               budgetRouteHandler(authz.BudgetStatus, "id"),
 		"GET /api/v1/budgets/wallet/{walletId}/summary": budgetRouteHandler(authz.BudgetWalletSummary, "walletId"),
 	},
-	NotificationsDomain: {
-		"GET /api/v1/notifications":              notificationRouteHandler(authz.NotificationsList),
-		"GET /api/v1/notifications/unread-count": notificationRouteHandler(authz.NotificationsUnread),
-	},
 }
 
 func dashboardRouteHandler(operation authz.ReadOperation) routeHandler {
@@ -234,19 +230,6 @@ func (h *Handler) budgetIDRoute(ctx context.Context, request apigw.Request, iden
 		return h.internalError(request.Path, "check budget ownership", err)
 	}
 	return h.budgetByID(ctx, request.Path, identity.UserID, identity.PathID, operation == authz.BudgetDetail, request.Headers)
-}
-
-func notificationRouteHandler(operation authz.ReadOperation) routeHandler {
-	return func(h *Handler, ctx context.Context, request apigw.Request, identity apigw.Identity) (events.APIGatewayV2HTTPResponse, error) {
-		identity, err := h.resolveUser(ctx, request, identity, operation)
-		if err != nil {
-			return h.writeAuthzError(err, request.Path, request.Headers)
-		}
-		if operation == authz.NotificationsUnread {
-			return h.unreadNotificationCount(ctx, request.Path, identity.UserID, request.Headers)
-		}
-		return h.listNotifications(ctx, request.Path, identity.UserID, request.Headers)
-	}
 }
 
 func (h *Handler) resolveUser(ctx context.Context, request apigw.Request, identity apigw.Identity, operation authz.ReadOperation) (apigw.Identity, error) {

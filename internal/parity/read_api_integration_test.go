@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/categories"
+	"github.com/diazzzdev/bflow-serverless/internal/notifications"
 	"github.com/diazzzdev/bflow-serverless/internal/readapi"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -77,8 +79,8 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		{name: "budget status absent", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000799/status", domain: readapi.BudgetsDomain, subject: "parity-owner"},
 		{name: "wallet budgets unauthorized", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000202", domain: readapi.BudgetsDomain, subject: "parity-owner"},
 		{name: "wallet budgets absent", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000299", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "notifications", path: "/api/v1/notifications", domain: readapi.NotificationsDomain, subject: "parity-owner"},
-		{name: "notification unread count", path: "/api/v1/notifications/unread-count", domain: readapi.NotificationsDomain, subject: "parity-owner"},
+		{name: "notifications", path: "/api/v1/notifications", subject: "parity-owner"},
+		{name: "notification unread count", path: "/api/v1/notifications/unread-count", subject: "parity-owner"},
 	}
 
 	for _, test := range tests {
@@ -132,6 +134,14 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				repository := categories.NewRepository(pool)
 				service := categories.NewService(repository)
 				handler := categories.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else if strings.HasPrefix(test.path, "/api/v1/notifications") {
+				repository := notifications.NewRepository(pool)
+				resolveUser := func(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {
+					return authz.ResolveUserID(ctx, pool, subject, operation)
+				}
+				service := notifications.NewService(repository, resolveUser)
+				handler := notifications.NewHandler(service, nil)
 				goResponse, err = handler.Handle(context.Background(), request)
 			} else {
 				handler := readapi.NewHandler(pool, test.domain, nil)

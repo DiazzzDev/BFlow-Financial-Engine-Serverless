@@ -2,7 +2,6 @@ package readapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,18 +15,15 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Domain string
 
 const (
-	DashboardDomain     Domain = "dashboard"
-	WalletsDomain       Domain = "wallets"
-	TransactionsDomain  Domain = "transactions"
-	BudgetsDomain       Domain = "budgets"
-	NotificationsDomain Domain = "notifications"
+	DashboardDomain    Domain = "dashboard"
+	WalletsDomain      Domain = "wallets"
+	TransactionsDomain Domain = "transactions"
+	BudgetsDomain      Domain = "budgets"
 )
 
 type Handler struct {
@@ -62,64 +58,6 @@ func (h *Handler) Handle(ctx context.Context, request events.APIGatewayV2HTTPReq
 	}
 
 	return h.writeError(http.StatusNotFound, "Endpoint not found", normalized.Path, "RESOURCE_NOT_FOUND")
-}
-
-type notificationResponse struct {
-	ID          string            `json:"id"`
-	Title       string            `json:"title"`
-	Message     string            `json:"message"`
-	Type        string            `json:"type"`
-	Read        *bool             `json:"read"`
-	CreatedAt   timex.InstantTime `json:"createdAt"`
-	ReferenceID *string           `json:"referenceId"`
-}
-
-func (h *Handler) listNotifications(ctx context.Context, path, userID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	rows, err := h.db.Query(ctx, `
-		SELECT id::text, title, message, type, "read", created_at,
-		       reference_id::text
-		FROM notifications
-		WHERE user_id = $1::uuid
-		ORDER BY created_at DESC
-	`, userID)
-	if err != nil {
-		return h.internalError(path, "query user notifications", err)
-	}
-	defer rows.Close()
-
-	items := make([]notificationResponse, 0)
-	for rows.Next() {
-		var item notificationResponse
-		var read sql.NullBool
-		var referenceID pgtype.Text
-		if err := rows.Scan(&item.ID, &item.Title, &item.Message, &item.Type, &read, &item.CreatedAt, &referenceID); err != nil {
-			return h.internalError(path, "scan notification", err)
-		}
-		if read.Valid {
-			item.Read = &read.Bool
-		}
-		if referenceID.Valid {
-			item.ReferenceID = &referenceID.String
-		}
-		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		return h.internalError(path, "iterate notifications", err)
-	}
-	return h.successLocalized(path, "notification.list.retrieved", items, headers)
-}
-
-func (h *Handler) unreadNotificationCount(ctx context.Context, path, userID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	var count int64
-	if err := h.db.QueryRow(ctx, `
-		SELECT count(*)
-		FROM notifications
-		WHERE user_id = $1::uuid
-		  AND "read" = false
-	`, userID).Scan(&count); err != nil {
-		return h.internalError(path, "count unread notifications", err)
-	}
-	return h.successLocalized(path, "notification.unreadCount.retrieved", count, headers)
 }
 
 func (h *Handler) success(path, message string, data any) (events.APIGatewayV2HTTPResponse, error) {
