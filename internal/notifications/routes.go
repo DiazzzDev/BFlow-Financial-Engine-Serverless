@@ -1,15 +1,18 @@
 package notifications
 
-import (
-	"context"
+import "github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 
-	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
-)
-
-type routeHandler func(*Handler, context.Context, apigw.Request, apigw.Identity) (events.APIGatewayV2HTTPResponse, error)
-
-var routes = map[string]routeHandler{
-	"GET /api/v1/notifications":              (*Handler).list,
-	"GET /api/v1/notifications/unread-count": (*Handler).unreadCount,
+func (handler *Handler) routes() map[string]apigw.Route {
+	return map[string]apigw.Route{
+		"GET /api/v1/notifications": {
+			MessageKey: "notification.list.retrieved",
+			Handle:     handler.list,
+			MapError:   func(err error) error { return mapError(err, "list user notifications") },
+		},
+		"GET /api/v1/notifications/unread-count": {
+			MessageKey: "notification.unreadCount.retrieved",
+			Handle:     handler.unreadCount,
+			MapError:   func(err error) error { return mapError(err, "count unread notifications") },
+		},
+	}
 }
