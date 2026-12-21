@@ -98,9 +98,14 @@ repository is private. Fork pull requests skip that checkout and parity job.
 
 ## Documentation
 
+- [Refactor baseline and proposal](docs/refactor-baseline.md)
+- [Refactor plan](docs/refactor-plan.md)
+- [Refactor findings requiring approval](docs/refactor-findings.md)
 - [Migration inventory](docs/inventory.md)
 - [Layout and Lambda granularity ADR](docs/adr/0001-layout-y-granularidad.md)
 - [Supabase/Postgres connection ADR](docs/adr/0002-acceso-a-supabase-desde-lambda.md)
 - [Scopes 2–5 roadmap](docs/roadmap.md)
+- [Money rounding ADR](docs/adr/0004-money-rounding.md)
+- [Lambda concurrency proposal](docs/adr/0005-lambda-concurrency-proposal.md)
 
 The local monolith checkout did not contain a checked-in OpenAPI document under `BFlow-Backend/docs/api`; route inventory is derived from controller annotations and must be reconciled with the authoritative OpenAPI document before later API modules are implemented.

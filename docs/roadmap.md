@@ -64,6 +64,9 @@ verificaciones y revisar la propuesta de throttling de ADR-0003.
 - Endpoints de escritura de wallets, gastos, ingresos, transferencias y
   budgets, además de funciones restantes de reporting/recurrencia que no
   quedaron cubiertas por el alcance 2.
+- `internal/idempotency` queda conservado pero sin consumidores hasta este
+  alcance; no agregar wiring o dependencias anticipadas durante el refactor
+  de lecturas.
 - Solo comenzar cuando se cierre la paridad de lectura; seguir ADR-0003 de
   idempotencia y locking financiero.
 
