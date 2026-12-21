@@ -1,0 +1,109 @@
+package apigw
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+)
+
+func TestDispatcherValidatesMethodClaimsRouteAndRunsEndpoint(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		routeKey   string
+		withClaims bool
+		wantStatus int
+	}{
+		{name: "method before claims", method: http.MethodPost, wantStatus: http.StatusMethodNotAllowed},
+		{name: "claims before route", method: http.MethodGet, routeKey: "GET /missing", wantStatus: http.StatusUnauthorized},
+		{name: "route after claims", method: http.MethodGet, routeKey: "GET /missing", withClaims: true, wantStatus: http.StatusNotFound},
+		{name: "endpoint", method: http.MethodGet, routeKey: "GET /items", withClaims: true, wantStatus: http.StatusOK},
+	}
+	called := false
+	dispatcher := Dispatcher{
+		Domain: "test",
+		Routes: map[string]Route{
+			"GET /items": {
+				MessageKey: "category.retrieved",
+				Handle: func(context.Context, Request, Identity) (any, error) {
+					called = true
+					return []string{"food"}, nil
+				},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			called = false
+			request := dispatcherTestRequest(test.method, test.routeKey, test.withClaims)
+			response, err := dispatcher.Handle(context.Background(), request)
+			if err != nil {
+				t.Fatalf("Handle() error = %v", err)
+			}
+			if response.StatusCode != test.wantStatus {
+				t.Fatalf("Handle() status = %d, want %d", response.StatusCode, test.wantStatus)
+			}
+			if called != (test.wantStatus == http.StatusOK) {
+				t.Fatalf("endpoint called = %t for status %d", called, response.StatusCode)
+			}
+		})
+	}
+}
+
+func TestDispatcherRunsRouteMiddlewareAndMapsTypedErrors(t *testing.T) {
+	middlewareRan := false
+	failure := errors.New("request is invalid")
+	dispatcher := Dispatcher{
+		Domain: "test",
+		Routes: map[string]Route{
+			"GET /items": {
+				MessageKey: "category.retrieved",
+				Middleware: []Middleware{func(_ context.Context, _ Request, identity Identity) (Identity, error) {
+					middlewareRan = true
+					return identity, nil
+				}},
+				Handle: func(context.Context, Request, Identity) (any, error) {
+					return nil, failure
+				},
+				MapError: func(err error) error { return httpx.BadRequestError(err) },
+			},
+		},
+	}
+	response, err := dispatcher.Handle(context.Background(), dispatcherTestRequest(http.MethodGet, "GET /items", true))
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if !middlewareRan || response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("middleware ran=%t status=%d", middlewareRan, response.StatusCode)
+	}
+	var envelope httpx.Envelope
+	if err := json.Unmarshal([]byte(response.Body), &envelope); err != nil {
+		t.Fatalf("decode response envelope: %v", err)
+	}
+	if envelope.Code != "BAD_REQUEST" || envelope.Message != "Bad request" {
+		t.Fatalf("error envelope = %#v", envelope)
+	}
+}
+
+func dispatcherTestRequest(method, routeKey string, withClaims bool) events.APIGatewayV2HTTPRequest {
+	request := events.APIGatewayV2HTTPRequest{
+		RawPath: "/items",
+		RequestContext: events.APIGatewayV2HTTPRequestContext{
+			RouteKey: routeKey,
+			HTTP:     events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: method},
+		},
+	}
+	if withClaims {
+		request.RequestContext.Authorizer = &events.APIGatewayV2HTTPRequestContextAuthorizerDescription{
+			JWT: &events.APIGatewayV2HTTPRequestContextAuthorizerJWTDescription{
+				Claims: map[string]string{"sub": "subject-1", "token_use": "access"},
+			},
+		}
+	}
+	return request
+}

@@ -5,14 +5,15 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 var (
-	ErrUserNotFound     = errors.New("user not found")
-	ErrAccountNotActive = errors.New("user account is not active")
+	ErrUserNotFound     = httpx.ErrUserNotFound
+	ErrAccountNotActive = httpx.ErrAccountNotActive
 	ErrWalletMembership = errors.New("user does not belong to wallet")
 	ErrBudgetNotOwned   = errors.New("budget not found")
 )

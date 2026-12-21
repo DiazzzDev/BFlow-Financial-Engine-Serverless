@@ -64,3 +64,40 @@ func TestErrorResponseRejectsUntypedErrors(t *testing.T) {
 		t.Fatalf("ErrorResponse() error for typed nil = %v, want ErrUnmapped", err)
 	}
 }
+
+func TestAuthorizationErrorMapsCommonAuthorizationFailures(t *testing.T) {
+	tests := []struct {
+		name    string
+		err     error
+		headers map[string]string
+		status  int
+		code    string
+		message string
+	}{
+		{name: "user missing", err: ErrUserNotFound, status: http.StatusNotFound, code: "RESOURCE_NOT_FOUND", message: "User not found"},
+		{name: "inactive account", err: ErrAccountNotActive, headers: map[string]string{"accept-language": "en"}, status: http.StatusConflict, code: "CONFLICT", message: "User account is not active."},
+		{name: "wallet denied", err: ErrWalletDenied, headers: map[string]string{"accept-language": "en"}, status: http.StatusForbidden, code: "FORBIDDEN", message: "You don''t have access to this wallet."},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			apiError, matched, err := AuthorizationError(test.err, test.headers)
+			if err != nil || !matched {
+				t.Fatalf("AuthorizationError() = %v, %t, %v", apiError, matched, err)
+			}
+			if apiError.StatusCode() != test.status {
+				t.Fatalf("status = %d, want %d", apiError.StatusCode(), test.status)
+			}
+			response, err := ErrorResponse(apiError, "/wallets")
+			if err != nil {
+				t.Fatalf("ErrorResponse() error = %v", err)
+			}
+			var envelope Envelope
+			if err := json.Unmarshal([]byte(response.Body), &envelope); err != nil {
+				t.Fatalf("decode error envelope: %v", err)
+			}
+			if envelope.Code != test.code || envelope.Message != test.message {
+				t.Fatalf("error envelope = %#v", envelope)
+			}
+		})
+	}
+}
