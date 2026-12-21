@@ -9,6 +9,7 @@ import (
 )
 
 func TestRoutesMatchTerraform(t *testing.T) {
+	routes := NewHandler(nil, nil).routes()
 	terraform, err := os.ReadFile(filepath.Join("..", "..", "terraform", "main.tf"))
 	if err != nil {
 		t.Fatalf("read Terraform routes: %v", err)

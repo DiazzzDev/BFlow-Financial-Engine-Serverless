@@ -1,14 +1,13 @@
 package categories
 
-import (
-	"context"
+import "github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 
-	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
-)
-
-type routeHandler func(*Handler, context.Context, apigw.Request) (events.APIGatewayV2HTTPResponse, error)
-
-var routes = map[string]routeHandler{
-	"GET /api/v1/categories": (*Handler).list,
+func (handler *Handler) routes() map[string]apigw.Route {
+	return map[string]apigw.Route{
+		"GET /api/v1/categories": {
+			MessageKey: "category.retrieved",
+			Handle:     handler.list,
+			MapError:   mapError,
+		},
+	}
 }

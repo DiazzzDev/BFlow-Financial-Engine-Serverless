@@ -1,6 +1,11 @@
 package categories
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+)
 
 type repositoryError struct {
 	operation string
@@ -13,4 +18,12 @@ func (err *repositoryError) Error() string {
 
 func (err *repositoryError) Unwrap() error {
 	return err.cause
+}
+
+func mapError(err error) error {
+	var repositoryErr *repositoryError
+	if errors.As(err, &repositoryErr) {
+		return httpx.InternalError(repositoryErr.operation, err)
+	}
+	return httpx.InternalError("list categories", err)
 }
