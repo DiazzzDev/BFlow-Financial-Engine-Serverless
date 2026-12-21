@@ -21,7 +21,6 @@ type Domain string
 
 const (
 	DashboardDomain    Domain = "dashboard"
-	WalletsDomain      Domain = "wallets"
 	TransactionsDomain Domain = "transactions"
 	BudgetsDomain      Domain = "budgets"
 )

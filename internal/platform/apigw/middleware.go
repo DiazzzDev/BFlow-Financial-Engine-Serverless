@@ -21,6 +21,14 @@ type Middleware func(context.Context, Request, Identity) (Identity, error)
 type UserResolver func(context.Context, string, string) (string, error)
 type WalletMembershipChecker func(context.Context, string, string) error
 
+type ValidationError struct {
+	Message string
+}
+
+func (err *ValidationError) Error() string {
+	return err.Message
+}
+
 func Chain(middleware ...Middleware) Middleware {
 	return func(ctx context.Context, request Request, identity Identity) (Identity, error) {
 		for _, apply := range middleware {
@@ -69,7 +77,7 @@ func ValidatePathUUID(parameter, message string) Middleware {
 	return func(_ context.Context, request Request, identity Identity) (Identity, error) {
 		value := request.PathParameters[parameter]
 		if !ValidUUID(value) {
-			return Identity{}, errors.New(message)
+			return Identity{}, &ValidationError{Message: message}
 		}
 		identity.PathID = value
 		return identity, nil
@@ -80,7 +88,7 @@ func ValidateWalletUUID(parameter, message string) Middleware {
 	return func(_ context.Context, request Request, identity Identity) (Identity, error) {
 		value := request.PathParameters[parameter]
 		if !ValidUUID(value) {
-			return Identity{}, errors.New(message)
+			return Identity{}, &ValidationError{Message: message}
 		}
 		identity.WalletID = value
 		return identity, nil
@@ -98,7 +106,7 @@ func ValidateQueryUUID(parameter, message string) Middleware {
 			return identity, nil
 		}
 		if !ValidUUID(value) {
-			return Identity{}, errors.New(message)
+			return Identity{}, &ValidationError{Message: message}
 		}
 		identity.WalletID = value
 		return identity, nil
