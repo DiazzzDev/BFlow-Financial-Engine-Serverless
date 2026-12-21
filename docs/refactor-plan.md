@@ -1,6 +1,6 @@
 # Plan de refactor estructural
 
-**Estado: Fase 0; pendiente de aprobación.** No se reescribe lógica ni se
+**Estado: Fase 0 aprobada para iniciar Fase 1.** No se reescribe lógica ni se
 modifica el monolito. La secuencia de ejecución debe conservar los contratos
 JSON, query params, códigos y orden observables, verificándolos tras cada
 dominio con la suite de paridad.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -168,7 +169,10 @@ func (h *Handler) dashboardBalance(ctx context.Context, path, userID string, val
 		}
 		previous.Sub(current, incomeValue)
 		previous.Add(previous, expenseValue)
-		change := percentageChange(previous, current)
+		change, err := percentageChange(previous, current)
+		if err != nil {
+			return h.internalError(path, "calculate dashboard balance change", err)
+		}
 		responseData.PercentageChangeLastMonth = &change
 	}
 	return h.successLocalized(path, "dashboard.balance.retrieved", responseData, headers)
@@ -416,15 +420,15 @@ func dashboardPercentageChange(previous, current decimalNumber) (float64, error)
 	if err != nil {
 		return 0, err
 	}
-	return percentageChange(prev, curr), nil
+	return percentageChange(prev, curr)
 }
 
-func percentageChange(previous, current *big.Rat) float64 {
+func percentageChange(previous, current *big.Rat) (float64, error) {
 	if previous.Sign() == 0 {
 		if current.Sign() > 0 {
-			return 100
+			return 100, nil
 		}
-		return 0
+		return 0, nil
 	}
 	delta := new(big.Rat).Sub(current, previous)
 	delta.Mul(delta, big.NewRat(100, 1))
@@ -432,12 +436,16 @@ func percentageChange(previous, current *big.Rat) float64 {
 		previous = new(big.Rat).Neg(previous)
 	}
 	delta.Quo(delta, previous)
-	factor := big.NewInt(100)
-	scaled := new(big.Rat).Mul(delta, new(big.Rat).SetInt(factor))
-	rounded := roundRationalHalfEven(scaled)
-	result := new(big.Rat).SetFrac(rounded, factor)
+	rounded, err := money.Round(delta, 2, money.HalfEven)
+	if err != nil {
+		return 0, err
+	}
+	result, ok := new(big.Rat).SetString(string(rounded))
+	if !ok {
+		return 0, fmt.Errorf("parse rounded percentage change %q", rounded)
+	}
 	value, _ := result.Float64()
-	return value
+	return value, nil
 }
 
 func roundDecimalHalfEven(value decimalNumber, divisor, scale int) (decimalNumber, error) {
@@ -448,26 +456,14 @@ func roundDecimalHalfEven(value decimalNumber, divisor, scale int) (decimalNumbe
 	if err != nil {
 		return "", err
 	}
-	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
-	scaled := new(big.Rat).Mul(rational, new(big.Rat).SetInt(factor))
-	scaled.Quo(scaled, big.NewRat(int64(divisor), 1))
-	rounded := roundRationalHalfEven(scaled)
-	return decimalNumber(new(big.Rat).SetFrac(rounded, factor).FloatString(scale)), nil
-}
-
-func roundRationalHalfEven(value *big.Rat) *big.Int {
-	quotient := new(big.Int)
-	remainder := new(big.Int)
-	quotient.QuoRem(value.Num(), value.Denom(), remainder)
-	comparison := new(big.Int).Lsh(new(big.Int).Abs(remainder), 1).Cmp(value.Denom())
-	if comparison > 0 || (comparison == 0 && quotient.Bit(0) != 0) {
-		if value.Sign() < 0 {
-			quotient.Sub(quotient, big.NewInt(1))
-		} else {
-			quotient.Add(quotient, big.NewInt(1))
-		}
+	if divisor <= 0 {
+		return "", fmt.Errorf("divisor must be positive")
 	}
-	return quotient
+	result, err := money.Divide(rational, divisor, scale, money.HalfEven)
+	if err != nil {
+		return "", err
+	}
+	return decimalNumber(result), nil
 }
 
 func sortBudgetHealth(items []budgetHealthResponse) {

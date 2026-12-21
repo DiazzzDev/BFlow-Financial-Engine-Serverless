@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/big"
 	"time"
+
+	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 )
 
 func (h *Handler) budgetDetail(ctx context.Context, path, userID string, row budgetRow, base budgetResponse) (budgetDetailResponse, error) {
@@ -210,11 +212,11 @@ func roundDecimalHalfUp(value *big.Rat, divisor, scale int) (string, error) {
 	if divisor <= 0 {
 		return "", fmt.Errorf("divisor must be positive")
 	}
-	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
-	scaled := new(big.Rat).Mul(value, new(big.Rat).SetInt(factor))
-	scaled.Quo(scaled, big.NewRat(int64(divisor), 1))
-	rounded := roundRationalHalfUp(scaled)
-	return new(big.Rat).SetFrac(big.NewInt(int64(rounded)), factor).FloatString(scale), nil
+	result, err := money.Divide(value, divisor, scale, money.HalfUp)
+	if err != nil {
+		return "", err
+	}
+	return string(result), nil
 }
 
 func multiplyDecimal(value decimalNumber, multiplier int) (string, error) {

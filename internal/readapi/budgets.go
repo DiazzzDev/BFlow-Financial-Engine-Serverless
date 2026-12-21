@@ -12,6 +12,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -394,7 +395,11 @@ func calculateBudget(row budgetRow) (budgetResponse, error) {
 	}
 	percentageScaled := new(big.Rat).Mul(spent, big.NewRat(10000, 1))
 	percentageScaled.Quo(percentageScaled, amount)
-	percentage := roundRationalHalfUp(percentageScaled) / 100
+	roundedPercentage, err := money.RoundToInt(percentageScaled, money.HalfUp)
+	if err != nil {
+		return budgetResponse{}, fmt.Errorf("round budget percentage: %w", err)
+	}
+	percentage := roundedPercentage / 100
 	remaining := new(big.Rat).Sub(amount, spent)
 	if remaining.Sign() < 0 {
 		remaining.SetInt64(0)
@@ -417,16 +422,6 @@ func calculateBudget(row budgetRow) (budgetResponse, error) {
 		ThresholdCritical: row.ThresholdCritical, CreatedAt: instantTime(row.CreatedAt),
 		UpdatedAt: instantTime(row.UpdatedAt),
 	}, nil
-}
-
-func roundRationalHalfUp(value *big.Rat) int {
-	quotient := new(big.Int)
-	remainder := new(big.Int)
-	quotient.QuoRem(value.Num(), value.Denom(), remainder)
-	if new(big.Int).Lsh(remainder, 1).Cmp(value.Denom()) >= 0 {
-		quotient.Add(quotient, big.NewInt(1))
-	}
-	return int(quotient.Int64())
 }
 
 func addDecimal(total *big.Rat, value decimalNumber) error {

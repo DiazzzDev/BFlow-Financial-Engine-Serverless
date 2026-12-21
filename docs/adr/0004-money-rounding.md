@@ -1,7 +1,7 @@
 # ADR-0004: modos de redondeo de dinero
 
-**Estado:** Propuesta para aprobación antes de unificar el cálculo en
-`internal/platform/money`.
+**Estado:** Aprobado para Fase 1; usar HALF_UP de Java para negativos y devolver
+error tipado por overflow.
 
 La tabla se obtuvo leyendo solamente las expresiones de cálculo de
 `BudgetCalculationService.java`, `BudgetService.java` y
@@ -26,7 +26,7 @@ redondeo directo a entero.
 `roundRationalHalfUp` actual trunca hacia cero con valores negativos y no
 implementa el HALF_UP de Java para ellos; además convierte el resultado con
 `Int64()` sin validar rango. Las entradas negativas y el overflow están
-registrados en [`../refactor-findings.md`](../refactor-findings.md). No se
-cambia el comportamiento durante Fase 0. La implementación única de `money`
-y sus pruebas negativas quedan bloqueadas a la decisión del usuario sobre el
-resultado compatible.
+registrados en [`../refactor-findings.md`](../refactor-findings.md). La
+aprobación permite alinear negativos con Java y rechazar resultados fuera de
+rango; las restricciones de datos que determinan la frecuencia de esos casos
+siguen **NO VERIFICADO**.
