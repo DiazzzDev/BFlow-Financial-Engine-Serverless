@@ -1,0 +1,137 @@
+variable "aws_region" {
+  description = "AWS region to deploy the subscription webhook Lambda."
+  type        = string
+}
+
+variable "function_name" {
+  description = "Lambda function name."
+  type        = string
+  default     = "bflow-subscription-webhooks"
+}
+
+variable "lambda_zip_path" {
+  description = "Path to the built provided.al2023 ARM64 Lambda archive."
+  type        = string
+  default     = "../dist/subscription-webhooks.zip"
+}
+
+variable "database_url_parameter_name" {
+  description = "Name of the SSM SecureString containing the Supabase pooler URL."
+  type        = string
+
+  validation {
+    condition     = startswith(var.database_url_parameter_name, "/") && !strcontains(var.database_url_parameter_name, "*")
+    error_message = "The database SSM parameter name must be an absolute path without wildcards."
+  }
+}
+
+variable "polar_secret_parameter_name" {
+  description = "Name of the SSM SecureString containing Polar's webhook secret."
+  type        = string
+
+  validation {
+    condition     = startswith(var.polar_secret_parameter_name, "/") && !strcontains(var.polar_secret_parameter_name, "*")
+    error_message = "The Polar SSM parameter name must be an absolute path without wildcards."
+  }
+}
+
+variable "cognito_user_pool_id" {
+  description = "Cognito user pool ID that issues the access tokens accepted by the monolith."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.cognito_user_pool_id)) > 0
+    error_message = "The Cognito user pool ID is required."
+  }
+}
+
+variable "cognito_audiences" {
+  description = "Cognito app-client IDs accepted by the monolith for read API JWTs."
+  type        = set(string)
+
+  validation {
+    condition     = length(var.cognito_audiences) > 0 && alltrue([for audience in var.cognito_audiences : length(trimspace(audience)) > 0])
+    error_message = "At least one non-empty Cognito app-client audience is required."
+  }
+}
+
+variable "read_lambda_zip_paths" {
+  description = "Paths, relative to terraform/, for the six read API Lambda archives."
+  type        = map(string)
+  default = {
+    dashboard     = "../dist/dashboard.zip"
+    wallets       = "../dist/wallets.zip"
+    transactions  = "../dist/transactions.zip"
+    budgets       = "../dist/budgets.zip"
+    categories    = "../dist/categories.zip"
+    notifications = "../dist/notifications.zip"
+  }
+
+  validation {
+    condition = length(setsubtract(
+      toset(keys(var.read_lambda_zip_paths)),
+      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications"])
+      )) == 0 && length(setsubtract(
+      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications"]),
+      toset(keys(var.read_lambda_zip_paths))
+    )) == 0
+    error_message = "read_lambda_zip_paths must provide exactly the six read API domain archives."
+  }
+}
+
+variable "read_api_stage_name" {
+  description = "HTTP API stage name. The API uses the default execute-api endpoint."
+  type        = string
+  default     = "read"
+}
+
+variable "read_lambda_memory_size" {
+  description = "Starting memory allocation; tune using stage measurements before production."
+  type        = number
+  default     = 256
+
+  validation {
+    condition     = var.read_lambda_memory_size >= 128 && var.read_lambda_memory_size <= 10240 && floor(var.read_lambda_memory_size) == var.read_lambda_memory_size
+    error_message = "Lambda memory must be an integer between 128 and 10240 MiB."
+  }
+}
+
+variable "read_api_throttling_rate_limit" {
+  description = "Proposed per-route HTTP API token-bucket rate; see ADR-0003 before production."
+  type        = number
+  default     = 0.555556
+}
+
+variable "read_api_throttling_burst_limit" {
+  description = "Proposed per-route HTTP API token-bucket burst; see ADR-0003 before production."
+  type        = number
+  default     = 100
+}
+
+variable "reserved_concurrent_executions" {
+  description = "Optional Lambda concurrency cap. -1 leaves concurrency unreserved."
+  type        = number
+  default     = -1
+
+  validation {
+    condition     = var.reserved_concurrent_executions == -1 || (var.reserved_concurrent_executions >= 1 && floor(var.reserved_concurrent_executions) == var.reserved_concurrent_executions)
+    error_message = "Reserved concurrency must be -1 or a positive integer."
+  }
+}
+
+variable "db_pool_max_conns" {
+  description = "Maximum pgx connections per Lambda execution environment."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.db_pool_max_conns >= 1 && floor(var.db_pool_max_conns) == var.db_pool_max_conns
+    error_message = "DB pool maximum must be a positive integer."
+  }
+}
+
+variable "tags" {
+  description = "Tags applied to created AWS resources."
+  type        = map(string)
+  default     = {}
+}

@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bflow_test
+      POSTGRES_USER: bflow_test
+      POSTGRES_PASSWORD: local-only
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bflow_test -d bflow_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  pgbouncer:
+    build:
+      context: tools/pgbouncer
+    ports:
+      - "127.0.0.1:56432:6432"
+    volumes:
+      - ./tools/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./tools/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6432"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  test:
+    image: golang:1.24
+    profiles: ["test"]
+    working_dir: /src
+    volumes:
+      - .:/src
+      - go-mod-cache:/go/pkg/mod
+    environment:
+      TEST_DATABASE_URL: postgres://bflow_test:local-only@postgres:5432/bflow_test?sslmode=disable
+      TEST_PGBOUNCER_URL: postgres://bflow_test:local-only@pgbouncer:6432/bflow_test?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_healthy
+    command: ["go", "test", "-count=1", "./..."]
+
+volumes:
+  go-mod-cache:

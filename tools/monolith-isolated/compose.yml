@@ -1,0 +1,215 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bflow_read_parity
+      POSTGRES_USER: bflow_read_test
+      POSTGRES_PASSWORD: local-only
+    volumes:
+      - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bflow_read_test -d bflow_read_parity"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - isolated
+
+  jwks:
+    image: node:22-bookworm
+    working_dir: /srv
+    command: ["node", "/srv/server.js"]
+    volumes:
+      - ./jwks-server.js:/srv/server.js:ro
+      - ./generated/jwks.json:/srv/jwks.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/test-issuer/.well-known/jwks.json').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks:
+      - isolated
+
+  artifact-builder:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /tmp
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /tmp/bflow-monolith /artifacts
+        tar -C /source --exclude='./.env*' --exclude='./.git' --exclude='./target' -cf - . | tar -C /tmp/bflow-monolith -xf -
+        test ! -e /tmp/bflow-monolith/.env
+        test ! -e /tmp/bflow-monolith/.env.local
+        cd /tmp/bflow-monolith
+        mvn -B -Dmaven.test.skip=true compile org.apache.maven.plugins:maven-dependency-plugin:3.6.1:build-classpath -Dmdep.outputFile=/artifacts/classpath.txt -Dmdep.includeScope=runtime
+        cp -a target/classes /artifacts/classes
+    volumes:
+      - ../../../BFlow-Backend:/source:ro
+      - monolith-maven-cache:/root/.m2
+      - app-artifact:/artifacts
+    networks:
+      - build-egress
+
+  monolith:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /tmp
+    command:
+      - sh
+      - -ec
+      - |
+        test -s /artifacts/classes/bflow/BFlowApplication.class
+        test -s /artifacts/classpath.txt
+        exec java -cp "/artifacts/classes:$(cat /artifacts/classpath.txt)" bflow.BFlowApplication
+    volumes:
+      - app-artifact:/artifacts:ro
+      - monolith-maven-cache:/root/.m2:ro
+    environment:
+      PORT: "8080"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: bflow_read_parity
+      DB_USER: bflow_read_test
+      DB_PASSWORD: local-only
+      DB_SSL_MODE: disable
+      COGNITO_ISSUER_URI: http://jwks:8080/test-issuer
+      COGNITO_USER_POOL_ID: us-east-1_testpool
+      COGNITO_WEB_CLIENT_ID: parity-web
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local-only
+      AWS_SECRET_ACCESS_KEY: local-only
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_SES_FROM_EMAIL: parity@example.test
+      S3_BUCKET: bflow-parity-unused
+      RECEIPT_OCR_REQUESTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
+      RECEIPT_OCR_RESULTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
+      RECEIPT_OCR_RESULTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:unused
+      TEXTRACT_SNS_ROLE_ARN: arn:aws:iam::000000000000:role/unused
+      GMAIL_IMPORT_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
+      FIREBASE_ENABLED: "false"
+      LOGO_URL: http://localhost/unused
+      WOMPI_CLIENT_ID: local-only
+      WOMPI_CLIENT_SECRET: local-only
+      WOMPI_WEBHOOK_URL: http://localhost:18080/unused
+    depends_on:
+      artifact-builder:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      jwks:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/v3/api-docs/frontend-api >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+    networks:
+      - isolated
+
+  edge:
+    image: node:22-bookworm
+    working_dir: /srv
+    command: ["node", "/srv/edge-proxy.js"]
+    volumes:
+      - ./edge-proxy.js:/srv/edge-proxy.js:ro
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      monolith:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/v3/api-docs/frontend-api').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - isolated
+      - host-edge
+
+  parity-fixtures:
+    image: postgres:16-alpine
+    profiles: ["parity"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: bflow_read_parity
+      PGUSER: bflow_read_test
+      PGPASSWORD: local-only
+    command:
+      - sh
+      - -ec
+      - |
+        psql -v ON_ERROR_STOP=1 -f /seed.sql
+    volumes:
+      - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      monolith:
+        condition: service_healthy
+    networks:
+      - isolated
+
+  parity-test:
+    image: golang:1.24
+    profiles: ["parity"]
+    working_dir: /serverless
+    volumes:
+      - ../..:/serverless:ro
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+    environment:
+      MONOLITH_BASE_URL: http://monolith:8080
+      PARITY_DATABASE_URL: postgres://bflow_read_test:local-only@db:5432/bflow_read_parity?sslmode=disable
+      PARITY_ISSUER_URI: http://jwks:8080/test-issuer
+      PARITY_CLIENT_ID: parity-web
+      PARITY_PRIVATE_KEY_PATH: /serverless/tools/monolith-isolated/generated/private.pem
+      GOPROXY: "off"
+    command: ["go", "test", "-count=1", "./..."]
+    depends_on:
+      go-module-loader:
+        condition: service_completed_successfully
+      monolith:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      jwks:
+        condition: service_healthy
+      parity-fixtures:
+        condition: service_completed_successfully
+    networks:
+      - isolated
+
+  go-module-loader:
+    image: golang:1.24
+    profiles: ["parity"]
+    working_dir: /serverless
+    volumes:
+      - ../..:/serverless:ro
+      - go-mod-cache:/go/pkg/mod
+    command: ["go", "mod", "download"]
+    networks:
+      - build-egress
+
+networks:
+  isolated:
+    internal: true
+  build-egress:
+    driver: bridge
+  host-edge:
+    driver: bridge
+
+volumes:
+  app-artifact:
+  monolith-maven-cache:
+  go-mod-cache:
+  go-build-cache:

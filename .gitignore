@@ -1,0 +1,11 @@
+/dist/
+/read-*-summary.json
+/terraform/.terraform/
+/terraform/*.tfstate
+/terraform/*.tfstate.*
+/terraform/terraform.tfvars
+**/.env.pooler-test
+/tools/monolith-isolated/keys/private.pem
+/tools/monolith-isolated/generated/
+.github/modernize/
+tools/monolith-isolated/out/

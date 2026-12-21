@@ -1,0 +1,152 @@
+package parity
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/readapi"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
+	baseURL := strings.TrimRight(os.Getenv("MONOLITH_BASE_URL"), "/")
+	databaseURL := os.Getenv("PARITY_DATABASE_URL")
+	issuer := os.Getenv("PARITY_ISSUER_URI")
+	clientID := os.Getenv("PARITY_CLIENT_ID")
+	keyPath := os.Getenv("PARITY_PRIVATE_KEY_PATH")
+	if baseURL == "" || databaseURL == "" {
+		t.Skip("set MONOLITH_BASE_URL and PARITY_DATABASE_URL to run read API parity tests")
+	}
+	if issuer == "" || clientID == "" || keyPath == "" {
+		t.Fatal("PARITY_ISSUER_URI, PARITY_CLIENT_ID, and PARITY_PRIVATE_KEY_PATH are required")
+	}
+
+	privateKey, err := os.ReadFile(keyPath)
+	if err != nil {
+		t.Fatalf("read isolated test signing key: %v", err)
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatalf("open parity database pool: %v", err)
+	}
+	defer pool.Close()
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	tests := []struct {
+		name    string
+		path    string
+		query   string
+		domain  readapi.Domain
+		subject string
+	}{
+		{name: "categories", path: "/api/v1/categories", domain: readapi.CategoriesDomain, subject: "parity-owner"},
+		{name: "dashboard balance", path: "/api/v1/dashboard/balance", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard balance wallet filter", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000201", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard averages", path: "/api/v1/dashboard/averages", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard recent activity", path: "/api/v1/dashboard/recent-activity", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard filtered recent activity", path: "/api/v1/dashboard/recent-activity", query: "type=EXPENSE&query=Groceries&limit=1", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard budgets health", path: "/api/v1/dashboard/budgets-health", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "wallet list", path: "/api/v1/wallets", domain: readapi.WalletsDomain, subject: "parity-owner"},
+		{name: "wallet detail", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201", domain: readapi.WalletsDomain, subject: "parity-owner"},
+		{name: "wallet info", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/info", domain: readapi.WalletsDomain, subject: "parity-owner"},
+		{name: "wallet expenses", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/expenses", query: "page=0&size=1", domain: readapi.WalletsDomain, subject: "parity-owner"},
+		{name: "wallet incomes", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/incomes", query: "page=0&size=1", domain: readapi.WalletsDomain, subject: "parity-owner"},
+		{name: "wallet members", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/members", domain: readapi.WalletsDomain, subject: "parity-owner"},
+		{name: "wallet unauthorized member", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201", domain: readapi.WalletsDomain, subject: "parity-outsider"},
+		{name: "wallet absent or deleted", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000299", domain: readapi.WalletsDomain, subject: "parity-outsider"},
+		{name: "wallet inactive account", path: "/api/v1/wallets", domain: readapi.WalletsDomain, subject: "parity-suspended"},
+		{name: "dashboard balance unauthorized wallet", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000202", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "global transaction history", path: "/api/v1/transactions", query: "page=0&size=20", domain: readapi.TransactionsDomain, subject: "parity-owner"},
+		{name: "global income history", path: "/api/v1/transactions", query: "type=INCOME&page=0&size=1", domain: readapi.TransactionsDomain, subject: "parity-owner"},
+		{name: "wallet transfer history", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", query: "type=TRANSFER&page=0&size=1", domain: readapi.TransactionsDomain, subject: "parity-owner"},
+		{name: "transaction wallet unauthorized", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", domain: readapi.TransactionsDomain, subject: "parity-outsider"},
+		{name: "budget list", path: "/api/v1/budgets", query: "page=0&size=20", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "budget detail", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/detail", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "wallet budgets", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "budget status", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/status", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "wallet budgets summary", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201/summary", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "budget detail not owned", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000702/detail", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "budget status absent", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000799/status", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "wallet budgets unauthorized", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000202", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "wallet budgets absent", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000299", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "notifications", path: "/api/v1/notifications", domain: readapi.NotificationsDomain, subject: "parity-owner"},
+		{name: "notification unread count", path: "/api/v1/notifications/unread-count", domain: readapi.NotificationsDomain, subject: "parity-owner"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			token, err := SignAccessToken(privateKey, issuer, test.subject, clientID, time.Now())
+			if err != nil {
+				t.Fatalf("sign synthetic access token: %v", err)
+			}
+			requestPath := test.path
+			if test.query != "" {
+				requestPath += "?" + test.query
+			}
+			monolithRequest, err := http.NewRequest(http.MethodGet, baseURL+requestPath, nil)
+			if err != nil {
+				t.Fatalf("create monolith request: %v", err)
+			}
+			monolithRequest.Header.Set("Authorization", "Bearer "+token)
+			monolithRequest.Header.Set("Accept-Language", "en")
+			monolithResponse, err := client.Do(monolithRequest)
+			if err != nil {
+				t.Fatalf("call monolith: %v", err)
+			}
+			defer monolithResponse.Body.Close()
+
+			claims := map[string]string{
+				"sub":       test.subject,
+				"token_use": "access",
+				"client_id": clientID,
+			}
+			request := events.APIGatewayV2HTTPRequest{
+				RawPath:        test.path,
+				RawQueryString: test.query,
+				Headers:        map[string]string{"accept-language": "en"},
+				RequestContext: events.APIGatewayV2HTTPRequestContext{
+					HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{
+						Method: http.MethodGet,
+						Path:   test.path,
+					},
+					Authorizer: &events.APIGatewayV2HTTPRequestContextAuthorizerDescription{
+						JWT: &events.APIGatewayV2HTTPRequestContextAuthorizerJWTDescription{
+							Claims: claims,
+						},
+					},
+				},
+			}
+			handler := readapi.NewHandler(pool, test.domain, nil)
+			goResponse, err := handler.Handle(context.Background(), request)
+			if err != nil {
+				t.Fatalf("call Go handler: %v", err)
+			}
+			if goResponse.StatusCode != monolithResponse.StatusCode {
+				t.Fatalf("HTTP status differs: monolith=%d Go=%d", monolithResponse.StatusCode, goResponse.StatusCode)
+			}
+
+			var monolithJSON map[string]any
+			if err := json.NewDecoder(monolithResponse.Body).Decode(&monolithJSON); err != nil {
+				t.Fatalf("decode monolith response: %v", err)
+			}
+			var goJSON map[string]any
+			if err := json.Unmarshal([]byte(goResponse.Body), &goJSON); err != nil {
+				t.Fatalf("decode Go response: %v", err)
+			}
+			delete(monolithJSON, "timestamp")
+			delete(goJSON, "timestamp")
+			if !reflect.DeepEqual(monolithJSON, goJSON) {
+				monolithBody, _ := json.Marshal(monolithJSON)
+				goBody, _ := json.Marshal(goJSON)
+				t.Fatalf("JSON differs\nmonolith: %s\nGo:       %s", monolithBody, goBody)
+			}
+		})
+	}
+}

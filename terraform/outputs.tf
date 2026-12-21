@@ -1,0 +1,29 @@
+output "function_url" {
+  description = "Public Polar webhook URL. Configure it in Polar with /api/v1/webhooks/polar appended."
+  value       = aws_lambda_function_url.subscription_webhooks.function_url
+}
+
+output "lambda_function_name" {
+  description = "Subscription webhook Lambda function name."
+  value       = aws_lambda_function.subscription_webhooks.function_name
+}
+
+output "log_group_name" {
+  description = "CloudWatch log group with 7-day retention."
+  value       = aws_cloudwatch_log_group.subscription_webhooks.name
+}
+
+output "read_api_base_url" {
+  description = "Default execute-api endpoint for the read API stage."
+  value       = "${aws_apigatewayv2_api.read_api.api_endpoint}/${aws_apigatewayv2_stage.read_api.name}"
+}
+
+output "read_api_lambda_names" {
+  description = "Names of the six read-domain Lambda functions."
+  value       = { for domain, function in aws_lambda_function.read_api : domain => function.function_name }
+}
+
+output "read_api_authorizer_id" {
+  description = "Native Cognito JWT authorizer ID for the HTTP API."
+  value       = aws_apigatewayv2_authorizer.cognito.id
+}

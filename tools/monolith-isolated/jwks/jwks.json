@@ -1,0 +1,12 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "use": "sig",
+      "kid": "bflow-parity-test",
+      "alg": "RS256",
+      "n": "urX4KWrfnz0aDJcVpLpPHhDRG4hceXncg6TzEFT9a6wAnTzUU1Sv7koL_kVy2pT_udgvYQ-BV5fuRlCHjNDv-wyB_iPe-_VE18YiLYjN6uBQTLgOVaKRUlzn4-inkj70LoU6G0OxCRB7tEkoXW3Tuu6M0jPIXgtxRRTJfD5E-Gxn6SKdljufpA4SyQgo7NCHAr5-QsVehwnkqaqiusC4uUjWZIRDsYEsDhTib_I15OCCwtA4in9HyUvgQrOeABWrNYAluIf62vPDAiYfsX-XUfqMbOE18nC3YbJT-Wu4BGTToDm6_qkb8qwAcxK0UAcRDjdVqMq1X24ENWNOCnfXLQ",
+      "e": "AQAB"
+    }
+  ]
+}

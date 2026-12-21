@@ -1,0 +1,2 @@
+"bflow_test" "local-only"
+"pgbouncer_admin" "admin-only"
