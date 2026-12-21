@@ -6,27 +6,6 @@ import (
 	"time"
 )
 
-func TestRequestLanguageUsesPreferredSupportedLocale(t *testing.T) {
-	tests := []struct {
-		name   string
-		header string
-		want   string
-	}{
-		{name: "English first", header: "en-US,en;q=0.9,es;q=0.8", want: "en"},
-		{name: "Spanish first", header: "es,en;q=0.9", want: "es"},
-		{name: "quality order", header: "es;q=0.2,en-US;q=0.9", want: "en"},
-		{name: "unsupported locale", header: "fr-FR,fr;q=0.9", want: "es"},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := requestLanguage(map[string]string{"Accept-Language": test.header}); got != test.want {
-				t.Fatalf("requestLanguage(%q) = %q, want %q", test.header, got, test.want)
-			}
-		})
-	}
-}
-
 func TestInstantTimeMarshalPreservesJacksonFractionPrecision(t *testing.T) {
 	tests := []struct {
 		name  string

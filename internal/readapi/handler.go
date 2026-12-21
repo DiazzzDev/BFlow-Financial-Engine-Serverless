@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/claims"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 	"github.com/diazzzdev/bflow-serverless/internal/response"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -249,7 +250,7 @@ func (h *Handler) success(path, message string, data any) (events.APIGatewayV2HT
 }
 
 func (h *Handler) successLocalized(path, key string, data any, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	message, err := localizedMessage(key, requestLanguage(headers))
+	message, err := i18n.Message(key, i18n.Language(headers))
 	if err != nil {
 		return h.internalError(path, "resolve localized response message", err)
 	}
@@ -261,7 +262,7 @@ func (h *Handler) writeAuthzError(err error, path string, headers map[string]str
 	case errors.Is(err, authz.ErrUserNotFound):
 		return h.writeError(http.StatusNotFound, "User not found", path, "RESOURCE_NOT_FOUND")
 	case errors.Is(err, authz.ErrAccountNotActive):
-		message, messageErr := localizedMessage("user.accountNotActive", requestLanguage(headers))
+		message, messageErr := i18n.Message("user.accountNotActive", i18n.Language(headers))
 		if messageErr != nil {
 			return h.internalError(path, "resolve localized authorization message", messageErr)
 		}
@@ -272,7 +273,7 @@ func (h *Handler) writeAuthzError(err error, path string, headers map[string]str
 }
 
 func (h *Handler) walletDenied(path string, headers map[string]string, walletAccessCode bool) (events.APIGatewayV2HTTPResponse, error) {
-	message, err := localizedMessage("wallet.accessDenied", requestLanguage(headers))
+	message, err := i18n.Message("wallet.accessDenied", i18n.Language(headers))
 	if err != nil {
 		return h.internalError(path, "resolve localized wallet authorization message", err)
 	}
@@ -295,138 +296,6 @@ func (h *Handler) writeError(status int, message, path, code string) (events.API
 func (h *Handler) internalError(path, operation string, err error) (events.APIGatewayV2HTTPResponse, error) {
 	h.logger.Error("read API request failed", "domain", h.domain, "operation", operation, "path", path, "error", err)
 	return h.writeError(http.StatusInternalServerError, "Internal server error", path, "INTERNAL_SERVER_ERROR")
-}
-
-func requestLanguage(headers map[string]string) string {
-	for key, value := range headers {
-		if strings.EqualFold(key, "Accept-Language") {
-			bestQuality := -1.0
-			language := "es"
-			for _, preference := range strings.Split(value, ",") {
-				parts := strings.Split(preference, ";")
-				tag := strings.ToLower(strings.TrimSpace(parts[0]))
-				quality := 1.0
-				for _, parameter := range parts[1:] {
-					parameter = strings.TrimSpace(parameter)
-					if strings.HasPrefix(parameter, "q=") {
-						parsed, err := strconv.ParseFloat(strings.TrimPrefix(parameter, "q="), 64)
-						if err != nil || parsed < 0 || parsed > 1 {
-							quality = 0
-						} else {
-							quality = parsed
-						}
-					}
-				}
-				candidate := ""
-				if strings.HasPrefix(tag, "en") {
-					candidate = "en"
-				} else if strings.HasPrefix(tag, "es") {
-					candidate = "es"
-				}
-				if candidate != "" && quality > bestQuality {
-					language = candidate
-					bestQuality = quality
-				}
-			}
-			return language
-		}
-	}
-	return "es"
-}
-
-func localizedMessage(key, language string) (string, error) {
-	messages := map[string]map[string]string{
-		"category.retrieved": {
-			"en": "Categories retrieved.",
-			"es": "Categorías obtenidas.",
-		},
-		"notification.list.retrieved": {
-			"en": "Notifications retrieved.",
-			"es": "Notificaciones obtenidas.",
-		},
-		"notification.unreadCount.retrieved": {
-			"en": "Unread count retrieved.",
-			"es": "Conteo de no leídas obtenido.",
-		},
-		"wallet.list.retrieved": {
-			"en": "Wallets retrieved successfully.",
-			"es": "Billeteras obtenidas.",
-		},
-		"wallet.retrieved": {
-			"en": "Wallet retrieved successfully.",
-			"es": "Billetera obtenida.",
-		},
-		"wallet.info.retrieved": {
-			"en": "Wallet info retrieved successfully.",
-			"es": "Información de billetera obtenida.",
-		},
-		"wallet.expenses.retrieved": {
-			"en": "Wallet expenses retrieved successfully.",
-			"es": "Gastos de la billetera obtenidos.",
-		},
-		"wallet.incomes.retrieved": {
-			"en": "Wallet incomes retrieved successfully.",
-			"es": "Ingresos de la billetera obtenidos.",
-		},
-		"wallet.members.retrieved": {
-			"en": "Wallet members retrieved successfully.",
-			"es": "Miembros de la billetera obtenidos.",
-		},
-		"wallet.accessDenied": {
-			"en": "You don''t have access to this wallet.",
-			"es": "No tienes acceso a esta billetera.",
-		},
-		"transactionHistory.retrieved": {
-			"en": "Transaction history retrieved successfully.",
-			"es": "Historial de transacciones obtenido.",
-		},
-		"transactionHistory.wallet.retrieved": {
-			"en": "Wallet transaction history retrieved successfully.",
-			"es": "Historial de transacciones de la billetera obtenido.",
-		},
-		"budget.list.retrieved": {
-			"en": "Budgets retrieved successfully.",
-			"es": "Presupuestos obtenidos exitosamente.",
-		},
-		"budget.detail.retrieved": {
-			"en": "Budget detail retrieved successfully.",
-			"es": "Detalle de presupuesto obtenido exitosamente.",
-		},
-		"budget.status.retrieved": {
-			"en": "Budget status retrieved successfully.",
-			"es": "Estado del presupuesto obtenido exitosamente.",
-		},
-		"budget.summary.retrieved": {
-			"en": "Budget summary retrieved successfully.",
-			"es": "Resumen de presupuesto obtenido exitosamente.",
-		},
-		"dashboard.balance.retrieved": {
-			"en": "Balance summary retrieved successfully.",
-			"es": "Resumen de saldo obtenido.",
-		},
-		"dashboard.averages.retrieved": {
-			"en": "Averages retrieved successfully.",
-			"es": "Promedios obtenidos.",
-		},
-		"dashboard.recentActivity.retrieved": {
-			"en": "Recent activity retrieved successfully.",
-			"es": "Actividad reciente obtenida.",
-		},
-		"dashboard.budgetsHealth.retrieved": {
-			"en": "Budgets health retrieved successfully.",
-			"es": "Estado de presupuestos obtenido.",
-		},
-		"user.accountNotActive": {
-			"en": "User account is not active.",
-			"es": "La cuenta del usuario no está activa.",
-		},
-	}
-	if byLanguage, ok := messages[key]; ok {
-		if message, ok := byLanguage[language]; ok {
-			return message, nil
-		}
-	}
-	return "", fmt.Errorf("localized message %q is unavailable for language %q", key, language)
 }
 
 func requestQuery(request events.APIGatewayV2HTTPRequest) (url.Values, error) {
