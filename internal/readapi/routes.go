@@ -3,7 +3,6 @@ package readapi
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
@@ -18,13 +17,6 @@ var routeTables = map[Domain]map[string]routeHandler{
 		"GET /api/v1/dashboard/averages":        dashboardRouteHandler(authz.DashboardAverages),
 		"GET /api/v1/dashboard/recent-activity": dashboardRouteHandler(authz.DashboardRecent),
 		"GET /api/v1/dashboard/budgets-health":  dashboardRouteHandler(authz.DashboardBudgetsHealth),
-	},
-	BudgetsDomain: {
-		"GET /api/v1/budgets":                           budgetRouteHandler(authz.BudgetsList, ""),
-		"GET /api/v1/budgets/{id}/detail":               budgetRouteHandler(authz.BudgetDetail, "id"),
-		"GET /api/v1/budgets/wallet/{walletId}":         budgetRouteHandler(authz.BudgetsWallet, "walletId"),
-		"GET /api/v1/budgets/{id}/status":               budgetRouteHandler(authz.BudgetStatus, "id"),
-		"GET /api/v1/budgets/wallet/{walletId}/summary": budgetRouteHandler(authz.BudgetWalletSummary, "walletId"),
 	},
 }
 
@@ -73,61 +65,6 @@ func (h *Handler) dashboardBalanceRoute(ctx context.Context, request apigw.Reque
 		walletID = &identity.WalletID
 	}
 	return h.dashboardBalance(ctx, request.Path, identity.UserID, walletID, request.Headers)
-}
-
-func budgetRouteHandler(operation authz.ReadOperation, parameter string) routeHandler {
-	return func(h *Handler, ctx context.Context, request apigw.Request, identity apigw.Identity) (events.APIGatewayV2HTTPResponse, error) {
-		identity, err := h.resolveUser(ctx, request, identity, operation)
-		if err != nil {
-			return h.writeAuthzError(err, request.Path, request.Headers)
-		}
-		if operation == authz.BudgetsList {
-			values, err := request.QueryValues()
-			if err != nil {
-				return h.badRequest(request.Path, err)
-			}
-			return h.listBudgets(ctx, request.Path, identity.UserID, values, request.Headers)
-		}
-		if operation == authz.BudgetsWallet || operation == authz.BudgetWalletSummary {
-			return h.walletBudgetRoute(ctx, request, identity, operation, parameter)
-		}
-		return h.budgetIDRoute(ctx, request, identity, operation, parameter)
-	}
-}
-
-func (h *Handler) walletBudgetRoute(ctx context.Context, request apigw.Request, identity apigw.Identity, operation authz.ReadOperation, parameter string) (events.APIGatewayV2HTTPResponse, error) {
-	identity, err := apigw.Chain(apigw.ValidateWalletUUID(parameter, "wallet id must be a UUID"))(
-		ctx, request, identity,
-	)
-	if err != nil {
-		return h.badRequest(request.Path, err)
-	}
-	if err := h.requireWalletMember(ctx, identity.UserID, identity.WalletID); err != nil {
-		if errors.Is(err, authz.ErrWalletMembership) {
-			return h.writeError(http.StatusForbidden, "You do not have access to this wallet", request.Path, "WALLET_ACCESS_DENIED")
-		}
-		return h.internalError(request.Path, "check budget wallet membership", err)
-	}
-	if operation == authz.BudgetsWallet {
-		return h.budgetsByWallet(ctx, request.Path, identity.UserID, identity.WalletID, request.Headers)
-	}
-	return h.budgetSummary(ctx, request.Path, identity.UserID, identity.WalletID, request.Headers)
-}
-
-func (h *Handler) budgetIDRoute(ctx context.Context, request apigw.Request, identity apigw.Identity, operation authz.ReadOperation, parameter string) (events.APIGatewayV2HTTPResponse, error) {
-	identity, err := apigw.Chain(apigw.ValidatePathUUID(parameter, "budget id must be a UUID"))(
-		ctx, request, identity,
-	)
-	if err != nil {
-		return h.badRequest(request.Path, err)
-	}
-	if err := authz.RequireBudgetOwner(ctx, h.db, identity.UserID, identity.PathID); err != nil {
-		if errors.Is(err, authz.ErrBudgetNotOwned) {
-			return h.writeError(http.StatusNotFound, "Budget not found", request.Path, "RESOURCE_NOT_FOUND")
-		}
-		return h.internalError(request.Path, "check budget ownership", err)
-	}
-	return h.budgetByID(ctx, request.Path, identity.UserID, identity.PathID, operation == authz.BudgetDetail, request.Headers)
 }
 
 func (h *Handler) resolveUser(ctx context.Context, request apigw.Request, identity apigw.Identity, operation authz.ReadOperation) (apigw.Identity, error) {

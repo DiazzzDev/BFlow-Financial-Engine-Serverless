@@ -26,7 +26,7 @@ func TestRouteTablesMatchTerraform(t *testing.T) {
 	pattern := regexp.MustCompile(`(?m)^\s*"([^"]+)"\s*=\s*"([^"]+)"\s*$`)
 	terraformRoutes := make(map[string]Domain)
 	for _, match := range pattern.FindAllStringSubmatch(block, -1) {
-		if match[2] == "categories" || match[2] == "notifications" || match[2] == "wallets" || match[2] == "transactions" {
+		if match[2] == "categories" || match[2] == "notifications" || match[2] == "wallets" || match[2] == "transactions" || match[2] == "budgets" {
 			continue
 		}
 		terraformRoutes[match[1]] = Domain(match[2])

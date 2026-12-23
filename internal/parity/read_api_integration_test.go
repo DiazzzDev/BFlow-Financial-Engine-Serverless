@@ -12,6 +12,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/budgets"
 	"github.com/diazzzdev/bflow-serverless/internal/categories"
 	"github.com/diazzzdev/bflow-serverless/internal/notifications"
 	"github.com/diazzzdev/bflow-serverless/internal/readapi"
@@ -50,6 +51,7 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		query        string
 		domain       readapi.Domain
 		transactions bool
+		budgets      bool
 		subject      string
 	}{
 		{name: "categories", path: "/api/v1/categories", subject: "parity-owner"},
@@ -73,15 +75,15 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		{name: "global income history", path: "/api/v1/transactions", query: "type=INCOME&page=0&size=1", transactions: true, subject: "parity-owner"},
 		{name: "wallet transfer history", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", query: "type=TRANSFER&page=0&size=1", transactions: true, subject: "parity-owner"},
 		{name: "transaction wallet unauthorized", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", transactions: true, subject: "parity-outsider"},
-		{name: "budget list", path: "/api/v1/budgets", query: "page=0&size=20", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "budget detail", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/detail", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "wallet budgets", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "budget status", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/status", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "wallet budgets summary", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201/summary", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "budget detail not owned", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000702/detail", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "budget status absent", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000799/status", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "wallet budgets unauthorized", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000202", domain: readapi.BudgetsDomain, subject: "parity-owner"},
-		{name: "wallet budgets absent", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000299", domain: readapi.BudgetsDomain, subject: "parity-owner"},
+		{name: "budget list", path: "/api/v1/budgets", query: "page=0&size=20", budgets: true, subject: "parity-owner"},
+		{name: "budget detail", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/detail", budgets: true, subject: "parity-owner"},
+		{name: "wallet budgets", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201", budgets: true, subject: "parity-owner"},
+		{name: "budget status", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/status", budgets: true, subject: "parity-owner"},
+		{name: "wallet budgets summary", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201/summary", budgets: true, subject: "parity-owner"},
+		{name: "budget detail not owned", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000702/detail", budgets: true, subject: "parity-owner"},
+		{name: "budget status absent", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000799/status", budgets: true, subject: "parity-owner"},
+		{name: "wallet budgets unauthorized", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000202", budgets: true, subject: "parity-owner"},
+		{name: "wallet budgets absent", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000299", budgets: true, subject: "parity-owner"},
 		{name: "notifications", path: "/api/v1/notifications", subject: "parity-owner"},
 		{name: "notification unread count", path: "/api/v1/notifications/unread-count", subject: "parity-owner"},
 	}
@@ -156,6 +158,17 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				}
 				service := transactions.NewService(repository, resolveUser, requireWalletMember)
 				handler := transactions.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else if test.budgets {
+				repository := budgets.NewRepository(pool)
+				resolveUser := func(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {
+					return authz.ResolveUserID(ctx, pool, subject, operation)
+				}
+				requireWalletMember := func(ctx context.Context, userID, walletID string) error {
+					return authz.RequireWalletMember(ctx, pool, userID, walletID)
+				}
+				service := budgets.NewService(repository, resolveUser, requireWalletMember)
+				handler := budgets.NewHandler(service, nil)
 				goResponse, err = handler.Handle(context.Background(), request)
 			} else if test.domain == "" {
 				repository := wallets.NewRepository(pool)

@@ -45,3 +45,13 @@ medirse y se conservan como **NO VERIFICADO**.
    petición GET sin ese contexto la Lambda entra en pánico en vez de devolver
    una respuesta de autorización. El usuario aprobó responder `401
    UNAUTHORIZED`; la corrección se valida junto con la normalización de `apigw`.
+
+6. **Fin mensual de budgets en Go difiere del monolito.** La extracción de Q3
+   conserva temporalmente el cálculo existente: `2026-01-31 + MONTHLY` produce
+   `2026-03-03` en Go, mientras `BudgetLifecycleService.calculateEndDate`
+   usa `LocalDate.plusMonths(1)` y produce `2026-02-28`. El brief autoriza
+   corregirlo en un commit de comportamiento separado, después del commit de
+   extracción. La prueba `TestPeriodEnd/known_legacy_monthly_overflow` fija
+   explícitamente el resultado preservado durante la extracción. La auditoría
+   de todos los períodos y las fechas 29/30/31, febrero bisiesto y diciembre a
+   enero se registra con el commit de corrección.

@@ -21,7 +21,6 @@ type Domain string
 
 const (
 	DashboardDomain Domain = "dashboard"
-	BudgetsDomain   Domain = "budgets"
 )
 
 type Handler struct {
