@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
 type budgetResponse struct {
@@ -36,60 +36,19 @@ type budgetRow struct {
 	UpdatedAt         time.Time
 }
 
-const budgetRowSelect = `
-	SELECT b.id::text, b.wallet_id::text, w.name,
-	       b.category_id::text, c.name, b.scope::text, b.period::text,
-	       b.start_date::text, b.amount::text, b.currency::text,
-	       b.threshold_warning, b.threshold_critical, b.created_at,
-	       b.updated_at, b.last_alert_status::text,
-	       coalesce((
-	           SELECT sum(e.amount)
-	           FROM expenses e
-	           WHERE e.date BETWEEN b.start_date AND
-	               CASE b.period
-	                   WHEN 'DAILY' THEN (b.start_date + interval '1 day')::date
-	                   WHEN 'WEEKLY' THEN (b.start_date + interval '1 week')::date
-	                   WHEN 'MONTHLY' THEN (b.start_date + interval '1 month')::date
-	                   WHEN 'YEARLY' THEN (b.start_date + interval '1 year')::date
-	               END
-	             AND (
-	                 (b.scope = 'WALLET' AND e.wallet_id = b.wallet_id)
-	                 OR (b.scope = 'WALLET_CATEGORY'
-	                     AND e.wallet_id = b.wallet_id
-	                     AND e.category_id = b.category_id)
-	                 OR (b.scope = 'CATEGORY_GLOBAL'
-	                     AND e.category_id = b.category_id
-	                     AND e.wallet_id IN (
-	                         SELECT wu.wallet_id
-	                         FROM wallet_users wu
-	                         JOIN wallets budget_wallet ON budget_wallet.id = wu.wallet_id
-	                         WHERE wu.user_id = b.user_id
-	                           AND budget_wallet.currency = b.currency
-	                     ))
-	             )
-	       ), 0)::text AS spent
-	FROM budgets b
-	LEFT JOIN wallets w ON w.id = b.wallet_id
-	LEFT JOIN categories c ON c.id = b.category_id
-`
-
-func scanBudgetRow(row interface{ Scan(...any) error }) (budgetRow, error) {
-	var item budgetRow
-	var walletID, walletName, categoryID, categoryName pgtype.Text
-	err := row.Scan(
-		&item.ID, &walletID, &walletName, &categoryID, &categoryName,
-		&item.Scope, &item.Period, &item.StartDate, &item.Amount,
-		&item.Currency, &item.ThresholdWarning, &item.ThresholdCritical,
-		&item.CreatedAt, &item.UpdatedAt, &item.LastAlertStatus, &item.Spent,
-	)
-	if err != nil {
-		return budgetRow{}, err
+func dashboardBudgetPeriodEnd(start time.Time, period string) (time.Time, error) {
+	switch period {
+	case "DAILY":
+		return start.AddDate(0, 0, 1), nil
+	case "WEEKLY":
+		return start.AddDate(0, 0, 7), nil
+	case "MONTHLY":
+		return timex.AddMonthsClamped(start, 1), nil
+	case "YEARLY":
+		return timex.AddYearsClamped(start, 1), nil
+	default:
+		return time.Time{}, fmt.Errorf("unsupported budget period %q", period)
 	}
-	item.WalletID = textPointer(walletID)
-	item.WalletName = textPointer(walletName)
-	item.CategoryID = textPointer(categoryID)
-	item.CategoryName = textPointer(categoryName)
-	return item, nil
 }
 
 func calculateBudget(row budgetRow) (budgetResponse, error) {

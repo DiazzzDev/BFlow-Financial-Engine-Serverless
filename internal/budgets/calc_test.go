@@ -9,19 +9,30 @@ import (
 
 func TestPeriodEnd(t *testing.T) {
 	tests := []struct {
-		name   string
-		start  string
-		period string
-		want   string
+		name, start, period, want string
+		changes                   bool
 	}{
-		{name: "daily", start: "2026-06-10", period: "DAILY", want: "2026-06-11"},
-		{name: "weekly", start: "2026-06-10", period: "WEEKLY", want: "2026-06-17"},
-		// The first extraction commit preserves the legacy Go overflow.
-		// The following behavior-only commit changes this expected result
-		// to the monolith's LocalDate.plusMonths value, 2026-02-28.
-		{name: "known legacy monthly overflow", start: "2026-01-31", period: "MONTHLY", want: "2026-03-03"},
-		{name: "leap day year clamps", start: "2024-02-29", period: "YEARLY", want: "2025-02-28"},
+		{name: "daily crosses month", start: "2026-01-31", period: "DAILY", want: "2026-02-01"},
+		{name: "weekly crosses year", start: "2025-12-31", period: "WEEKLY", want: "2026-01-07"},
+		{name: "monthly day 29 clamps", start: "2025-01-29", period: "MONTHLY", want: "2025-02-28", changes: true},
+		{name: "monthly day 29 in leap year", start: "2024-01-29", period: "MONTHLY", want: "2024-02-29"},
+		{name: "monthly day 30 clamps", start: "2025-01-30", period: "MONTHLY", want: "2025-02-28", changes: true},
+		{name: "monthly day 30 in leap year", start: "2024-01-30", period: "MONTHLY", want: "2024-02-29", changes: true},
+		{name: "monthly day 31 clamps", start: "2025-01-31", period: "MONTHLY", want: "2025-02-28", changes: true},
+		{name: "monthly day 31 in leap year", start: "2024-01-31", period: "MONTHLY", want: "2024-02-29", changes: true},
+		{name: "monthly March 31", start: "2025-03-31", period: "MONTHLY", want: "2025-04-30", changes: true},
+		{name: "monthly May 31", start: "2025-05-31", period: "MONTHLY", want: "2025-06-30", changes: true},
+		{name: "monthly August 31", start: "2025-08-31", period: "MONTHLY", want: "2025-09-30", changes: true},
+		{name: "monthly October 31", start: "2025-10-31", period: "MONTHLY", want: "2025-11-30", changes: true},
+		{name: "monthly December to January", start: "2025-12-31", period: "MONTHLY", want: "2026-01-31"},
+		{name: "monthly December day 29", start: "2025-12-29", period: "MONTHLY", want: "2026-01-29"},
+		{name: "monthly December day 30", start: "2025-12-30", period: "MONTHLY", want: "2026-01-30"},
+		{name: "monthly leap February to March", start: "2024-02-29", period: "MONTHLY", want: "2024-03-29"},
+		{name: "monthly April day 30", start: "2025-04-30", period: "MONTHLY", want: "2025-05-30"},
+		{name: "yearly leap day clamps", start: "2024-02-29", period: "YEARLY", want: "2025-02-28"},
+		{name: "yearly December stays same date", start: "2025-12-31", period: "YEARLY", want: "2026-12-31"},
 	}
+	changedCases := 0
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			start := date(test.start)
@@ -29,10 +40,46 @@ func TestPeriodEnd(t *testing.T) {
 			if err != nil {
 				t.Fatalf("periodEnd() error = %v", err)
 			}
-			if got.Format("2006-01-02") != test.want {
-				t.Fatalf("periodEnd() = %s, want %s", got.Format("2006-01-02"), test.want)
+			gotDate := got.Format("2006-01-02")
+			if gotDate != test.want {
+				t.Fatalf("periodEnd() = %s, want %s", gotDate, test.want)
+			}
+			legacyDate := legacyPeriodEnd(start, test.period).Format("2006-01-02")
+			if (legacyDate != gotDate) != test.changes {
+				t.Fatalf("legacy period end = %s, result changed=%t; want changed=%t", legacyDate, legacyDate != gotDate, test.changes)
+			}
+			if test.changes {
+				changedCases++
 			}
 		})
+	}
+	if changedCases != 9 {
+		t.Fatalf("period-end behavior changes = %d, want 9 audited cases", changedCases)
+	}
+}
+
+func legacyPeriodEnd(start time.Time, period string) time.Time {
+	switch period {
+	case "DAILY":
+		return start.AddDate(0, 0, 1)
+	case "WEEKLY":
+		return start.AddDate(0, 0, 7)
+	case "MONTHLY":
+		year, month, day := start.Date()
+		firstNext := time.Date(year, month+1, 1, 0, 0, 0, 0, start.Location())
+		if day > firstNext.AddDate(0, 0, -1).Day() {
+			day = firstNext.AddDate(0, 0, -1).Day()
+		}
+		return time.Date(year, month+1, day, 0, 0, 0, 0, start.Location())
+	case "YEARLY":
+		year, month, day := start.Date()
+		end := time.Date(year+1, month, day, 0, 0, 0, 0, start.Location())
+		if end.Month() != month {
+			return time.Date(year+1, month+1, 0, 0, 0, 0, 0, start.Location())
+		}
+		return end
+	default:
+		return time.Time{}
 	}
 }
 
@@ -47,6 +94,7 @@ func TestPeriodWindowBoundsAndInclusiveDays(t *testing.T) {
 		{name: "future start bounds at start", today: "2026-06-01", start: "2026-06-04", period: "WEEKLY", wantEnd: "2026-06-11", wantRangeEnd: "2026-06-04", wantLeft: 10, wantElapsed: 1, wantTotal: 8},
 		{name: "active period includes today", today: "2026-06-06", start: "2026-06-04", period: "WEEKLY", wantEnd: "2026-06-11", wantRangeEnd: "2026-06-06", wantLeft: 5, wantElapsed: 3, wantTotal: 8},
 		{name: "expired period caps at end", today: "2026-06-20", start: "2026-06-04", period: "WEEKLY", wantEnd: "2026-06-11", wantRangeEnd: "2026-06-11", wantLeft: 0, wantElapsed: 8, wantTotal: 8},
+		{name: "monthly start remains the stored date", today: "2025-02-01", start: "2025-01-31", period: "MONTHLY", wantEnd: "2025-02-28", wantRangeEnd: "2025-02-01", wantLeft: 27, wantElapsed: 2, wantTotal: 29},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

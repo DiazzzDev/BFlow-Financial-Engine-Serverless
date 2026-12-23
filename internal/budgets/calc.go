@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
 type PeriodWindow struct {
@@ -29,20 +30,9 @@ func periodEnd(start time.Time, period string) (time.Time, error) {
 	case "WEEKLY":
 		return start.AddDate(0, 0, 7), nil
 	case "MONTHLY":
-		year, month, day := start.Date()
-		firstNext := time.Date(year, month+1, 1, 0, 0, 0, 0, start.Location())
-		lastDay := firstNext.AddDate(0, 0, -1).Day()
-		if day > lastDay {
-			day = lastDay
-		}
-		return time.Date(year, month+1, day, 0, 0, 0, 0, start.Location()), nil
+		return timex.AddMonthsClamped(start, 1), nil
 	case "YEARLY":
-		year, month, day := start.Date()
-		nextYear := time.Date(year+1, month, day, 0, 0, 0, 0, start.Location())
-		if nextYear.Month() != month {
-			nextYear = time.Date(year+1, month+1, 0, 0, 0, 0, 0, start.Location())
-		}
-		return nextYear, nil
+		return timex.AddYearsClamped(start, 1), nil
 	default:
 		return time.Time{}, fmt.Errorf("unsupported budget period %q", period)
 	}

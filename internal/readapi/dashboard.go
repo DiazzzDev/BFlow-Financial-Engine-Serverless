@@ -259,19 +259,12 @@ func (h *Handler) dashboardRecent(ctx context.Context, path, userID string, valu
 }
 
 func (h *Handler) dashboardBudgetsHealth(ctx context.Context, path, userID string, headers map[string]string) (events.APIGatewayV2HTTPResponse, error) {
-	rows, err := h.db.Query(ctx, budgetRowSelect+`
-		WHERE b.user_id = $1::uuid
-	`, userID)
+	rows, err := h.dashboardBudgetRows(ctx, userID)
 	if err != nil {
 		return h.internalError(path, "query dashboard budgets health", err)
 	}
-	defer rows.Close()
 	items := make([]budgetHealthResponse, 0)
-	for rows.Next() {
-		row, err := scanBudgetRow(rows)
-		if err != nil {
-			return h.internalError(path, "scan dashboard budget health", err)
-		}
+	for _, row := range rows {
 		budget, err := calculateBudget(row)
 		if err != nil {
 			return h.internalError(path, "calculate dashboard budget health", err)
@@ -292,9 +285,6 @@ func (h *Handler) dashboardBudgetsHealth(ctx context.Context, path, userID strin
 			Remaining: budget.Remaining, Percentage: budget.Percentage,
 			WalletName: row.WalletName, CategoryName: row.CategoryName,
 		})
-	}
-	if err := rows.Err(); err != nil {
-		return h.internalError(path, "iterate dashboard budget health", err)
 	}
 	sortBudgetHealth(items)
 	if len(items) > 3 {

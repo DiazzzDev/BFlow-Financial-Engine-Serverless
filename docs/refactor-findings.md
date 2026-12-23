@@ -46,12 +46,21 @@ medirse y se conservan como **NO VERIFICADO**.
    una respuesta de autorización. El usuario aprobó responder `401
    UNAUTHORIZED`; la corrección se valida junto con la normalización de `apigw`.
 
-6. **Fin mensual de budgets en Go difiere del monolito.** La extracción de Q3
-   conserva temporalmente el cálculo existente: `2026-01-31 + MONTHLY` produce
-   `2026-03-03` en Go, mientras `BudgetLifecycleService.calculateEndDate`
-   usa `LocalDate.plusMonths(1)` y produce `2026-02-28`. El brief autoriza
-   corregirlo en un commit de comportamiento separado, después del commit de
-   extracción. La prueba `TestPeriodEnd/known_legacy_monthly_overflow` fija
-   explícitamente el resultado preservado durante la extracción. La auditoría
-   de todos los períodos y las fechas 29/30/31, febrero bisiesto y diciembre a
-   enero se registra con el commit de corrección.
+6. **Fin mensual de budgets en Go difiere del monolito — corregido en Q3.**
+   El commit de extracción `8be85b3` preservó temporalmente el cálculo previo:
+   `2026-01-31 + MONTHLY` daba `2026-03-03`; el commit de comportamiento
+   posterior lo alinea con `LocalDate.plusMonths(1)` (`2026-02-28`) mediante
+   `timex.AddMonthsClamped`. `AddYearsClamped` conserva `plusYears` para el 29
+   de febrero. El enum monolítico contiene DAILY, WEEKLY, MONTHLY y YEARLY:
+   sus fines son plusDays(1), plusWeeks(1), plusMonths(1), plusYears(1). El
+   inicio vigente no se calcula desde el calendario: `BudgetCalculationService`
+   y `BudgetService.getBudgetDetail` usan `budget.startDate`; al vencer el
+   período, `resetBudgetPeriod` lo reemplaza con la fecha de hoy del reloj de
+   negocio. El cálculo de spending health del dashboard ahora también recibe
+   el fin calculado por `timex`.
+
+   La tabla de regresión audita 19 vectores con días 29/30/31, febrero
+   bisiesto, diciembre→enero y los cuatro tipos. Nueve vectores mensuales
+   difieren del Go anterior; anual, semanal y diario no cambian. Los fixtures
+   de paridad usan como inicio el primer día del mes, así que 0 de los 32 casos
+   de paridad cambió de respuesta. El commit correctivo de Q3 pasa gofmt, go vet, go test -count=1 ./... y la paridad aislada 32/32; ninguno de los 32 resultados difiere de la linea base.

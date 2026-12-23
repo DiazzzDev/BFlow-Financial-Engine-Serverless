@@ -50,7 +50,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 ## Cola de trabajo (empieza siempre por el primer ítem sin marcar)
 - [x] Q1. Commit de transactions en verde.
 - [x] Q2. Paridad completa ejecutada en Compose aislado: 32/32 contra los 32 de la línea base.
-- [ ] Q3. Budgets (EN CURSO): commit 1 extrae el dominio preservando el cálculo Go anterior; commit 2 corrige el fin mensual y centraliza períodos recortados en platform/timex. Ver docs/WIP-NOTES.md y docs/refactor-findings.md.
+- [x] Q3. Budgets complete. Extraction: 8be85b3; separate behavior fix applies clipped MONTHLY/YEARLY date arithmetic via platform/timex. Audit: 9/19 vectors differ from legacy Go; 0/32 read parity responses changed. See docs/refactor-findings.md.
 - [ ] Q4. Dashboard.
 - [ ] Q5. Eliminar internal/readapi; mover claims y response a platform; borrar directorios vacíos. CHECKPOINT con reporte completo.
 - [ ] Q6. Polar (payload, resolver, transitions puras con tests de tabla, repository, service ≤150 líneas); idempotency.Execute y polar.Process ≤60 líneas.
