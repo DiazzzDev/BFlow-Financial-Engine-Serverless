@@ -15,6 +15,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/categories"
 	"github.com/diazzzdev/bflow-serverless/internal/notifications"
 	"github.com/diazzzdev/bflow-serverless/internal/readapi"
+	"github.com/diazzzdev/bflow-serverless/internal/transactions"
 	"github.com/diazzzdev/bflow-serverless/internal/wallets"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -44,11 +45,12 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	tests := []struct {
-		name    string
-		path    string
-		query   string
-		domain  readapi.Domain
-		subject string
+		name         string
+		path         string
+		query        string
+		domain       readapi.Domain
+		transactions bool
+		subject      string
 	}{
 		{name: "categories", path: "/api/v1/categories", subject: "parity-owner"},
 		{name: "dashboard balance", path: "/api/v1/dashboard/balance", domain: readapi.DashboardDomain, subject: "parity-owner"},
@@ -67,10 +69,10 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		{name: "wallet absent or deleted", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000299", subject: "parity-outsider"},
 		{name: "wallet inactive account", path: "/api/v1/wallets", subject: "parity-suspended"},
 		{name: "dashboard balance unauthorized wallet", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000202", domain: readapi.DashboardDomain, subject: "parity-owner"},
-		{name: "global transaction history", path: "/api/v1/transactions", query: "page=0&size=20", domain: readapi.TransactionsDomain, subject: "parity-owner"},
-		{name: "global income history", path: "/api/v1/transactions", query: "type=INCOME&page=0&size=1", domain: readapi.TransactionsDomain, subject: "parity-owner"},
-		{name: "wallet transfer history", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", query: "type=TRANSFER&page=0&size=1", domain: readapi.TransactionsDomain, subject: "parity-owner"},
-		{name: "transaction wallet unauthorized", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", domain: readapi.TransactionsDomain, subject: "parity-outsider"},
+		{name: "global transaction history", path: "/api/v1/transactions", query: "page=0&size=20", transactions: true, subject: "parity-owner"},
+		{name: "global income history", path: "/api/v1/transactions", query: "type=INCOME&page=0&size=1", transactions: true, subject: "parity-owner"},
+		{name: "wallet transfer history", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", query: "type=TRANSFER&page=0&size=1", transactions: true, subject: "parity-owner"},
+		{name: "transaction wallet unauthorized", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", transactions: true, subject: "parity-outsider"},
 		{name: "budget list", path: "/api/v1/budgets", query: "page=0&size=20", domain: readapi.BudgetsDomain, subject: "parity-owner"},
 		{name: "budget detail", path: "/api/v1/budgets/00000000-0000-4000-8000-000000000701/detail", domain: readapi.BudgetsDomain, subject: "parity-owner"},
 		{name: "wallet budgets", path: "/api/v1/budgets/wallet/00000000-0000-4000-8000-000000000201", domain: readapi.BudgetsDomain, subject: "parity-owner"},
@@ -143,6 +145,17 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				}
 				service := notifications.NewService(repository, resolveUser)
 				handler := notifications.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else if test.transactions {
+				repository := transactions.NewRepository(pool)
+				resolveUser := func(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {
+					return authz.ResolveUserID(ctx, pool, subject, operation)
+				}
+				requireWalletMember := func(ctx context.Context, userID, walletID string) error {
+					return authz.RequireWalletMember(ctx, pool, userID, walletID)
+				}
+				service := transactions.NewService(repository, resolveUser, requireWalletMember)
+				handler := transactions.NewHandler(service, nil)
 				goResponse, err = handler.Handle(context.Background(), request)
 			} else if test.domain == "" {
 				repository := wallets.NewRepository(pool)

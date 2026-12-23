@@ -11,7 +11,7 @@ import (
 )
 
 func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
-	handler := NewHandler(nil, TransactionsDomain, nil)
+	handler := NewHandler(nil, DashboardDomain, nil)
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
 		RawPath: "/api/v1/transactions",
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -35,7 +35,7 @@ func TestHandleMapsMissingAuthorizerToUnauthorized(t *testing.T) {
 }
 
 func TestHandleDispatchesUsingRouteKey(t *testing.T) {
-	handler := NewHandler(nil, TransactionsDomain, nil)
+	handler := NewHandler(nil, DashboardDomain, nil)
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
 		RawPath: "/api/v1/transactions",
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
@@ -57,7 +57,7 @@ func TestHandleDispatchesUsingRouteKey(t *testing.T) {
 }
 
 func TestHandleChecksMethodBeforeReadingAuthorizer(t *testing.T) {
-	handler := NewHandler(nil, TransactionsDomain, nil)
+	handler := NewHandler(nil, DashboardDomain, nil)
 	result, err := handler.Handle(context.Background(), events.APIGatewayV2HTTPRequest{
 		RequestContext: events.APIGatewayV2HTTPRequestContext{
 			HTTP: events.APIGatewayV2HTTPRequestContextHTTPDescription{Method: http.MethodPost},

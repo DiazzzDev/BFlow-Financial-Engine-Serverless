@@ -8,7 +8,6 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/paging"
 )
 
 type routeHandler func(*Handler, context.Context, apigw.Request, apigw.Identity) (events.APIGatewayV2HTTPResponse, error)
@@ -19,10 +18,6 @@ var routeTables = map[Domain]map[string]routeHandler{
 		"GET /api/v1/dashboard/averages":        dashboardRouteHandler(authz.DashboardAverages),
 		"GET /api/v1/dashboard/recent-activity": dashboardRouteHandler(authz.DashboardRecent),
 		"GET /api/v1/dashboard/budgets-health":  dashboardRouteHandler(authz.DashboardBudgetsHealth),
-	},
-	TransactionsDomain: {
-		"GET /api/v1/transactions":                    transactionRouteHandler(false),
-		"GET /api/v1/wallets/{walletId}/transactions": transactionRouteHandler(true),
 	},
 	BudgetsDomain: {
 		"GET /api/v1/budgets":                           budgetRouteHandler(authz.BudgetsList, ""),
@@ -78,42 +73,6 @@ func (h *Handler) dashboardBalanceRoute(ctx context.Context, request apigw.Reque
 		walletID = &identity.WalletID
 	}
 	return h.dashboardBalance(ctx, request.Path, identity.UserID, walletID, request.Headers)
-}
-
-func transactionRouteHandler(walletScoped bool) routeHandler {
-	return func(h *Handler, ctx context.Context, request apigw.Request, identity apigw.Identity) (events.APIGatewayV2HTTPResponse, error) {
-		operation := authz.TransactionsGlobal
-		if walletScoped {
-			operation = authz.TransactionsWallet
-		}
-		identity, err := h.resolveUser(ctx, request, identity, operation)
-		if err != nil {
-			return h.writeAuthzError(err, request.Path, request.Headers)
-		}
-		if walletScoped {
-			identity, err = apigw.Chain(apigw.ValidateWalletUUID("walletId", "wallet id must be a UUID"))(
-				ctx, request, identity,
-			)
-			if err != nil {
-				return h.badRequest(request.Path, err)
-			}
-			if err := h.requireWalletMember(ctx, identity.UserID, identity.WalletID); err != nil {
-				if errors.Is(err, authz.ErrWalletMembership) {
-					return h.writeError(http.StatusForbidden, "User does not have access to this wallet", request.Path, "FORBIDDEN")
-				}
-				return h.internalError(request.Path, "check transaction wallet membership", err)
-			}
-		}
-		values, err := request.QueryValues()
-		if err != nil {
-			return h.badRequest(request.Path, err)
-		}
-		page, err := paging.ParseRequest(values)
-		if err != nil {
-			return h.badRequest(request.Path, err)
-		}
-		return h.listTransactions(ctx, request.Path, identity.UserID, identity.WalletID, !walletScoped, page, values, request.Headers)
-	}
 }
 
 func budgetRouteHandler(operation authz.ReadOperation, parameter string) routeHandler {

@@ -20,9 +20,8 @@ import (
 type Domain string
 
 const (
-	DashboardDomain    Domain = "dashboard"
-	TransactionsDomain Domain = "transactions"
-	BudgetsDomain      Domain = "budgets"
+	DashboardDomain Domain = "dashboard"
+	BudgetsDomain   Domain = "budgets"
 )
 
 type Handler struct {
