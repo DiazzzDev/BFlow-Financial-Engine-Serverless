@@ -2,84 +2,11 @@ package readapi
 
 import (
 	"context"
-	"errors"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 )
 
 type routeHandler func(*Handler, context.Context, apigw.Request, apigw.Identity) (events.APIGatewayV2HTTPResponse, error)
 
-var routeTables = map[Domain]map[string]routeHandler{
-	DashboardDomain: {
-		"GET /api/v1/dashboard/balance":         dashboardRouteHandler(authz.DashboardBalance),
-		"GET /api/v1/dashboard/averages":        dashboardRouteHandler(authz.DashboardAverages),
-		"GET /api/v1/dashboard/recent-activity": dashboardRouteHandler(authz.DashboardRecent),
-		"GET /api/v1/dashboard/budgets-health":  dashboardRouteHandler(authz.DashboardBudgetsHealth),
-	},
-}
-
-func dashboardRouteHandler(operation authz.ReadOperation) routeHandler {
-	return func(h *Handler, ctx context.Context, request apigw.Request, identity apigw.Identity) (events.APIGatewayV2HTTPResponse, error) {
-		identity, err := h.resolveUser(ctx, request, identity, operation)
-		if err != nil {
-			return h.writeAuthzError(err, request.Path, request.Headers)
-		}
-		switch operation {
-		case authz.DashboardBalance:
-			return h.dashboardBalanceRoute(ctx, request, identity)
-		case authz.DashboardRecent:
-			values, err := request.QueryValues()
-			if err != nil {
-				return h.badRequest(request.Path, err)
-			}
-			return h.dashboardRecent(ctx, request.Path, identity.UserID, values, request.Headers)
-		case authz.DashboardAverages:
-			return h.dashboardAverages(ctx, request.Path, identity.UserID, request.Headers)
-		default:
-			return h.dashboardBudgetsHealth(ctx, request.Path, identity.UserID, request.Headers)
-		}
-	}
-}
-
-func (h *Handler) dashboardBalanceRoute(ctx context.Context, request apigw.Request, identity apigw.Identity) (events.APIGatewayV2HTTPResponse, error) {
-	_, err := request.QueryValues()
-	if err != nil {
-		return h.badRequest(request.Path, err)
-	}
-	identity, err = apigw.Chain(apigw.ValidateQueryUUID("walletId", "walletId must be a UUID"))(
-		ctx, request, identity,
-	)
-	if err != nil {
-		return h.badRequest(request.Path, err)
-	}
-	var walletID *string
-	if identity.WalletID != "" {
-		if err := h.requireWalletMember(ctx, identity.UserID, identity.WalletID); err != nil {
-			if errors.Is(err, authz.ErrWalletMembership) {
-				return h.walletDenied(request.Path, request.Headers, true)
-			}
-			return h.internalError(request.Path, "check dashboard wallet membership", err)
-		}
-		walletID = &identity.WalletID
-	}
-	return h.dashboardBalance(ctx, request.Path, identity.UserID, walletID, request.Headers)
-}
-
-func (h *Handler) resolveUser(ctx context.Context, request apigw.Request, identity apigw.Identity, operation authz.ReadOperation) (apigw.Identity, error) {
-	resolve := apigw.ResolveUser(string(operation), func(ctx context.Context, subject, _ string) (string, error) {
-		return authz.ResolveUserID(ctx, h.db, subject, operation)
-	})
-	return apigw.Chain(resolve)(ctx, request, identity)
-}
-
-func (h *Handler) requireWalletMember(ctx context.Context, userID, walletID string) error {
-	check := func(ctx context.Context, userID, walletID string) error {
-		return authz.RequireWalletMember(ctx, h.db, userID, walletID)
-	}
-	_, err := apigw.Chain(apigw.RequireWalletMember(check))(ctx, apigw.Request{}, apigw.Identity{
-		UserID: userID, WalletID: walletID,
-	})
-	return err
-}
+var routeTables = map[Domain]map[string]routeHandler{}

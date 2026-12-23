@@ -51,7 +51,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q1. Commit de transactions en verde.
 - [x] Q2. Paridad completa ejecutada en Compose aislado: 32/32 contra los 32 de la línea base.
 - [x] Q3. Budgets complete. Extraction: 8be85b3; separate behavior fix applies clipped MONTHLY/YEARLY date arithmetic via platform/timex. Audit: 9/19 vectors differ from legacy Go; 0/32 read parity responses changed. See docs/refactor-findings.md.
-- [ ] Q4. Dashboard.
+- [x] Q4. Dashboard extracted to internal/dashboard; cmd/dashboard recabled; dashboard routes removed from readapi. Compose parity passed 32/32 against baseline with zero changed responses.
 - [ ] Q5. Eliminar internal/readapi; mover claims y response a platform; borrar directorios vacíos. CHECKPOINT con reporte completo.
 - [ ] Q6. Polar (payload, resolver, transitions puras con tests de tabla, repository, service ≤150 líneas); idempotency.Execute y polar.Process ≤60 líneas.
 - [ ] Q7. Barreras: .golangci.yml (funlen, gocyclo, gocognit, revive error-return, depguard), scripts/check-go-size.sh en CI, internal/archtest con go/parser, cobertura ≥80% en money, paging, i18n, calc.go y transitions.

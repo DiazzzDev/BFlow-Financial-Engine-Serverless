@@ -14,8 +14,8 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/budgets"
 	"github.com/diazzzdev/bflow-serverless/internal/categories"
+	"github.com/diazzzdev/bflow-serverless/internal/dashboard"
 	"github.com/diazzzdev/bflow-serverless/internal/notifications"
-	"github.com/diazzzdev/bflow-serverless/internal/readapi"
 	"github.com/diazzzdev/bflow-serverless/internal/transactions"
 	"github.com/diazzzdev/bflow-serverless/internal/wallets"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,18 +49,18 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		name         string
 		path         string
 		query        string
-		domain       readapi.Domain
 		transactions bool
 		budgets      bool
+		dashboard    bool
 		subject      string
 	}{
 		{name: "categories", path: "/api/v1/categories", subject: "parity-owner"},
-		{name: "dashboard balance", path: "/api/v1/dashboard/balance", domain: readapi.DashboardDomain, subject: "parity-owner"},
-		{name: "dashboard balance wallet filter", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000201", domain: readapi.DashboardDomain, subject: "parity-owner"},
-		{name: "dashboard averages", path: "/api/v1/dashboard/averages", domain: readapi.DashboardDomain, subject: "parity-owner"},
-		{name: "dashboard recent activity", path: "/api/v1/dashboard/recent-activity", domain: readapi.DashboardDomain, subject: "parity-owner"},
-		{name: "dashboard filtered recent activity", path: "/api/v1/dashboard/recent-activity", query: "type=EXPENSE&query=Groceries&limit=1", domain: readapi.DashboardDomain, subject: "parity-owner"},
-		{name: "dashboard budgets health", path: "/api/v1/dashboard/budgets-health", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard balance", path: "/api/v1/dashboard/balance", dashboard: true, subject: "parity-owner"},
+		{name: "dashboard balance wallet filter", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000201", dashboard: true, subject: "parity-owner"},
+		{name: "dashboard averages", path: "/api/v1/dashboard/averages", dashboard: true, subject: "parity-owner"},
+		{name: "dashboard recent activity", path: "/api/v1/dashboard/recent-activity", dashboard: true, subject: "parity-owner"},
+		{name: "dashboard filtered recent activity", path: "/api/v1/dashboard/recent-activity", query: "type=EXPENSE&query=Groceries&limit=1", dashboard: true, subject: "parity-owner"},
+		{name: "dashboard budgets health", path: "/api/v1/dashboard/budgets-health", dashboard: true, subject: "parity-owner"},
 		{name: "wallet list", path: "/api/v1/wallets", subject: "parity-owner"},
 		{name: "wallet detail", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201", subject: "parity-owner"},
 		{name: "wallet info", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/info", subject: "parity-owner"},
@@ -70,7 +70,7 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		{name: "wallet unauthorized member", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201", subject: "parity-outsider"},
 		{name: "wallet absent or deleted", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000299", subject: "parity-outsider"},
 		{name: "wallet inactive account", path: "/api/v1/wallets", subject: "parity-suspended"},
-		{name: "dashboard balance unauthorized wallet", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000202", domain: readapi.DashboardDomain, subject: "parity-owner"},
+		{name: "dashboard balance unauthorized wallet", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000202", dashboard: true, subject: "parity-owner"},
 		{name: "global transaction history", path: "/api/v1/transactions", query: "page=0&size=20", transactions: true, subject: "parity-owner"},
 		{name: "global income history", path: "/api/v1/transactions", query: "type=INCOME&page=0&size=1", transactions: true, subject: "parity-owner"},
 		{name: "wallet transfer history", path: "/api/v1/wallets/00000000-0000-4000-8000-000000000201/transactions", query: "type=TRANSFER&page=0&size=1", transactions: true, subject: "parity-owner"},
@@ -170,7 +170,18 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				service := budgets.NewService(repository, resolveUser, requireWalletMember)
 				handler := budgets.NewHandler(service, nil)
 				goResponse, err = handler.Handle(context.Background(), request)
-			} else if test.domain == "" {
+			} else if test.dashboard {
+				repository := dashboard.NewRepository(pool)
+				resolveUser := func(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {
+					return authz.ResolveUserID(ctx, pool, subject, operation)
+				}
+				requireWalletMember := func(ctx context.Context, userID, walletID string) error {
+					return authz.RequireWalletMember(ctx, pool, userID, walletID)
+				}
+				service := dashboard.NewService(repository, resolveUser, requireWalletMember)
+				handler := dashboard.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else {
 				repository := wallets.NewRepository(pool)
 				activityRepository := wallets.NewActivityRepository(pool)
 				resolveUser := func(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {
@@ -181,9 +192,6 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				}
 				service := wallets.NewService(repository, activityRepository, resolveUser, requireWalletMember)
 				handler := wallets.NewHandler(service, nil)
-				goResponse, err = handler.Handle(context.Background(), request)
-			} else {
-				handler := readapi.NewHandler(pool, test.domain, nil)
 				goResponse, err = handler.Handle(context.Background(), request)
 			}
 			if err != nil {

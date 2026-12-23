@@ -10,10 +10,11 @@ import (
 )
 
 var (
-	ErrUnmapped         = errors.New("HTTP error is not a typed API error")
-	ErrUserNotFound     = errors.New("user not found")
-	ErrAccountNotActive = errors.New("user account is not active")
-	ErrWalletDenied     = errors.New("wallet access denied")
+	ErrUnmapped           = errors.New("HTTP error is not a typed API error")
+	ErrUserNotFound       = errors.New("user not found")
+	ErrAccountNotActive   = errors.New("user account is not active")
+	ErrWalletDenied       = errors.New("wallet access denied")
+	ErrWalletAccessDenied = errors.New("wallet access denied")
 )
 
 type APIError struct {
@@ -82,6 +83,12 @@ func AuthorizationError(err error, headers map[string]string) (*APIError, bool, 
 			return nil, true, fmt.Errorf("resolve localized wallet authorization message: %w", messageErr)
 		}
 		return NewAPIError(http.StatusForbidden, "FORBIDDEN", message, err), true, nil
+	case errors.Is(err, ErrWalletAccessDenied):
+		message, messageErr := i18n.Message("wallet.accessDenied", i18n.Language(headers))
+		if messageErr != nil {
+			return nil, true, fmt.Errorf("resolve localized wallet authorization message: %w", messageErr)
+		}
+		return NewAPIError(http.StatusForbidden, "WALLET_ACCESS_DENIED", message, err), true, nil
 	default:
 		return nil, false, nil
 	}
