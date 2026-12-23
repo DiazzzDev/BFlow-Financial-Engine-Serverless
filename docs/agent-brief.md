@@ -4,12 +4,12 @@
 
 - Fases 0, 1, 2 y 3a: completadas y commiteadas; categories, notifications y wallets usan el dispatcher compartido.
 - Fase 3b, transactions: extraída a `internal/transactions`, `cmd/transactions` recableado y retirada de `internal/readapi`; `gofmt`, `go vet ./...` y `go test ./...` pasan localmente.
-- Paridad monolito/serverless de transactions: 32 casos declarados en el harness; sin ejecución todavía. La línea base documenta 32/32 aprobados.
+- Paridad monolito/serverless de transactions: 32/32 casos ejecutados y aprobados en el Compose aislado; coincide con los 32/32 de la línea base.
 
 ## Cola de trabajo
 
 - [x] Q1. Commit de transactions, con gofmt, vet y tests en verde; brief actualizado.
-- [ ] Q2. Ejecutar la paridad completa si `docker info` funciona; si no, registrar la limitación y seguir Q3 sin declarar paridad.
+- [x] Q2. Paridad completa ejecutada en Compose aislado: 32/32 aprobados contra los 32 de la línea base.
 - [ ] Q3. Budgets (Fase 3c): extraer carga, período, tendencia y proyección de `budgetDetail` a funciones puras en `calc.go`, con tests de tabla.
 - [ ] Q4. Dashboard (Fase 3d).
 - [ ] Q5. Eliminar `internal/readapi`, mover claims y response a platform, borrar directorios vacíos; checkpoint con reporte completo.
