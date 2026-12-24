@@ -54,7 +54,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q4. Dashboard extraido; 32/32 paridad.
 - [x] Q5. Eliminado internal/readapi; claims y response movidos a platform; directorios vacios eliminados.
 - [x] Q4b. Runbook del stage de lecturas y script de medicion read-only del pooler en docs/deploy-reads.md y tools/perf/measure-pooler-readonly.ps1. Stage/AWS, Cognito, Cloudflare y medicion de produccion: NO VERIFICADO.
-- [ ] Q6a. idempotency.Execute <=60 lineas; tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad, sin cambio de comportamiento.
+- [x] Q6a. Middleware.Execute reducido a 9 lineas; flujo separado por ejecucion/transaccion y adaptador PostgreSQL. Tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad; mismo contrato y SQL.
 - [ ] Q8. Inventario de escrituras desde el monolito; ADRs 0006 WithTx/locks UUID/idempotencia y 0007 paridad de escritura.
 - [ ] Q9. Harness de paridad de escrituras en Docker, ejecutado. Si Docker no esta disponible, casos declarados/no ejecutados.
 - [ ] Q10. Slice 1 categories: create/update/delete; caracterizacion del monolito y paridad ejecutada.
