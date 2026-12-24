@@ -1,0 +1,81 @@
+# Plan de cutover: ECS monolito a serverless
+
+**Estado:** plan preparado, no ejecutado. No detener ECS ni cambiar rutas con
+este documento sin completar las puertas de salida. Toda acción de AWS,
+Supabase, Cognito y Cloudflare corresponde al dueño.
+
+## Puertas de salida antes de la ventana
+
+El dueño confirma que el stage contiene el commit aprobado, los ZIP correctos,
+los parámetros SSM necesarios como `SecureString`, el rol limitado de base de
+datos y el authorizer con tokens `token_use=access` para web y mobile. Revisa
+el plan completo de Terraform: el root también administra recursos de lectura
+y la integración de suscripciones. Usa [deploy-reads.md](deploy-reads.md) y
+[deploy-writes.md](deploy-writes.md) para comandos, nombres y pruebas. No
+incluyas valores de secretos en comandos guardados ni en tickets.
+
+Antes de detener ECS, el dueño resuelve cada endpoint fuera de la cobertura Go
+de [inventory.md](inventory.md): auth/usuarios, invitaciones, suscripciones y
+pagos, recibos/OCR, archivos, Gmail, imports, legal y cualquier otra ruta que
+siga atendiendo el monolito. Cada una debe tener otro destino verificado o una
+decisión explícita de retiro. Polar (Q6b) y las barreras automáticas de Q7
+siguen diferidas; el dueño debe completarlas o aceptar explícitamente ese
+riesgo antes de declarar listo el corte.
+
+El agente prepara el commit SHA, confirma `gofmt -l .`, `go vet ./...`,
+`go test -count=1 ./...`, la paridad local y `terraform validate`; entrega la
+lista de rutas implementadas y los artefactos a construir. El agente no usa
+credenciales de producción, no hace `terraform apply` y no modifica Cloudflare.
+
+## Secuencia del corte
+
+| Paso | Dueño | Agente |
+|---|---|---|
+| 1. Pausar cambios y deshabilitar los schedulers migrados del monolito. | Anuncia ventana de mantenimiento, detiene escrituras o aplica el modo de mantenimiento aprobado. Deshabilita `RecurringScheduler` y `IdempotencyCleanupTask`; espera y confirma que sus ejecuciones en curso terminaron. | Entrega las cadencias y referencias de código verificadas en ADR-0008 y Q15; no cambia el scheduler remoto. |
+| 2. Detener ECS del monolito. | Después de comprobar que ningún endpoint que se conservará depende de ECS, escala el servicio ECS a cero y verifica cero tareas `RUNNING`, salud y drenaje de conexiones. No avanzar si una ruta pública todavía apunta a ECS. | Confirma qué controladores Go existen y cuáles están excluidos; no cambia el service ni la infraestructura real. |
+| 3. Habilitar las schedules serverless. | Cambia a `ENABLED` únicamente `bflow-idempotency-cleanup` y `bflow-recurring-transactions` en la configuración Terraform de la cuenta objetivo. Ejecuta `terraform validate`, revisa el plan completo y aplica el plan aprobado. Verifica ambos estados con `aws scheduler list-schedules`/`get-schedule` y revisa la primera invocación en CloudWatch. | Revisa la configuración y el plan que comparte el dueño. No ejecuta apply ni habilita schedules. Las dos schedules parten de `DISABLED`; el worker de recurrencias no debe coincidir con ECS activo. |
+| 4. Enrutar lo que falta. | Cambia Cloudflare una ruta o grupo pequeño a la vez, con un canario y verificación por HTTPS después de cada cambio. Sigue el orden GET de [deploy-reads.md](deploy-reads.md) y el orden de escrituras categories → budgets → wallets → incomes → expenses → `POST /api/v1/tranfers` de [deploy-writes.md](deploy-writes.md). Conserva el origen anterior de cada regla. Las rutas excluidas de Go se mantienen en un destino que el dueño haya verificado o se retiran según la decisión del dueño; no las apuntes a una Lambda sin handler. | Compara el resultado del stage con la suite conocida y revisa logs que el dueño comparta sin secretos ni datos personales. No cambia reglas del tenant. |
+| 5. Verificación posterior. | Prueba rutas con tokens temporales, confirma status/envelope, permisos, lecturas y escrituras canario, saldos antes/después, ausencia de duplicados de recurrencias, ejecución de la limpieza y errores en CloudWatch. Observa las métricas acordadas durante la ventana y firma la aceptación. | Diagnostica diferencias con los logs sanitizados y propone cambios para otra revisión; no hace reparaciones en producción. |
+
+La schedule recurrente procesa una ocurrencia por fila y avanza la fecha en la
+misma transacción que el movimiento. Aun así, conserva las evidencias de las
+primeras ejecuciones y verifica saldos y fechas; ante cualquier movimiento
+duplicado o saldo inesperado, detén promociones y aplica reversa.
+
+## Reversa
+
+**Fallo durante un canario antes de detener ECS:** el dueño devuelve solo la
+regla Cloudflare afectada al origen anterior del monolito y repite la prueba
+pública. Mantiene las demás rutas en su estado actual. No habilita el scheduler
+monolítico mientras la schedule equivalente de AWS siga activa.
+
+**Fallo después de detener ECS o habilitar schedules:**
+
+1. El dueño cambia las dos schedules AWS a `DISABLED`, revisa/aplica el plan y
+   espera a que no haya invocaciones en curso. No habilita el scheduler del
+   monolito todavía.
+2. El dueño restaura la capacidad ECS aprobada, espera que la tarea pase health
+   checks y prueba directamente el origen del monolito.
+3. Si el rollback requiere devolver jobs, el dueño habilita `RecurringScheduler`
+   y `IdempotencyCleanupTask` en ECS solo después de verificar que sus schedules
+   AWS siguen `DISABLED`.
+4. El dueño revierte únicamente las reglas Cloudflare necesarias al origen del
+   monolito, siguiendo [deploy-reads.md](deploy-reads.md) y
+   [deploy-writes.md](deploy-writes.md). Verifica cada ruta pública y conserva
+   status, hora y request ID para investigar.
+5. Si hubo una diferencia financiera, el dueño congela más escrituras y
+   conserva filas, balances y logs para conciliación. No borra ni reejecuta
+   movimientos como parte de la reversa.
+
+## NO VERIFICADO
+
+- Cuenta/región AWS objetivo, cluster y service ECS, tareas activas, control de
+  mantenimiento, endpoints y estado real de las schedules.
+- Reglas, precedencia, canario, origen y comando de cambio/reversa de
+  Cloudflare. Este checkout no contiene configuración ni IDs de Cloudflare.
+- Destino definitivo o retiro de endpoints fuera de Alcance 3 y de los
+  schedulers excluidos en `docs/alcance3-pendientes.md`. Hasta que el dueño lo
+  resuelva, el corte total de ECS no está listo.
+- Parámetros SSM y recursos de stage, clientes Cognito, pruebas de producción,
+  volumen del backlog recurrente, observación posterior y aceptación del
+  dueño.
