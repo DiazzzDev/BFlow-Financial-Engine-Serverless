@@ -38,6 +38,7 @@ runbook contienen únicamente los nombres:
 | incomes-write | `/bflow/serverless/write/incomes/database-url` |
 | expenses-write | `/bflow/serverless/write/expenses/database-url` |
 | transfers-write | `/bflow/serverless/write/transfers/database-url` |
+| maintenance | `/bflow/serverless/maintenance/database-url` |
 
 Comprueba solo que los seis nombres existen; no leas los valores en pantalla:
 
@@ -48,7 +49,8 @@ $parameterNames = @(
   "/bflow/serverless/write/wallets/database-url",
   "/bflow/serverless/write/incomes/database-url",
   "/bflow/serverless/write/expenses/database-url",
-  "/bflow/serverless/write/transfers/database-url"
+  "/bflow/serverless/write/transfers/database-url",
+  "/bflow/serverless/maintenance/database-url"
 )
 foreach ($name in $parameterNames) {
   aws ssm describe-parameters --parameter-filters "Key=Name,Option=Equals,Values=$name" --query "Parameters[].Name" --output text
@@ -67,7 +69,7 @@ $env:GOOS = "linux"
 $env:GOARCH = "arm64"
 $env:CGO_ENABLED = "0"
 New-Item -ItemType Directory -Force dist | Out-Null
-$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write")
+$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "maintenance")
 foreach ($domain in $domains) {
     $buildDir = Join-Path $env:TEMP ("bflow-lambda-" + $domain)
     New-Item -ItemType Directory -Force $buildDir | Out-Null
@@ -107,6 +109,10 @@ por segundo y burst 10 por ruta. Mídelos durante el canario antes de aceptarlos
 Las seis Lambdas usan roles IAM separados; cada rol puede leer solo su parámetro
 SSM y escribir logs en su propio grupo. No se configuró un límite de
 concurrencia reservado.
+
+La Lambda `bflow-maintenance` solo borra claves idempotentes con `expires_at`
+menor que el corte actual, igual que el monolito. Su schedule de cada cuatro
+horas se crea en estado `DISABLED`; no la habilites antes del corte final.
 
 ## 4. Probar authorizer y canario
 

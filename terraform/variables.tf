@@ -123,7 +123,7 @@ variable "write_lambda_zip_paths" {
   validation {
     condition = length(setsubtract(toset(keys(var.write_lambda_zip_paths)), toset([
       "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
-    ]))) == 0 && length(setsubtract(toset([
+      ]))) == 0 && length(setsubtract(toset([
       "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
     ]), toset(keys(var.write_lambda_zip_paths)))) == 0
     error_message = "write_lambda_zip_paths must provide exactly the six write API domain archives."
@@ -145,9 +145,9 @@ variable "write_database_url_parameter_names" {
   validation {
     condition = length(setsubtract(toset(keys(var.write_database_url_parameter_names)), toset([
       "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
-    ]))) == 0 && length(setsubtract(toset([
+      ]))) == 0 && length(setsubtract(toset([
       "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
-    ]), toset(keys(var.write_database_url_parameter_names)))) == 0 && alltrue([
+      ]), toset(keys(var.write_database_url_parameter_names)))) == 0 && alltrue([
       for name in values(var.write_database_url_parameter_names) : startswith(name, "/") && !strcontains(name, "*")
     ])
     error_message = "Write DB parameter names must contain exactly the six domains and be absolute paths without wildcards."
@@ -164,6 +164,23 @@ variable "write_api_throttling_burst_limit" {
   description = "Proposed per-route HTTP API token-bucket burst for write routes; validate during canary."
   type        = number
   default     = 10
+}
+
+variable "maintenance_lambda_zip_path" {
+  description = "Path, relative to terraform/, for the maintenance Lambda archive."
+  type        = string
+  default     = "../dist/maintenance.zip"
+}
+
+variable "maintenance_database_url_parameter_name" {
+  description = "SSM SecureString name for the maintenance Lambda database URL."
+  type        = string
+  default     = "/bflow/serverless/maintenance/database-url"
+
+  validation {
+    condition     = startswith(var.maintenance_database_url_parameter_name, "/") && !strcontains(var.maintenance_database_url_parameter_name, "*")
+    error_message = "Maintenance database parameter name must be an absolute path without wildcards."
+  }
 }
 
 variable "reserved_concurrent_executions" {

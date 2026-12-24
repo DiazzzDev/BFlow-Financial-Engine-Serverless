@@ -32,3 +32,13 @@ output "write_api_lambda_names" {
   description = "Names of the six write-domain Lambda functions."
   value       = { for domain, function in aws_lambda_function.write_api : domain => function.function_name }
 }
+
+output "maintenance_lambda_name" {
+  description = "Name of the disabled-by-default maintenance Lambda."
+  value       = aws_lambda_function.maintenance.function_name
+}
+
+output "idempotency_cleanup_schedule_arn" {
+  description = "EventBridge Scheduler ARN; schedule is disabled by default."
+  value       = aws_scheduler_schedule.idempotency_cleanup.arn
+}
