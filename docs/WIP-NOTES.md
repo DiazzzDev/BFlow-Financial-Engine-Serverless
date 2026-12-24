@@ -57,3 +57,6 @@ Added `docs/cutover-plan.md` with owner/agent responsibilities, preflight gates,
 Checks: `gofmt -l .` empty; `go vet ./...` passed; `go test -p 1 -count=1 ./...` passed in Compose; Terraform 1.11.4 `fmt` and `validate` passed. Isolated parity remained at 32/32 read and 46/46 write cases; the suite required restarting only the local monolith containers because their in-memory rate limiter had been consumed by an earlier run. No production systems were accessed.
 
 Stage Cognito client IDs, API Gateway routes, cookie behavior, and feature-flag integration are **NO VERIFICADO**.
+## Q19 complete: pending operation and job inventory
+
+Added `docs/alcance4-inventario.md` from the 102-operation `frontend-api` OpenAPI map, Java controllers/services/entities/repositories, the full `@Scheduled` search, and all SQS pollers. It lists the 62 pending API operations individually, with table names, external calls, S/M/L effort, risk, and source classes. It records 14 jobs/pollers: 2 already implemented and 12 pending. The recommended execution order follows Q21 through Q28, with Gmail token compatibility before coding and hard deletion last. No production or external service was accessed.

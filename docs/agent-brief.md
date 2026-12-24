@@ -78,7 +78,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q16. Worker recurrente probado en DB aislada; schedule disabled. SES notificacion pendiente de retrofit Q20.
 - [x] Q17. Cutover plan historico; reemplazar por politica total en Q28.
 - [x] Q18. `platform/apigw` comparte handlers v1/v2; Terraform duplica rutas implementadas; transfer v2 `/api/v2/transfers` y alias v1 con errata; mapa OpenAPI `frontend-api` de 102 operaciones; ADR de cookie Path y tres Cognito audiences por nombres de variables. Stage/AWS NO VERIFICADO.
-- [ ] Q19. `docs/alcance4-inventario.md`: endpoints/jobs pendientes, grupo, tablas, efectos, S/M/L, riesgo y orden recomendado desde codigo real.
+- [x] Q19. `docs/alcance4-inventario.md`: 62 operaciones pendientes y 12 jobs pendientes, con tablas, efectos, esfuerzo/riesgo y orden recomendado auditados en Java.
 - [ ] Q20. Puertos/adapters/fakes SES (plantillas), FCM, S3 presigned y Cognito admin; retrofit avisos de expense/income/quick/budget. DETENERSE y reportar.
 - [ ] Q21. Lecturas pendientes sin efectos externos; paridad ejecutada.
 - [ ] Q22. Usuarios/perfil, legal, invitaciones con SES; paridad ejecutada.
