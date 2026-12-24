@@ -7,6 +7,14 @@ import (
 )
 
 var messages = map[string]map[string]string{
+	"category.created": {
+		"en": "Category created.",
+		"es": "Categoría creada.",
+	},
+	"category.name.required": {
+		"en": "Category name is required.",
+		"es": "El nombre de la categoría es obligatorio.",
+	},
 	"category.retrieved": {
 		"en": "Categories retrieved.",
 		"es": "Categorías obtenidas.",

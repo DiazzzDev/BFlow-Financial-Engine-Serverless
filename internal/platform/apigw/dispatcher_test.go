@@ -20,6 +20,7 @@ func TestDispatcherValidatesMethodClaimsRouteAndRunsEndpoint(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "method before claims", method: http.MethodPost, wantStatus: http.StatusMethodNotAllowed},
+		{name: "route method must match request", method: http.MethodGet, routeKey: "POST /items", withClaims: true, wantStatus: http.StatusMethodNotAllowed},
 		{name: "claims before route", method: http.MethodGet, routeKey: "GET /missing", wantStatus: http.StatusUnauthorized},
 		{name: "route after claims", method: http.MethodGet, routeKey: "GET /missing", withClaims: true, wantStatus: http.StatusNotFound},
 		{name: "endpoint", method: http.MethodGet, routeKey: "GET /items", withClaims: true, wantStatus: http.StatusOK},
@@ -35,6 +36,7 @@ func TestDispatcherValidatesMethodClaimsRouteAndRunsEndpoint(t *testing.T) {
 					return []string{"food"}, nil
 				},
 			},
+			"POST /items": {MessageKey: "category.created", Handle: func(context.Context, Request, Identity) (any, error) { return nil, nil }},
 		},
 	}
 	for _, test := range tests {

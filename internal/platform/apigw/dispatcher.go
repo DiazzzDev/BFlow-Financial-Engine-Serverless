@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
@@ -18,6 +19,7 @@ type ErrorMapper func(error) error
 type Route struct {
 	Middleware []Middleware
 	MessageKey string
+	StatusCode int
 	Handle     Endpoint
 	MapError   ErrorMapper
 }
@@ -30,14 +32,15 @@ type Dispatcher struct {
 
 func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	request := Normalize(event)
-	if request.Method != http.MethodGet {
+	route, exists := dispatcher.Routes[request.RouteKey]
+	if (!exists && request.Method != http.MethodGet) ||
+		(exists && !strings.HasPrefix(request.RouteKey, request.Method+" ")) {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusMethodNotAllowed, "", "Method not allowed", nil))
 	}
 	identity, err := RequireClaims()(ctx, request, Identity{})
 	if err != nil {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", err))
 	}
-	route, exists := dispatcher.Routes[request.RouteKey]
 	if !exists {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", "Endpoint not found", nil))
 	}
@@ -53,7 +56,11 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 	if err != nil {
 		return dispatcher.errorResponse(request, httpx.InternalError("resolve localized response message", err))
 	}
-	response, err := httpx.JSON(http.StatusOK, httpx.Success(message, data, request.Path))
+	status := route.StatusCode
+	if status == 0 {
+		status = http.StatusOK
+	}
+	response, err := httpx.JSON(status, httpx.Success(message, data, request.Path))
 	if err != nil {
 		return events.APIGatewayV2HTTPResponse{}, fmt.Errorf("marshal %s success response: %w", dispatcher.Domain, err)
 	}
@@ -85,9 +92,9 @@ func (dispatcher Dispatcher) errorResponse(request Request, err error) (events.A
 	if errors.As(err, &apiError) && apiError != nil {
 		switch apiError.StatusCode() {
 		case http.StatusBadRequest:
-			dispatcher.logger().Warn("invalid read API request", "domain", dispatcher.Domain, "path", request.Path, "error", err)
+			dispatcher.logger().Warn("invalid API request", "domain", dispatcher.Domain, "path", request.Path, "error", err)
 		case http.StatusInternalServerError:
-			dispatcher.logger().Error("read API request failed", "domain", dispatcher.Domain, "operation", apiError.Operation(), "path", request.Path, "error", err)
+			dispatcher.logger().Error("API request failed", "domain", dispatcher.Domain, "operation", apiError.Operation(), "path", request.Path, "error", err)
 		}
 	}
 	response, responseErr := httpx.ErrorResponse(err, request.Path)

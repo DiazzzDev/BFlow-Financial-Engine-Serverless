@@ -60,7 +60,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q6a. Middleware.Execute reducido a 9 lineas; flujo separado por ejecucion/transaccion y adaptador PostgreSQL. Tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad. El commit separado de atomicidad aprobada agrega rollback, replay concurrente y comprobacion del contrato compartido.
 - [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend; Q10 POST-only y atomicidad Go aprobada con contrato compartido documentado.
 - [x] Q9. Harness Docker de dos bases aisladas en `tools/parity`; replay status/body comparado contra el monolito y contrato de idempotencia verificado. La corrida paso 32/32 lecturas base, 1/1 replay cruzado y 2/2 casos PostgreSQL de atomicidad.
-- [ ] Q10. Slice 1 categories: POST create solamente; caracterizacion del monolito y paridad ejecutada.
+- [x] Q10. Slice 1 categories: POST create solamente; Lambda `cmd/categories-write` separada de GET; 3/3 casos ejecutados contra el monolito (create, nombre vacio, enum invalido).
 - [ ] Q11. Slice 2 budgets y wallets; caracterizacion del monolito y paridad ejecutada.
 - [ ] Q12. Slice 3 incomes y expenses; balances exactos, concurrencia y paridad ejecutada.
 - [ ] Q13. Slice 4 transfers, quick-expense y quick-income; locks UUID, idempotencia, concurrencia y paridad ejecutada.

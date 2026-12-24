@@ -23,6 +23,11 @@ type APIError struct {
 	message    string
 	operation  string
 	cause      error
+	errors     any
+}
+
+func ValidationFailure(message string, details any) *APIError {
+	return &APIError{statusCode: http.StatusBadRequest, code: "VALIDATION_ERROR", message: message, errors: details}
 }
 
 func NewAPIError(statusCode int, code, message string, cause error) *APIError {
@@ -99,7 +104,9 @@ func ErrorResponse(err error, path string) (events.APIGatewayV2HTTPResponse, err
 	if !errors.As(err, &apiError) || apiError == nil {
 		return events.APIGatewayV2HTTPResponse{}, ErrUnmapped
 	}
-	response, err := JSON(apiError.statusCode, Failure(apiError.message, path, apiError.code))
+	envelope := Failure(apiError.message, path, apiError.code)
+	envelope.Errors = apiError.errors
+	response, err := JSON(apiError.statusCode, envelope)
 	if err != nil {
 		return events.APIGatewayV2HTTPResponse{}, fmt.Errorf("marshal typed HTTP error response: %w", err)
 	}

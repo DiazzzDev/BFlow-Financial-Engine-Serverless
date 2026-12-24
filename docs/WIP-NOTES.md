@@ -1,6 +1,6 @@
 # WIP notes
 
-## Q9 complete - Q10 next
+## Q10 complete - Q11 next
 
 Q4b added docs/deploy-reads.md with exact stage packaging/plan/apply commands, SSM parameter names only, both Cognito client checks requiring token_use=access, the GET cutover sequence, and per-route rollback guidance. tools/perf/measure-pooler-readonly.ps1 sets transaction read-only, checks that the role has no DML grants, and fixes pgbench concurrency at five. Its PowerShell syntax parses locally.
 
@@ -13,5 +13,7 @@ Q8 source inspection is complete and committed in e8cb4c4. The owner resolved ca
 The authorized idempotency follow-up keeps the opaque key unchanged, scopes by key/user/path, hashes raw request bytes, preserves status/body and the 24-hour default, and does not replace expired unique rows. PostgreSQL integration tests cover key-save rollback, one operation for concurrent identical Go requests, replay, and persisted contract fields.
 
 Q9's Compose profile now starts separate migrated/seeded monolith and Go databases. The Docker run passed the existing 32/32 read baseline, the real monolith-to-Go idempotency replay case (same status/body), and both PostgreSQL atomicity cases. The detailed runbook is `tools/parity/README.md`; Q10 is next.
+
+Q10 implements only `POST /api/v1/categories` in `cmd/categories-write`; the existing categories Lambda retains only GET. It uses the monolith's `system_defined=false`, response status/message, enum validation, and field error key. Docker parity passed 3/3 cases (create and two validation cases); full gofmt, vet, and test suite are green. Q11 is next.
 
 The code preserves the known monolith ordering difference: Go includes the response row in the operation transaction, while the monolith saves it after the service returns. The owner-approved failure/concurrency divergence and mixed-backend canary race remain recorded in ADR-0006.

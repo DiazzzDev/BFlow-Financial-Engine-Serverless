@@ -8,12 +8,14 @@ import (
 )
 
 type Request struct {
-	Method         string
-	RouteKey       string
-	Path           string
-	PathParameters map[string]string
-	Query          url.Values
-	Headers        map[string]string
+	Method          string
+	Body            string
+	IsBase64Encoded bool
+	RouteKey        string
+	Path            string
+	PathParameters  map[string]string
+	Query           url.Values
+	Headers         map[string]string
 
 	event    events.APIGatewayV2HTTPRequest
 	queryErr error
@@ -30,14 +32,16 @@ func Normalize(event events.APIGatewayV2HTTPRequest) Request {
 
 	query, queryErr := parseQuery(event)
 	return Request{
-		Method:         event.RequestContext.HTTP.Method,
-		RouteKey:       event.RequestContext.RouteKey,
-		Path:           path,
-		PathParameters: event.PathParameters,
-		Query:          query,
-		Headers:        event.Headers,
-		event:          event,
-		queryErr:       queryErr,
+		Method:          event.RequestContext.HTTP.Method,
+		Body:            event.Body,
+		IsBase64Encoded: event.IsBase64Encoded,
+		RouteKey:        event.RequestContext.RouteKey,
+		Path:            path,
+		PathParameters:  event.PathParameters,
+		Query:           query,
+		Headers:         event.Headers,
+		event:           event,
+		queryErr:        queryErr,
 	}
 }
 

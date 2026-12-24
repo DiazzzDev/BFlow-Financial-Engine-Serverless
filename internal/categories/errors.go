@@ -21,9 +21,13 @@ func (err *repositoryError) Unwrap() error {
 }
 
 func mapError(err error) error {
+	var apiErr *httpx.APIError
+	if errors.As(err, &apiErr) {
+		return err
+	}
 	var repositoryErr *repositoryError
 	if errors.As(err, &repositoryErr) {
 		return httpx.InternalError(repositoryErr.operation, err)
 	}
-	return httpx.InternalError("list categories", err)
+	return httpx.InternalError("categories request", err)
 }
