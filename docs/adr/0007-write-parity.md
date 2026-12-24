@@ -13,7 +13,7 @@ El harness compara:
 2. Filas creadas, actualizadas y eliminadas en las tablas del caso, incluidas `wallets` (balance e initial value), `wallet_users`, `budgets`, `expenses`, `incomes`, `transfer`, `recurring_transactions`, `notifications`, `audit_records` e `idempotency_keys` cuando corresponda.
 3. Errores de validación, acceso denegado, rollback y replay idempotente: status, envelope traducido y ausencia/presencia exacta de filas y balances.
 
-Los casos de cada slice se obtienen de los métodos y tests existentes en `Platform/BFlow-Backend`, no de los handlers Go. Se mantienen los efectos externos desactivados; los writes a `notifications`/`audit_records` sí se comparan. Pruebas de concurrencia de Q12/Q13 se ejecutan adicionalmente contra la base local aislada y verifican que dos transferencias cruzadas terminen sin deadlock y con saldo total conservado.
+Los casos de cada slice se obtienen de los métodos y tests existentes en `Platform/BFlow-Backend`, no de los handlers Go. Se mantienen los efectos externos desactivados; los writes a `notifications`/`audit_records` sí se comparan. Quick-income POST /api/v1/incomes/quick se incluye en Q13 por decisión del dueño; comparte el prefijo idempotente incomes y bloquea/suma al wallet OWNER por default. Pruebas de concurrencia de Q12/Q13 se ejecutan adicionalmente contra la base local aislada y verifican que dos transferencias cruzadas terminen sin deadlock y con saldo total conservado.
 
 ## Aislamiento y operación
 

@@ -1,30 +1,39 @@
 # ADR-0006: transacciones y locks para el write path
 
-- Estado: Aceptado para la implementación Go; la divergencia de idempotencia descrita en “Pendiente de paridad” bloquea slices hasta resolverla.
-- Fecha: 2026-12-24
+- Estado: Aceptado con divergencia de atomicidad aprobada por el dueño.
+- Fecha: 2026-12-24 (actualizado tras Q8)
 
 ## Contexto
 
-Las mutaciones monetarias actualizan la fila del wallet junto con `expenses`, `incomes` o `transfer`. El monolito bloquea wallets con `PESSIMISTIC_WRITE`; al tomar dos, compara `UUID` mediante `java.util.UUID.compareTo` y adquiere los locks en ese orden. El checkout de `BFlow-Backend` confirma ese patrón en `WalletLockService`, `RepositoryWallet.findByIdForUpdate` y `ServiceTransfers.saveTransfer`.
+Las mutaciones monetarias actualizan wallets junto con expenses, incomes o transfer. BFlow-Backend usa PESSIMISTIC_WRITE; al tomar dos wallets compara UUID mediante java.util.UUID.compareTo y adquiere locks en ese orden. Lo confirman WalletLockService, RepositoryWallet.findByIdForUpdate y ServiceTransfers.saveTransfer.
 
-La plataforma Go ya tiene `internal/platform/pg.WithTx` para comenzar, confirmar y revertir una transacción pgx, y `internal/idempotency.Middleware.Execute` para insertar la respuesta idempotente dentro de una transacción que también entrega a la operación.
+La plataforma Go tiene internal/platform/pg.WithTx y internal/idempotency.Middleware.Execute. Execute entrega el pgx.Tx de negocio y guarda la respuesta idempotente en esa misma transacción.
 
 ## Decisión
 
-1. Cada mutación que toca varias filas ejecuta todos sus cambios en una transacción PostgreSQL. Los repositorios reciben `pgx.Tx`; ningún service/handler abre una segunda conexión para completar parcialmente una operación.
-2. Las operaciones sin idempotency usan `platform/pg.WithTx`. Las rutas POST financieras protegidas usan `idempotency.Middleware.Execute`, que es el dueño de esa transacción y pasa su `pgx.Tx` a la operación; no se anida otro `WithTx`.
-3. Si una operación necesita bloquear wallets, primero resuelve/valida el acceso de negocio y después bloquea cada wallet una sola vez, en orden ascendente idéntico a `java.util.UUID.compareTo` (comparación signed de los dos segmentos de 64 bits). La respuesta conserva el rol de origen/destino aunque el orden de lock sea distinto. Un wallet individual se bloquea una vez.
-4. La transferencia y los updates que mueven una entrada entre wallets bloquean ambos antes de leer el balance para modificarlo. Create/delete y quick-expense bloquean el único wallet. No se inventan locks para categorías o budgets si el monolito no los toma.
-5. Reutilizar `internal/idempotency` en POST `/incomes`, `/expenses` y `/transfers`; el key se limita por usuario y endpoint y el hash se calcula de los bytes exactos del body. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben protección idempotente que el monolito no tiene.
-6. Crear el rol `bflow_go_rw` únicamente en `testdata/seed/00_roles.sql` y solo para la base aislada local. Las Lambdas de escritura usan su propio rol mínimo; este ADR no autoriza writes a Supabase/producción, deploy ni rutas reales de API Gateway.
+1. Cada mutación de varias filas corre en una transacción PostgreSQL; los repositories reciben pgx.Tx y ejecutan el SQL.
+2. Acciones sin idempotencia usan platform/pg.WithTx. Los POST protegidos usan idempotency.Middleware.Execute, que posee la transacción; no anidar otro WithTx.
+3. Para locks de wallets, primero validar acceso y luego bloquear cada wallet una sola vez, ascendente por el mismo orden signed de java.util.UUID.compareTo. Conservar rol origen/destino aunque el lock order difiera. Aplicar a transferencias, updates entre wallets y create/delete/quick de una sola wallet.
+4. Reutilizar internal/idempotency solo en POST /api/v1/incomes, /api/v1/expenses y /api/v1/transfers. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben idempotencia que el monolito no usa.
+5. Antes de ejecutar la operación, Go toma pg_advisory_xact_lock con una huella estable del scope para que dos requests Go concurrentes de la misma key ejecuten la operación una sola vez. Los advisory locks no requieren tabla nueva.
+6. El contrato compartido de idempotency_keys coincide con BFlow-Backend:
+   - Header Idempotency-Key; rechazar null, vacío o whitespace. Guardar sin modificar el valor no-blanco.
+   - Identidad única (idempotency_key, user_id, endpoint); endpoint es requestURI path, sin query.
+   - request_hash es lowercase hex SHA-256 de los bytes crudos del request body.
+   - TTL configurado por app.idempotency.ttl, default 24 horas.
+   - Guardar solo respuestas 2xx, con status_code y response_body UTF-8; en replay devolver el mismo status y body. El filtro Java responde application/json. No guardar headers de respuesta.
+   - Un registro vencido conserva su unique key: el monolito reejecuta la operación, pero el save no reemplaza la fila vencida. Go no debe upsert/renovarla.
+7. Crear bflow_go_rw solo en testdata/seed/00_roles.sql y solo para la base aislada local. No usar ese rol en producción, Supabase, deploy ni rutas del API Gateway real.
 
-## Pendiente de paridad
+## Divergencia autorizada y riesgo de canary
 
-En el monolito, `IdempotencyFilter` deja que el controller termine y después persiste `idempotency_keys` en otra transacción. En Go, `Execute` comparte la transacción de negocio y del key. Un fallo al guardar el key o dos POST concurrentes con el mismo key pueden cambiar las filas resultantes. Los casos normales de éxito/replay se caracterizarán; no se marcará slice terminado ni se aceptará una diferencia en esos casos límite sin registrar y resolver el resultado. No se cambia el comportamiento del monolito.
+El dueño autorizó que Go confirme el write de negocio y la key juntos. En el monolito, el servicio de dominio confirma antes de que IdempotencyFilter guarde la key en otra transacción. La divergencia cambia resultados solo si falla guardar la key o con requests concurrentes de la misma key; las respuestas de éxito no cambian.
+
+Riesgo conocido durante canary mixto: el monolito puede confirmar el write, pero todavía no insertar la key cuando Go busca el mismo (usuario, endpoint, key). Si Go gana la carrera y luego el insert monolito completa, el monolito ya pudo ejecutar el efecto de negocio; la unicidad puede evitar la segunda fila de key, pero no deshace ese write. Si la key monolito gana mientras Go persiste, Go debe revertir su write y repetir status/body guardados. El harness Q9 mide estos resultados; no se cambia el monolito.
 
 ## Consecuencias
 
-- Los cambios del balance y de su transaction row revierten juntos.
-- Transferencias cruzadas usan un orden total estable mientras haya canary dividido entre monolito y Go.
-- Tests de concurrencia deben ejecutar sobre PostgreSQL aislado local y comprobar balance conservado, no contra un mock.
-- La diferencia temporal del key exige capturar error a mitad, replay, conflicto y llamadas concurrentes en el harness de Q9.
+- Fallo real al persistir la key revierte también las filas del dominio Go.
+- Dos POST Go simultáneos con el mismo scope invocan la operación una sola vez; el segundo obtiene el mismo status/body.
+- La comparación Java UUID evita deadlocks con tráfico de transferencias aún atendido por el monolito.
+- Las pruebas usan PostgreSQL aislado local, nunca mocks para rollback/concurrencia.

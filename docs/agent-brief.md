@@ -29,6 +29,9 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - SQL como const nombrada; solo se concatenan columnas de ORDER BY salidas de la whitelist.
 
 ## Decisiones tomadas (no vuelvas a preguntar)
+- Q10 categories se limita a POST /api/v1/categories, igual que el monolito; no agregar PUT, PATCH ni DELETE.
+- Q13 incluye quick-income y quick-expense.
+- Idempotencia Go: el dueño autoriza write de negocio y key en una transacción. La divergencia ocurre solo si falla guardar la key o en requests concurrentes con la misma key; las respuestas de éxito siguen iguales. Compartir key opaca, scope, hash SHA-256 del body crudo, TTL y status/body persistidos.
 - HALF_UP negativo alineado con Java; money.ErrOutOfRange; defer pool.Close(); 401 UNAUTHORIZED sin claims (todo aplicado).
 - Sin archivos de plantilla vacíos.
 - Tope de concurrencia: solo PROPUESTO en docs/adr/0005; no tocar Terraform hasta que el dueño apruebe.
@@ -55,12 +58,12 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q5. Eliminado internal/readapi; claims y response movidos a platform; directorios vacios eliminados.
 - [x] Q4b. Runbook del stage de lecturas y script de medicion read-only del pooler en docs/deploy-reads.md y tools/perf/measure-pooler-readonly.ps1. Stage/AWS, Cognito, Cloudflare y medicion de produccion: NO VERIFICADO.
 - [x] Q6a. Middleware.Execute reducido a 9 lineas; flujo separado por ejecucion/transaccion y adaptador PostgreSQL. Tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad; mismo contrato y SQL.
-- [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend. Bloqueo detectado: categorías solo tienen POST/GET en el monolito; no hay update/delete que paritizar. Q9 detenido hasta resolverlo.
+- [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend; Q10 POST-only y atomicidad Go aprobada con contrato compartido documentado.
 - [ ] Q9. Harness de paridad de escrituras en Docker, ejecutado. Si Docker no esta disponible, casos declarados/no ejecutados.
-- [ ] Q10. Slice 1 categories: create/update/delete; caracterizacion del monolito y paridad ejecutada.
+- [ ] Q10. Slice 1 categories: POST create solamente; caracterizacion del monolito y paridad ejecutada.
 - [ ] Q11. Slice 2 budgets y wallets; caracterizacion del monolito y paridad ejecutada.
 - [ ] Q12. Slice 3 incomes y expenses; balances exactos, concurrencia y paridad ejecutada.
-- [ ] Q13. Slice 4 transfers y quick-expense; locks UUID, idempotencia, concurrencia y paridad ejecutada.
+- [ ] Q13. Slice 4 transfers, quick-expense y quick-income; locks UUID, idempotencia, concurrencia y paridad ejecutada.
 - [ ] Q15. cmd/maintenance para limpiezas triviales observadas en el monolito y EventBridge Scheduler; terraform validate solamente.
 - [ ] Q16. Recurrentes, segun el codigo del monolito, con pruebas/paridad de sus escrituras.
 - [ ] Q14. Terraform de Lambdas de escritura, IAM minimo y throttling propuesto; terraform validate solamente.

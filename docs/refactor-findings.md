@@ -64,3 +64,11 @@ medirse y se conservan como **NO VERIFICADO**.
    difieren del Go anterior; anual, semanal y diario no cambian. Los fixtures
    de paridad usan como inicio el primer día del mes, así que 0 de los 32 casos
    de paridad cambió de respuesta. El commit correctivo de Q3 pasa gofmt, go vet, go test -count=1 ./... y la paridad aislada 32/32; ninguno de los 32 resultados difiere de la linea base.
+
+## Divergencia autorizada de Alcance 3: atomicidad de idempotencia
+
+En el monolito, IdempotencyFilter ejecuta el handler y, tras la respuesta, guarda idempotency_keys en otra transacción. El dueño autorizó que Go use internal/idempotency.Execute y guarde write de negocio y key en la misma transacción. Esto cambia el resultado solo si falla guardar la key o cuando hay requests Go concurrentes con la misma key; las respuestas de éxito siguen iguales.
+
+El contrato de tabla compartida no cambia: header Idempotency-Key; valor opaco preservado exacto; scope (idempotency_key, user_id, endpoint), endpoint requestURI path; SHA-256 lowercase hex del body crudo; TTL 24 horas; solo 2xx; repetir el mismo status y body UTF-8. Una key vencida conserva su fila unique: el monolito vuelve a ejecutar, pero no reemplaza esa fila. Go debe mantenerlo durante canary.
+
+Q9 debe comprobar columnas persistidas, error de key con rollback Go, dos requests Go simultáneos que ejecutan una vez, replay igual, y la carrera conocida entre commit de negocio monolito y persistencia posterior de la key. El riesgo entre backends está en docs/adr/0006-write-path.md.
