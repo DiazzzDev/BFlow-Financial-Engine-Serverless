@@ -4,7 +4,7 @@ import (
 	"net/url"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/claims"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/claims"
 )
 
 type Request struct {

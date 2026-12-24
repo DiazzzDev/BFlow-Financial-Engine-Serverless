@@ -1,11 +1,11 @@
 # WIP notes
 
-## 2026-12-23 - Q5 readapi removal next
+## Q5 complete - Q6 next
 
-Q3 completed in two commits: 8be85b3 extracted budgets while preserving legacy Go behavior; b4b4755 separately aligned period end calculations with the monolith. platform/timex provides clipped month/year arithmetic used by budget calculations and dashboard budget health.
+Q3 period audit and correction: commits 8be85b3 and b4b4755. Nineteen date/type vectors covered DAILY, WEEKLY, MONTHLY, and YEARLY, including 29/30/31, leap February, December-to-January, and the monolith's stored current-period start. Nine monthly vectors differ from the prior Go calculation; none of the other vectors changed.
 
-The monolith audit covered 19 date/type vectors across DAILY, WEEKLY, MONTHLY, and YEARLY, including days 29/30/31, leap February, December-to-January, and the stored current-period start. Nine monthly vectors differed from the old Go calculation; no other vector changed.
+Q4 dashboard extraction: commit 89a1647. Q5 removed internal/readapi, moved claims and response under internal/platform, and removed the empty internal/db, internal/logging, and internal/secrets directories.
 
-Q4 extracted dashboard into internal/dashboard, recabled cmd/dashboard, and removed dashboard routes from readapi. Compose parity passed all 32/32 cases against baseline, with zero changed responses. gofmt -l was empty, go vet ./... passed, and go test -count=1 ./... passed.
+After Q5, gofmt -l was empty, go vet ./... passed, go test -count=1 ./... passed, and isolated Compose parity passed 32/32 cases against baseline with zero changed responses.
 
-Next: Q5 remove internal/readapi, move claims and response to platform, and remove empty directories.
+Next: Q6 Polar.

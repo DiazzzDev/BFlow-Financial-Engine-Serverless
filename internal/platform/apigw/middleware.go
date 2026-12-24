@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/diazzzdev/bflow-serverless/internal/claims"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/claims"
 )
 
 var ErrMethodNotAllowed = errors.New("HTTP method is not allowed")

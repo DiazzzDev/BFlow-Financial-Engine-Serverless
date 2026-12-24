@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/diazzzdev/bflow-serverless/internal/response"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/response"
 )
 
 type Processor interface {
