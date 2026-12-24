@@ -39,8 +39,9 @@ runbook contienen únicamente los nombres:
 | expenses-write | `/bflow/serverless/write/expenses/database-url` |
 | transfers-write | `/bflow/serverless/write/transfers/database-url` |
 | maintenance | `/bflow/serverless/maintenance/database-url` |
+| recurring | `/bflow/serverless/recurring/database-url` |
 
-Comprueba solo que los seis nombres existen; no leas los valores en pantalla:
+Comprueba solo que los ocho nombres existen; no leas los valores en pantalla:
 
 ```powershell
 $parameterNames = @(
@@ -50,7 +51,8 @@ $parameterNames = @(
   "/bflow/serverless/write/incomes/database-url",
   "/bflow/serverless/write/expenses/database-url",
   "/bflow/serverless/write/transfers/database-url",
-  "/bflow/serverless/maintenance/database-url"
+  "/bflow/serverless/maintenance/database-url",
+  "/bflow/serverless/recurring/database-url"
 )
 foreach ($name in $parameterNames) {
   aws ssm describe-parameters --parameter-filters "Key=Name,Option=Equals,Values=$name" --query "Parameters[].Name" --output text
@@ -69,7 +71,7 @@ $env:GOOS = "linux"
 $env:GOARCH = "arm64"
 $env:CGO_ENABLED = "0"
 New-Item -ItemType Directory -Force dist | Out-Null
-$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "maintenance")
+$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "maintenance", "recurring")
 foreach ($domain in $domains) {
     $buildDir = Join-Path $env:TEMP ("bflow-lambda-" + $domain)
     New-Item -ItemType Directory -Force $buildDir | Out-Null
@@ -113,6 +115,14 @@ concurrencia reservado.
 La Lambda `bflow-maintenance` solo borra claves idempotentes con `expires_at`
 menor que el corte actual, igual que el monolito. Su schedule de cada cuatro
 horas se crea en estado `DISABLED`; no la habilites antes del corte final.
+
+La Lambda `bflow-recurring` crea los movimientos debidos y avanza cada fila
+bajo lock. Su schedule de cinco minutos también se crea `DISABLED`. No la
+habilites mientras ECS ejecute `RecurringScheduler`; ambos procesos usan el
+lock de fila para excluirse, pero el scheduler ECS mantiene un ShedLock propio
+que no coordina el estado del schedule AWS. El runbook de corte final debe
+deshabilitar primero el scheduler ECS y confirmar que no quedan ejecuciones en
+curso.
 
 ## 4. Probar authorizer y canario
 

@@ -23,7 +23,7 @@ En las rutas write actualmente enumeradas no se encontró otro envío de SQS o G
 | `SubscriptionRenewalScheduler` (flag, reconcile y reminders) | cada 15 minutos / diario 06:30 | Omitido: suscripciones, pagos y correo quedan fuera del Alcance 3. |
 | `GmailAutoSyncScheduler.synchronizeConnectedAccounts` | delay fijo de 10 minutos | Omitido: Gmail queda fuera del Alcance 3. |
 | `RateLimitCleanupTask.cleanup` | limpieza periódica de buckets en memoria | Omitido: no mantiene filas PostgreSQL del Alcance 3; el throttling de API Gateway es separado. |
-| `RecurringScheduler.runRecurring` | cada 5 minutos | Se implementa en Q16 con protocolo de bloqueo/avance del monolito; schedule DISABLED mientras corra ECS. |
+| `RecurringScheduler.runRecurring` | cada 5 minutos | Q16 lo implementa con lock/avance del monolito; schedule DISABLED mientras opere ECS. Se omite `EmailTemplateService`/SES al notificar fallos. |
 
 Los archivos fuente y expresiones cron de la tabla se auditaron directamente
 en el checkout local del monolito. Los jobs omitidos no se activan desde la

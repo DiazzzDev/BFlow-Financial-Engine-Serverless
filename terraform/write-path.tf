@@ -7,26 +7,26 @@ locals {
     for domain in local.write_domains : domain => "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.write_database_url_parameter_names[domain]}"
   }
   write_routes = {
-    "POST /api/v1/categories"                                   = "categories"
-    "POST /api/v1/budgets"                                      = "budgets"
-    "PATCH /api/v1/budgets/{id}"                                = "budgets"
-    "DELETE /api/v1/budgets/{id}"                               = "budgets"
-    "POST /api/v1/wallets"                                      = "wallets"
-    "PATCH /api/v1/wallets/{id}"                                = "wallets"
-    "PUT /api/v1/wallets/{id}/opening-balance"                  = "wallets"
-    "PUT /api/v1/wallets/{id}/default"                          = "wallets"
-    "DELETE /api/v1/wallets/{id}"                               = "wallets"
-    "DELETE /api/v1/wallets/{walletId}/members/{memberId}"      = "wallets"
-    "DELETE /api/v1/wallets/{walletId}/members/me"              = "wallets"
-    "POST /api/v1/incomes"                                      = "incomes"
-    "POST /api/v1/incomes/quick"                                = "incomes"
-    "PUT /api/v1/incomes/{id}"                                  = "incomes"
-    "DELETE /api/v1/incomes/{id}"                               = "incomes"
-    "POST /api/v1/expenses"                                     = "expenses"
-    "POST /api/v1/expenses/quick"                               = "expenses"
-    "PUT /api/v1/expenses/{id}"                                 = "expenses"
-    "DELETE /api/v1/expenses/{id}"                              = "expenses"
-    "POST /api/v1/tranfers"                                     = "transfers"
+    "POST /api/v1/categories"                              = "categories"
+    "POST /api/v1/budgets"                                 = "budgets"
+    "PATCH /api/v1/budgets/{id}"                           = "budgets"
+    "DELETE /api/v1/budgets/{id}"                          = "budgets"
+    "POST /api/v1/wallets"                                 = "wallets"
+    "PATCH /api/v1/wallets/{id}"                           = "wallets"
+    "PUT /api/v1/wallets/{id}/opening-balance"             = "wallets"
+    "PUT /api/v1/wallets/{id}/default"                     = "wallets"
+    "DELETE /api/v1/wallets/{id}"                          = "wallets"
+    "DELETE /api/v1/wallets/{walletId}/members/{memberId}" = "wallets"
+    "DELETE /api/v1/wallets/{walletId}/members/me"         = "wallets"
+    "POST /api/v1/incomes"                                 = "incomes"
+    "POST /api/v1/incomes/quick"                           = "incomes"
+    "PUT /api/v1/incomes/{id}"                             = "incomes"
+    "DELETE /api/v1/incomes/{id}"                          = "incomes"
+    "POST /api/v1/expenses"                                = "expenses"
+    "POST /api/v1/expenses/quick"                          = "expenses"
+    "PUT /api/v1/expenses/{id}"                            = "expenses"
+    "DELETE /api/v1/expenses/{id}"                         = "expenses"
+    "POST /api/v1/tranfers"                                = "transfers"
   }
   write_route_paths = {
     for route in keys(local.write_routes) : route => replace(replace(replace(split(" ", route)[1], "{id}", "*"), "{walletId}", "*"), "{memberId}", "*")
@@ -46,9 +46,9 @@ resource "aws_iam_role" "write_api" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "lambda.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
   tags = var.tags

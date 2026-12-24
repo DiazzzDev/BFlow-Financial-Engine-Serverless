@@ -1,0 +1,101 @@
+locals {
+  recurring_log_group_name = "/aws/lambda/bflow-recurring"
+  recurring_parameter_arn  = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.recurring_database_url_parameter_name}"
+}
+
+resource "aws_cloudwatch_log_group" "recurring" {
+  name              = local.recurring_log_group_name
+  retention_in_days = 7
+  tags              = var.tags
+}
+
+resource "aws_iam_role" "recurring" {
+  name = "bflow-recurring-execution"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy" "recurring" {
+  name = "bflow-recurring-runtime"
+  role = aws_iam_role.recurring.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "WriteRecurringLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.recurring.arn}:*"
+      },
+      {
+        Sid      = "ReadRecurringDatabaseParameter"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = [local.recurring_parameter_arn]
+      },
+      {
+        Sid      = "DecryptRecurringDatabaseParameter"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
+          }
+          "ForAnyValue:StringEquals" = {
+            "kms:EncryptionContext:PARAMETER_ARN" = [local.recurring_parameter_arn]
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_lambda_function" "recurring" {
+  function_name    = "bflow-recurring"
+  role             = aws_iam_role.recurring.arn
+  filename         = "${path.module}/${var.recurring_lambda_zip_path}"
+  source_code_hash = filebase64sha256("${path.module}/${var.recurring_lambda_zip_path}")
+  handler          = "bootstrap"
+  runtime          = "provided.al2023"
+  architectures    = ["arm64"]
+  memory_size      = 256
+  timeout          = 300
+
+  environment {
+    variables = {
+      DATABASE_URL_PARAMETER_NAME = var.recurring_database_url_parameter_name
+      DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)
+      LOG_LEVEL                   = "INFO"
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.recurring]
+  tags       = var.tags
+}
+
+resource "aws_scheduler_schedule" "recurring" {
+  name                = "bflow-recurring-transactions"
+  description         = "Executes due recurring transactions; disabled until ECS scheduling is stopped."
+  schedule_expression = "cron(0/5 * * * ? *)"
+  state               = "DISABLED"
+  flexible_time_window { mode = "OFF" }
+
+  target {
+    arn      = aws_lambda_function.recurring.arn
+    role_arn = aws_iam_role.scheduler_invoke.arn
+    input    = jsonencode({ job = "recurring-transactions" })
+
+    retry_policy {
+      maximum_event_age_in_seconds = 3600
+      maximum_retry_attempts       = 2
+    }
+  }
+}

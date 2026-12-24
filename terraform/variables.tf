@@ -172,6 +172,23 @@ variable "maintenance_lambda_zip_path" {
   default     = "../dist/maintenance.zip"
 }
 
+variable "recurring_lambda_zip_path" {
+  description = "Path, relative to terraform/, for the recurring transaction Lambda archive."
+  type        = string
+  default     = "../dist/recurring.zip"
+}
+
+variable "recurring_database_url_parameter_name" {
+  description = "SSM SecureString parameter name for the recurring worker database URL."
+  type        = string
+  default     = "/bflow/serverless/recurring/database-url"
+
+  validation {
+    condition     = startswith(var.recurring_database_url_parameter_name, "/") && !strcontains(var.recurring_database_url_parameter_name, "*")
+    error_message = "The recurring database URL parameter name must be an absolute path without wildcards."
+  }
+}
+
 variable "maintenance_database_url_parameter_name" {
   description = "SSM SecureString name for the maintenance Lambda database URL."
   type        = string

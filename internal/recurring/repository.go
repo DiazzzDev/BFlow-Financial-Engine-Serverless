@@ -1,0 +1,126 @@
+package recurring
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type ExecuteOperation func(context.Context, idempotency.Transaction, Scheduled) (ScheduleState, error)
+
+type Repository interface {
+	DueIDs(context.Context, time.Time) ([]string, error)
+	ExecuteDue(context.Context, string, time.Time, ExecuteOperation) error
+	RecordFailure(context.Context, string, string, time.Time) error
+}
+
+type queryDatabase interface {
+	pg.Queryer
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+type postgresRepository struct {
+	database queryDatabase
+	beginner pg.Beginner
+}
+
+func NewRepository(database queryDatabase, beginner pg.Beginner) Repository {
+	return &postgresRepository{database: database, beginner: beginner}
+}
+
+func (repository *postgresRepository) DueIDs(ctx context.Context, today time.Time) ([]string, error) {
+	rows, err := repository.database.Query(ctx, dueIDsSQL, dateOnly(today))
+	if err != nil {
+		return nil, fmt.Errorf("list due recurring transactions: %w", err)
+	}
+	defer rows.Close()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan due recurring transaction ID: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read due recurring transactions: %w", err)
+	}
+	return ids, nil
+}
+
+func (repository *postgresRepository) ExecuteDue(ctx context.Context, id string, today time.Time, operation ExecuteOperation) error {
+	var operationErr error
+	err := pg.WithTx(ctx, repository.beginner, func(tx pgx.Tx) error {
+		item, err := loadDue(ctx, tx, id, today)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		state, runErr := operation(ctx, tx, item)
+		if runErr != nil {
+			operationErr = runErr
+			return runErr
+		}
+		if _, err := tx.Exec(ctx, advanceSQL, item.ID, state.NextDate, state.Active); err != nil {
+			return fmt.Errorf("advance recurring transaction %s: %w", id, err)
+		}
+		return nil
+	})
+	if operationErr != nil {
+		return operationErr
+	}
+	return err
+}
+
+func loadDue(ctx context.Context, tx pgx.Tx, id string, today time.Time) (Scheduled, error) {
+	var item Scheduled
+	var description, categoryID pgtype.Text
+	var endDate pgtype.Date
+	err := tx.QueryRow(ctx, lockDueSQL, id, dateOnly(today)).Scan(
+		&item.ID, &item.UserID, &item.UserStatus, &item.Language, &item.Type,
+		&item.Title, &description, &item.Amount, &item.WalletID, &categoryID,
+		&item.Frequency, &item.Interval, &item.NextDate, &endDate,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Scheduled{}, pgx.ErrNoRows
+		}
+		return Scheduled{}, fmt.Errorf("lock recurring transaction %s: %w", id, err)
+	}
+	if description.Valid {
+		item.Description = &description.String
+	}
+	if categoryID.Valid && categoryID.String != "" {
+		item.CategoryID = &categoryID.String
+	}
+	if endDate.Valid {
+		value := endDate.Time
+		item.EndDate = &value
+	}
+	return item, nil
+}
+
+func (repository *postgresRepository) RecordFailure(ctx context.Context, id, reason string, failedAt time.Time) error {
+	_, err := repository.database.Exec(ctx, recordFailureSQL, id, truncate(reason, 150), failedAt)
+	if err != nil {
+		return fmt.Errorf("record recurring transaction %s failure: %w", id, err)
+	}
+	return nil
+}
+
+func truncate(value string, limit int) string {
+	characters := []rune(value)
+	if len(characters) > limit {
+		characters = characters[:limit]
+	}
+	return string(characters)
+}
