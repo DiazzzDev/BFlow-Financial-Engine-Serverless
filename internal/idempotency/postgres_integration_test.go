@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -61,7 +60,7 @@ func assertConcurrentReplay(t *testing.T, ctx context.Context, pool *pgxpool.Poo
 	cleanupIntegrationCase(t, ctx, pool, request, caseName)
 	started, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
-	operation := func(ctx context.Context, tx pgx.Tx) (Result, error) {
+	operation := func(ctx context.Context, tx Transaction) (Result, error) {
 		if calls.Add(1) == 1 {
 			close(started)
 			<-release
@@ -146,7 +145,7 @@ func integrationRequest(caseName string) Request {
 }
 
 func insertDomainWrite(caseName string) Operation {
-	return func(ctx context.Context, tx pgx.Tx) (Result, error) {
+	return func(ctx context.Context, tx Transaction) (Result, error) {
 		_, err := tx.Exec(ctx, "INSERT INTO parity_idempotency_writes(case_name, calls) VALUES ($1, 1)", caseName)
 		return Result{StatusCode: 201, Body: []byte(`{"created":true}`)}, err
 	}

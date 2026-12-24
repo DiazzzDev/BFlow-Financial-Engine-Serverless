@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -28,9 +29,16 @@ type Request struct {
 type Result struct {
 	StatusCode int
 	Body       []byte
+	Replayed   bool
 }
 
-type Operation func(context.Context, pgx.Tx) (Result, error)
+type Transaction interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+type Operation func(context.Context, Transaction) (Result, error)
 
 type Middleware struct {
 	Pool *pgxpool.Pool

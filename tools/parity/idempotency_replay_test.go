@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -51,7 +50,7 @@ func TestGoReplayMatchesMonolithStatusAndBody(t *testing.T) {
 	copyMonolithKey(t, ctx, monoPool, goPool, key, userID, endpoint, body, first)
 	request := idempotency.Request{Key: key, UserID: userID, Endpoint: endpoint, Body: body}
 	var calls atomic.Int32
-	got, err := (idempotency.Middleware{Pool: goPool}).Execute(ctx, request, func(context.Context, pgx.Tx) (idempotency.Result, error) {
+	got, err := (idempotency.Middleware{Pool: goPool}).Execute(ctx, request, func(context.Context, idempotency.Transaction) (idempotency.Result, error) {
 		calls.Add(1)
 		return idempotency.Result{}, nil
 	})

@@ -17,23 +17,25 @@ import (
 )
 
 type writeParityConfig struct {
-	monolithURL string
-	monolithDB  string
-	goDB        string
-	issuer      string
-	clientID    string
-	privateKey  string
+	monolithURL  string
+	monolithDB   string
+	goDB         string
+	writeAdminDB string
+	issuer       string
+	clientID     string
+	privateKey   string
 }
 
 func writeParityConfigFromEnv(t *testing.T) (writeParityConfig, bool) {
 	t.Helper()
 	config := writeParityConfig{
-		monolithURL: strings.TrimRight(os.Getenv("MONOLITH_BASE_URL"), "/"),
-		monolithDB:  os.Getenv("PARITY_DATABASE_URL"),
-		goDB:        os.Getenv("PARITY_WRITE_DATABASE_URL"),
-		issuer:      os.Getenv("PARITY_ISSUER_URI"),
-		clientID:    os.Getenv("PARITY_CLIENT_ID"),
-		privateKey:  os.Getenv("PARITY_PRIVATE_KEY_PATH"),
+		monolithURL:  strings.TrimRight(os.Getenv("MONOLITH_BASE_URL"), "/"),
+		monolithDB:   os.Getenv("PARITY_DATABASE_URL"),
+		goDB:         os.Getenv("PARITY_WRITE_DATABASE_URL"),
+		writeAdminDB: os.Getenv("PARITY_WRITE_ADMIN_DATABASE_URL"),
+		issuer:       os.Getenv("PARITY_ISSUER_URI"),
+		clientID:     os.Getenv("PARITY_CLIENT_ID"),
+		privateKey:   os.Getenv("PARITY_PRIVATE_KEY_PATH"),
 	}
 	if config.monolithURL == "" || config.monolithDB == "" || config.goDB == "" {
 		return writeParityConfig{}, false

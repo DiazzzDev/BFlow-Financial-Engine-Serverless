@@ -18,13 +18,22 @@ type ErrorMapper func(error) error
 type AfterResponse func(context.Context, Request, Identity, int) error
 
 type Route struct {
-	Middleware []Middleware
-	MessageKey string
+	Middleware   []Middleware
+	MessageKey   string
+	StatusCode   int
+	ResponsePath string
+	NoContent    bool
+	Handle       Endpoint
+	MapError     ErrorMapper
+	After        AfterResponse
+}
+
+// RawResponse carries an already encoded response when an endpoint must
+// persist and replay the exact status and body used by its upstream contract.
+type RawResponse struct {
 	StatusCode int
-	NoContent  bool
-	Handle     Endpoint
-	MapError   ErrorMapper
-	After      AfterResponse
+	Body       string
+	SkipAfter  bool
 }
 
 type Dispatcher struct {
@@ -57,6 +66,13 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 		response, responseErr := dispatcher.routeError(request, route, err)
 		return dispatcher.afterResponse(ctx, request, identity, route, response, responseErr)
 	}
+	if raw, ok := data.(RawResponse); ok {
+		response := events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: map[string]string{"content-type": "application/json"}}
+		if raw.SkipAfter {
+			return response, nil
+		}
+		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
+	}
 	if route.NoContent {
 		response := events.APIGatewayV2HTTPResponse{StatusCode: http.StatusNoContent}
 		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
@@ -69,7 +85,11 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 	if status == 0 {
 		status = http.StatusOK
 	}
-	response, err := httpx.JSON(status, httpx.Success(message, data, request.Path))
+	path := request.Path
+	if route.ResponsePath != "" {
+		path = route.ResponsePath
+	}
+	response, err := httpx.JSON(status, httpx.Success(message, data, path))
 	if err != nil {
 		return events.APIGatewayV2HTTPResponse{}, fmt.Errorf("marshal %s success response: %w", dispatcher.Domain, err)
 	}

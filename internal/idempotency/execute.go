@@ -105,5 +105,7 @@ func replay(cached *record, hash string) (Result, bool, error) {
 	if cached.requestHash != hash {
 		return Result{}, false, ErrConflict
 	}
-	return cached.result, true, nil
+	result := cached.result
+	result.Replayed = true
+	return result, true, nil
 }

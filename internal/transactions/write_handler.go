@@ -1,0 +1,155 @@
+package transactions
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
+)
+
+type WriteHandler struct {
+	service  WriteService
+	idem     idempotency.Middleware
+	kind     string
+	dispatch apigw.Dispatcher
+}
+
+func NewWriteHandler(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger) *WriteHandler {
+	if kind != "income" && kind != "expense" {
+		panic("transaction write kind must be income or expense")
+	}
+	handler := &WriteHandler{service: service, idem: middleware, kind: kind}
+	handler.dispatch = apigw.Dispatcher{Domain: kind + "-write", Logger: logger, Routes: handler.routes()}
+	return handler
+}
+
+func (handler *WriteHandler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+	return handler.dispatch.Handle(ctx, event)
+}
+
+func (handler *WriteHandler) routes() map[string]apigw.Route {
+	base := "/api/v1/" + handler.kind + "s"
+	name := strings.ToUpper(handler.kind) + "S"
+	resolve := apigw.ResolveUser(handler.kind+".write", func(ctx context.Context, subject, _ string) (string, error) {
+		return handler.service.ResolveUser(ctx, subject)
+	})
+	return map[string]apigw.Route{
+		"POST " + base: {Middleware: []apigw.Middleware{resolve}, MessageKey: handler.kind + ".created", StatusCode: http.StatusCreated,
+			Handle: handler.create, MapError: handler.mapError, After: handler.audit(name)},
+		"PUT " + base + "/{id}": {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "transaction id must be a UUID")}, MessageKey: handler.kind + ".updated", ResponsePath: base,
+			Handle: handler.update, MapError: handler.mapError, After: handler.audit(name)},
+		"DELETE " + base + "/{id}": {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "transaction id must be a UUID")}, NoContent: true,
+			Handle: handler.delete, MapError: handler.mapError, After: handler.audit(name)},
+	}
+}
+
+func (handler *WriteHandler) audit(resource string) apigw.AfterResponse {
+	return func(ctx context.Context, request apigw.Request, identity apigw.Identity, status int) error {
+		if identity.UserID == "" {
+			return nil
+		}
+		return handler.service.RecordAudit(ctx, identity.UserID, request.Method, request.Path, resource, status)
+	}
+}
+
+func (handler *WriteHandler) create(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	key := header(request.Headers, "Idempotency-Key")
+	if strings.TrimSpace(key) == "" {
+		return nil, httpx.NewAPIError(http.StatusBadRequest, "", "Idempotency-Key header is required", idempotency.ErrKeyRequired)
+	}
+	input, err := decodeWriteBody(request.Body, request.IsBase64Encoded, request.Headers)
+	if err != nil {
+		return nil, err
+	}
+	result, err := handler.idem.Execute(ctx, idempotency.Request{Key: key, UserID: identity.UserID, Endpoint: request.Path, Body: rawRequestBody(request)}, func(ctx context.Context, tx idempotency.Transaction) (idempotency.Result, error) {
+		item, err := handler.service.Create(ctx, tx, identity.UserID, input, handler.kind)
+		if err != nil {
+			return idempotency.Result{}, err
+		}
+		message, err := i18n.Message(handler.kind+".created", i18n.Language(request.Headers))
+		if err != nil {
+			return idempotency.Result{}, err
+		}
+		response, err := httpx.JSON(http.StatusCreated, httpx.Success(message, item, request.Path))
+		if err != nil {
+			return idempotency.Result{}, err
+		}
+		return idempotency.Result{StatusCode: response.StatusCode, Body: []byte(response.Body)}, nil
+	})
+	if err != nil {
+		return nil, handler.mapError(err)
+	}
+	return apigw.RawResponse{StatusCode: result.StatusCode, Body: string(result.Body), SkipAfter: result.Replayed}, nil
+}
+
+func (handler *WriteHandler) update(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	input, err := decodeWriteBody(request.Body, request.IsBase64Encoded, request.Headers)
+	if err != nil {
+		return nil, err
+	}
+	return handler.service.Update(ctx, identity.UserID, identity.PathID, input, handler.kind)
+}
+
+func (handler *WriteHandler) delete(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {
+	return nil, handler.service.Delete(ctx, identity.UserID, identity.PathID, handler.kind)
+}
+
+func (handler *WriteHandler) mapError(err error) error {
+	switch {
+	case errors.Is(err, httpx.ErrUserNotFound), errors.Is(err, httpx.ErrAccountNotActive), errors.Is(err, httpx.ErrWalletAccessDenied), errors.Is(err, httpx.ErrWalletDenied):
+		return err
+	case errors.Is(err, idempotency.ErrKeyRequired):
+		return httpx.NewAPIError(http.StatusBadRequest, "", "Idempotency-Key header is required", err)
+	case errors.Is(err, idempotency.ErrConflict):
+		return httpx.NewAPIError(http.StatusConflict, "", "Idempotency-Key already used with a different request body", err)
+	default:
+		var categoryErr categoryTypeError
+		if errors.As(err, &categoryErr) {
+			key := "category.invalidType.income"
+			if categoryErr.kind == "expense" {
+				key = "category.invalidType.expense"
+			}
+			message, messageErr := i18n.Message(key, categoryErr.language)
+			if messageErr == nil {
+				message = strings.ReplaceAll(message, "%s", categoryErr.actual)
+			}
+			return httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", message, err)
+		}
+		var validation *apigw.ValidationError
+		if errors.As(err, &validation) {
+			return httpx.NewAPIError(http.StatusBadRequest, "BAD_REQUEST", validation.Error(), err)
+		}
+		var apiError *httpx.APIError
+		if errors.As(err, &apiError) {
+			return err
+		}
+		return httpx.InternalError("write "+handler.kind, err)
+	}
+}
+
+func header(headers map[string]string, name string) string {
+	for key, value := range headers {
+		if strings.EqualFold(key, name) {
+			return value
+		}
+	}
+	return ""
+}
+
+func rawRequestBody(request apigw.Request) []byte {
+	body := []byte(request.Body)
+	if request.IsBase64Encoded {
+		if decoded, err := base64.StdEncoding.DecodeString(request.Body); err == nil {
+			return decoded
+		}
+	}
+	return body
+}

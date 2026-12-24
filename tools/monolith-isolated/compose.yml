@@ -269,6 +269,7 @@ services:
       MONOLITH_BASE_URL: http://monolith:8080
       PARITY_DATABASE_URL: postgres://bflow_read_test:local-only@db:5432/bflow_read_parity?sslmode=disable
       PARITY_WRITE_DATABASE_URL: postgres://bflow_go_rw:local-only@db-go:5432/bflow_read_parity?sslmode=disable
+      PARITY_WRITE_ADMIN_DATABASE_URL: postgres://bflow_read_test:local-only@db-go:5432/bflow_read_parity?sslmode=disable
       PARITY_ISSUER_URI: http://jwks:8080/test-issuer
       PARITY_CLIENT_ID: parity-web
       PARITY_PRIVATE_KEY_PATH: /serverless/tools/monolith-isolated/generated/private.pem

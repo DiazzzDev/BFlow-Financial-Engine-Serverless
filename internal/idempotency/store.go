@@ -17,7 +17,7 @@ type executionStore interface {
 }
 
 type executionTx interface {
-	PGTx() pgx.Tx
+	PGTx() Transaction
 	Lock(context.Context, Request) error
 	Find(context.Context, Request) (*record, error)
 	FindAny(context.Context, Request) (*record, error)
@@ -38,7 +38,7 @@ func (s pgStore) Begin(ctx context.Context) (executionTx, error) {
 
 type pgTransaction struct{ tx pgx.Tx }
 
-func (tx pgTransaction) PGTx() pgx.Tx { return tx.tx }
+func (tx pgTransaction) PGTx() Transaction { return tx.tx }
 
 func (tx pgTransaction) Lock(ctx context.Context, request Request) error {
 	_, err := tx.tx.Exec(ctx, advisoryLockSQL, advisoryLockID(request))

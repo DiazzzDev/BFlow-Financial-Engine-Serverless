@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestRequestHashAndMissingKey(t *testing.T) {
@@ -49,7 +50,7 @@ func TestExecuteScenarios(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{cached: tt.cached}
 			calls := 0
-			operation := func(context.Context, pgx.Tx) (Result, error) {
+			operation := func(context.Context, Transaction) (Result, error) {
 				calls++
 				return tt.operation, tt.operationErr
 			}
@@ -89,8 +90,13 @@ type fakeTx struct {
 	savedTTL     time.Duration
 }
 
-func (tx *fakeTx) PGTx() pgx.Tx                        { return nil }
-func (tx *fakeTx) Lock(context.Context, Request) error { return nil }
+func (tx *fakeTx) PGTx() Transaction { return tx }
+func (tx *fakeTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, nil
+}
+func (tx *fakeTx) Query(context.Context, string, ...any) (pgx.Rows, error) { return nil, nil }
+func (tx *fakeTx) QueryRow(context.Context, string, ...any) pgx.Row        { return nil }
+func (tx *fakeTx) Lock(context.Context, Request) error                     { return nil }
 func (tx *fakeTx) Find(context.Context, Request) (*record, error) {
 	if tx.cached != nil && !tx.cached.active {
 		return nil, nil
@@ -114,7 +120,7 @@ func TestExecutePersistsMonolithContract(t *testing.T) {
 	request := Request{Key: " opaque/key ", UserID: "00000000-0000-4000-8000-000000000101", Endpoint: "/api/v1/expenses", Body: body}
 	want := Result{StatusCode: 201, Body: []byte(`{"success":true}`)}
 	store := &fakeStore{}
-	got, err := execute(context.Background(), store, request, func(context.Context, pgx.Tx) (Result, error) {
+	got, err := execute(context.Background(), store, request, func(context.Context, Transaction) (Result, error) {
 		return want, nil
 	}, 0)
 	if err != nil || got.StatusCode != want.StatusCode || !bytes.Equal(got.Body, want.Body) {
@@ -137,7 +143,7 @@ func TestExpiredRecordIsNotRefreshed(t *testing.T) {
 	store := &fakeStore{cached: old}
 	store.tx.saveConflict = true
 	want := Result{StatusCode: 201, Body: []byte("new")}
-	got, err := execute(context.Background(), store, Request{Key: "key", UserID: "user", Endpoint: "/create", Body: []byte("body")}, func(context.Context, pgx.Tx) (Result, error) {
+	got, err := execute(context.Background(), store, Request{Key: "key", UserID: "user", Endpoint: "/create", Body: []byte("body")}, func(context.Context, Transaction) (Result, error) {
 		return want, nil
 	}, time.Hour)
 	if err != nil || got.StatusCode != want.StatusCode || !bytes.Equal(got.Body, want.Body) || !store.tx.committed {

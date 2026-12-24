@@ -270,7 +270,7 @@ func normalizeWriteEnvelope(value any) {
 	switch typed := value.(type) {
 	case map[string]any:
 		for key, child := range typed {
-			if key == "timestamp" || key == "createdAt" || key == "updatedAt" || key == "id" {
+			if key == "timestamp" || key == "createdAt" || key == "updatedAt" || key == "id" || key == "recurringTransactionId" {
 				delete(typed, key)
 				continue
 			}

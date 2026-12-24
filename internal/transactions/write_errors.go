@@ -1,0 +1,48 @@
+package transactions
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+)
+
+var (
+	ErrWriteNotFound    = errors.New("financial transaction not found")
+	ErrCategoryNotFound = errors.New("category not found")
+	ErrWalletNotFound   = errors.New("wallet not found")
+	ErrCategoryType     = errors.New("financial transaction category has wrong type")
+	ErrRecurrenceNeeded = errors.New("recurrence pattern is required")
+)
+
+type categoryTypeError struct {
+	actual   string
+	kind     string
+	language string
+}
+
+func (err categoryTypeError) Error() string {
+	return "financial transaction category has wrong type: " + err.actual
+}
+func (err categoryTypeError) Is(target error) bool { return target == ErrCategoryType }
+
+func mapWriteDomainError(err error, kind string) error {
+	switch {
+	case errors.Is(err, ErrWriteNotFound):
+		message := "Income not found."
+		if kind == "expense" {
+			message = "Expense not found."
+		}
+		return httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", message, err)
+	case errors.Is(err, ErrCategoryNotFound):
+		return httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", "Category not found.", err)
+	case errors.Is(err, ErrWalletNotFound):
+		return httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", "Wallet not found.", err)
+	case errors.Is(err, ErrCategoryType):
+		return err
+	case errors.Is(err, ErrRecurrenceNeeded):
+		return httpx.NewAPIError(http.StatusBadRequest, "BAD_REQUEST", "recurrencePattern is required when recurring=true.", err)
+	default:
+		return err
+	}
+}
