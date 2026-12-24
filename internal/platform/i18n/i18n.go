@@ -7,6 +7,14 @@ import (
 )
 
 var messages = map[string]map[string]string{
+	"budget.created":            {"en": "Budget created successfully.", "es": "Presupuesto creado exitosamente."},
+	"budget.amount.required":    {"en": "Budget amount is required.", "es": "El monto del presupuesto es obligatorio."},
+	"budget.period.required":    {"en": "Budget period is required.", "es": "El período del presupuesto es obligatorio."},
+	"budget.startDate.required": {"en": "Budget start date is required.", "es": "La fecha de inicio es obligatoria."},
+	"budget.scope.required":     {"en": "Budget scope is required.", "es": "El alcance del presupuesto es obligatorio."},
+	"budget.currency.required":  {"en": "Currency is required.", "es": "La moneda es obligatoria."},
+	"budget.updated":            {"en": "Budget updated successfully.", "es": "Presupuesto actualizado exitosamente."},
+	"budget.deleted":            {"en": "Budget deleted successfully.", "es": "Presupuesto eliminado exitosamente."},
 	"category.created": {
 		"en": "Category created.",
 		"es": "Categoría creada.",
@@ -31,6 +39,11 @@ var messages = map[string]map[string]string{
 		"en": "Wallets retrieved successfully.",
 		"es": "Billeteras obtenidas.",
 	},
+	"wallet.created":                {"en": "Wallet created successfully.", "es": "Billetera creada."},
+	"wallet.updated":                {"en": "Wallet modified successfully.", "es": "Billetera modificada."},
+	"wallet.openingBalance.updated": {"en": "Opening balance updated.", "es": "Saldo inicial actualizado."},
+	"wallet.member.removed":         {"en": "Member removed successfully.", "es": "Miembro eliminado."},
+	"wallet.left":                   {"en": "You have left the wallet.", "es": "Has abandonado la billetera."},
 	"wallet.retrieved": {
 		"en": "Wallet retrieved successfully.",
 		"es": "Billetera obtenida.",
@@ -54,6 +67,46 @@ var messages = map[string]map[string]string{
 	"wallet.accessDenied": {
 		"en": "You don''t have access to this wallet.",
 		"es": "No tienes acceso a esta billetera.",
+	},
+	"wallet.owner.onlyUpdate": {
+		"en": "Only owners can update the wallet.",
+		"es": "Solo los propietarios pueden actualizar la billetera.",
+	},
+	"wallet.owner.onlyAction": {
+		"en": "Only the wallet owner can perform this action.",
+		"es": "Solo el propietario de la billetera puede realizar esta acción.",
+	},
+	"wallet.owner.cannotBeRemoved": {
+		"en": "The wallet owner cannot be removed.",
+		"es": "El propietario de la billetera no puede ser eliminado.",
+	},
+	"wallet.owner.cannotLeave": {
+		"en": "The wallet owner cannot leave. Transfer ownership or delete the wallet instead.",
+		"es": "El propietario no puede abandonar la billetera. Transfiere la propiedad o elimina la billetera en su lugar.",
+	},
+	"wallet.member.notFound": {
+		"en": "Member not found.",
+		"es": "Miembro no encontrado.",
+	},
+	"wallet.member.notAMember": {
+		"en": "You are not a member of this wallet.",
+		"es": "No eres miembro de esta billetera.",
+	},
+	"transaction.amount.required": {
+		"en": "Amount is required.",
+		"es": "El monto es obligatorio.",
+	},
+	"transaction.amount.tooSmall": {
+		"en": "Amount must be at least 0.01.",
+		"es": "El monto debe ser al menos 0.01.",
+	},
+	"transaction.amount.tooLarge": {
+		"en": "Amount is too large.",
+		"es": "El monto es demasiado grande.",
+	},
+	"transaction.amount.invalidFormat": {
+		"en": "Invalid monetary format.",
+		"es": "El formato monetario es inválido.",
 	},
 	"transactionHistory.retrieved": {
 		"en": "Transaction history retrieved successfully.",

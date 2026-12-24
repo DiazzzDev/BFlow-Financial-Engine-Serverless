@@ -61,7 +61,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend; Q10 POST-only y atomicidad Go aprobada con contrato compartido documentado.
 - [x] Q9. Harness Docker de dos bases aisladas en `tools/parity`; replay status/body comparado contra el monolito y contrato de idempotencia verificado. La corrida paso 32/32 lecturas base, 1/1 replay cruzado y 2/2 casos PostgreSQL de atomicidad.
 - [x] Q10. Slice 1 categories: POST create solamente; Lambda `cmd/categories-write` separada de GET; 3/3 casos ejecutados contra el monolito (create, nombre vacio, enum invalido).
-- [ ] Q11. Slice 2 budgets y wallets; caracterizacion del monolito y paridad ejecutada.
+- [x] Q11. Slice 2 budgets y wallets: create/update/delete y miembros; incluye PUT opening-balance y default (auditados en el inventario del monolito). El estado de budget solo tiene GET. Paridad ejecutada: 18/18 escrituras (budgets 5, wallets 12, miembros 1), incluyendo auditoría de respuestas fallidas; además, línea base de lectura 32/32. gofmt, vet y test en verde. Docker ejecuta paquetes en serie para aislar las bases compartidas.
 - [ ] Q12. Slice 3 incomes y expenses; balances exactos, concurrencia y paridad ejecutada.
 - [ ] Q13. Slice 4 transfers, quick-expense y quick-income; locks UUID, idempotencia, concurrencia y paridad ejecutada.
 - [ ] Q15. cmd/maintenance para limpiezas triviales observadas en el monolito y EventBridge Scheduler; terraform validate solamente.

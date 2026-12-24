@@ -10,6 +10,12 @@ import (
 )
 
 var ErrWalletNotAccessible = errors.New("wallet is not accessible")
+var ErrWalletOwnerOnly = errors.New("only wallet owners can update the wallet")
+var ErrWalletOwnerAction = errors.New("only wallet owners can manage members")
+var ErrWalletMemberNotFound = errors.New("wallet member not found")
+var ErrWalletNotMember = errors.New("requester is not a wallet member")
+var ErrWalletOwnerCannotBeRemoved = errors.New("wallet owner cannot be removed")
+var ErrWalletOwnerCannotLeave = errors.New("wallet owner cannot leave")
 
 type repositoryError struct {
 	operation string
@@ -85,6 +91,9 @@ func walletError(fallback string) apigw.ErrorMapper {
 		}
 		if errors.Is(err, ErrWalletNotAccessible) {
 			return fmt.Errorf("%w: %w", httpx.ErrWalletDenied, err)
+		}
+		if errors.Is(err, httpx.ErrWalletDenied) {
+			return err
 		}
 		var sortErr *invalidSortError
 		if errors.As(err, &sortErr) {

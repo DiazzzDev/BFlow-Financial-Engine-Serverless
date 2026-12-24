@@ -92,6 +92,39 @@ func TestDispatcherRunsRouteMiddlewareAndMapsTypedErrors(t *testing.T) {
 	}
 }
 
+func TestDispatcherAfterResponseReceivesMappedStatusAndIdentity(t *testing.T) {
+	called := false
+	dispatcher := Dispatcher{Routes: map[string]Route{
+		"POST /items": {
+			Middleware: []Middleware{
+				func(_ context.Context, _ Request, identity Identity) (Identity, error) {
+					identity.UserID = "resolved-user"
+					return identity, nil
+				},
+				func(_ context.Context, _ Request, identity Identity) (Identity, error) {
+					return identity, &ValidationError{Message: "invalid write"}
+				},
+			},
+			MapError: func(err error) error { return httpx.BadRequestError(err) },
+			After: func(_ context.Context, request Request, identity Identity, status int) error {
+				called = true
+				if request.Method != http.MethodPost || identity.UserID != "resolved-user" || status != http.StatusBadRequest {
+					t.Fatalf("after received method=%s user=%s status=%d", request.Method, identity.UserID, status)
+				}
+				return nil
+			},
+		},
+	}}
+	event := dispatcherTestRequest(http.MethodPost, "POST /items", true)
+	response, err := dispatcher.Handle(context.Background(), event)
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if !called || response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("after called=%t status=%d", called, response.StatusCode)
+	}
+}
+
 func dispatcherTestRequest(method, routeKey string, withClaims bool) events.APIGatewayV2HTTPRequest {
 	request := events.APIGatewayV2HTTPRequest{
 		RawPath: "/items",

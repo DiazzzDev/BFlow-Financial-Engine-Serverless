@@ -273,7 +273,7 @@ services:
       PARITY_CLIENT_ID: parity-web
       PARITY_PRIVATE_KEY_PATH: /serverless/tools/monolith-isolated/generated/private.pem
       GOPROXY: "off"
-    command: ["go", "test", "-count=1", "-v", "./..."]
+    command: ["go", "test", "-p", "1", "-count=1", "-v", "./..."]
     depends_on:
       go-module-loader:
         condition: service_completed_successfully

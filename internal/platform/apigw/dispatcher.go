@@ -15,13 +15,16 @@ import (
 
 type Endpoint func(context.Context, Request, Identity) (any, error)
 type ErrorMapper func(error) error
+type AfterResponse func(context.Context, Request, Identity, int) error
 
 type Route struct {
 	Middleware []Middleware
 	MessageKey string
 	StatusCode int
+	NoContent  bool
 	Handle     Endpoint
 	MapError   ErrorMapper
+	After      AfterResponse
 }
 
 type Dispatcher struct {
@@ -46,11 +49,17 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 	}
 	identity, err = Chain(route.Middleware...)(ctx, request, identity)
 	if err != nil {
-		return dispatcher.routeError(request, route, err)
+		response, responseErr := dispatcher.routeError(request, route, err)
+		return dispatcher.afterResponse(ctx, request, identity, route, response, responseErr)
 	}
 	data, err := route.Handle(ctx, request, identity)
 	if err != nil {
-		return dispatcher.routeError(request, route, err)
+		response, responseErr := dispatcher.routeError(request, route, err)
+		return dispatcher.afterResponse(ctx, request, identity, route, response, responseErr)
+	}
+	if route.NoContent {
+		response := events.APIGatewayV2HTTPResponse{StatusCode: http.StatusNoContent}
+		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
 	}
 	message, err := i18n.Message(route.MessageKey, i18n.Language(request.Headers))
 	if err != nil {
@@ -63,6 +72,16 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 	response, err := httpx.JSON(status, httpx.Success(message, data, request.Path))
 	if err != nil {
 		return events.APIGatewayV2HTTPResponse{}, fmt.Errorf("marshal %s success response: %w", dispatcher.Domain, err)
+	}
+	return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
+}
+
+func (dispatcher Dispatcher) afterResponse(ctx context.Context, request Request, identity Identity, route Route, response events.APIGatewayV2HTTPResponse, responseErr error) (events.APIGatewayV2HTTPResponse, error) {
+	if responseErr != nil || route.After == nil {
+		return response, responseErr
+	}
+	if err := route.After(ctx, request, identity, response.StatusCode); err != nil {
+		return dispatcher.errorResponse(request, httpx.InternalError("record API request completion", err))
 	}
 	return response, nil
 }

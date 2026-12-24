@@ -55,16 +55,37 @@ func openWriteParityPool(t *testing.T, ctx context.Context, dsn string) *pgxpool
 }
 
 func accessToken(t *testing.T, config writeParityConfig, now time.Time) string {
+	return accessTokenFor(t, config, "parity-owner", now)
+}
+
+func accessTokenFor(t *testing.T, config writeParityConfig, subject string, now time.Time) string {
 	t.Helper()
 	key, err := os.ReadFile(config.privateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := paritylib.SignAccessToken(key, config.issuer, "parity-owner", config.clientID, now)
+	token, err := paritylib.SignAccessToken(key, config.issuer, subject, config.clientID, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return token
+}
+
+func requestMonolith(baseURL, token, method, path string, body []byte) (httpWriteResponse, error) {
+	request, err := http.NewRequest(method, baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return httpWriteResponse{}, err
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept-Language", "es")
+	response, err := (&http.Client{Timeout: 15 * time.Second}).Do(request)
+	if err != nil {
+		return httpWriteResponse{}, err
+	}
+	defer response.Body.Close()
+	responseBody, err := io.ReadAll(response.Body)
+	return httpWriteResponse{status: response.StatusCode, body: responseBody}, err
 }
 
 type httpWriteResponse struct {

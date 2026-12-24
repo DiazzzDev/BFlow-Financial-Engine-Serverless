@@ -34,7 +34,7 @@ func Chain(middleware ...Middleware) Middleware {
 		for _, apply := range middleware {
 			next, err := apply(ctx, request, identity)
 			if err != nil {
-				return Identity{}, err
+				return identity, err
 			}
 			identity = next
 		}
