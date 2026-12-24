@@ -55,7 +55,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q5. Eliminado internal/readapi; claims y response movidos a platform; directorios vacios eliminados.
 - [x] Q4b. Runbook del stage de lecturas y script de medicion read-only del pooler en docs/deploy-reads.md y tools/perf/measure-pooler-readonly.ps1. Stage/AWS, Cognito, Cloudflare y medicion de produccion: NO VERIFICADO.
 - [x] Q6a. Middleware.Execute reducido a 9 lineas; flujo separado por ejecucion/transaccion y adaptador PostgreSQL. Tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad; mismo contrato y SQL.
-- [ ] Q8. Inventario de escrituras desde el monolito; ADRs 0006 WithTx/locks UUID/idempotencia y 0007 paridad de escritura.
+- [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend. Bloqueo detectado: categorías solo tienen POST/GET en el monolito; no hay update/delete que paritizar. Q9 detenido hasta resolverlo.
 - [ ] Q9. Harness de paridad de escrituras en Docker, ejecutado. Si Docker no esta disponible, casos declarados/no ejecutados.
 - [ ] Q10. Slice 1 categories: create/update/delete; caracterizacion del monolito y paridad ejecutada.
 - [ ] Q11. Slice 2 budgets y wallets; caracterizacion del monolito y paridad ejecutada.
