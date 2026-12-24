@@ -47,21 +47,25 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 3. Cero secretos en código, logs o docs.
 4. Una divergencia frente al monolito que no esté listada en "Decisiones tomadas" se anota y se pregunta.
 
-## Cola de trabajo (empieza siempre por el primer ítem sin marcar)
+## Cola de trabajo (empieza siempre por el primer item sin marcar)
 - [x] Q1. Commit de transactions en verde.
-- [x] Q2. Paridad completa ejecutada en Compose aislado: 32/32 contra los 32 de la línea base.
-- [x] Q3. Budgets complete. Extraction: 8be85b3; separate behavior fix applies clipped MONTHLY/YEARLY date arithmetic via platform/timex. Audit: 9/19 vectors differ from legacy Go; 0/32 read parity responses changed. See docs/refactor-findings.md.
-- [x] Q4. Dashboard extracted to internal/dashboard; cmd/dashboard recabled; dashboard routes removed from readapi. Compose parity passed 32/32 against baseline with zero changed responses.
-- [x] Q5. Removed internal/readapi; moved claims and response to internal/platform; deleted empty internal/db, internal/logging, and internal/secrets. Q5 checkpoint report completed.
-- [ ] Q6. Polar (payload, resolver, transitions puras con tests de tabla, repository, service ≤150 líneas); idempotency.Execute y polar.Process ≤60 líneas.
-- [ ] Q7. Barreras: .golangci.yml (funlen, gocyclo, gocognit, revive error-return, depguard), scripts/check-go-size.sh en CI, internal/archtest con go/parser, cobertura ≥80% en money, paging, i18n, calc.go y transitions.
-- [ ] Q8. Inventario y diseño: docs/alcance3-inventario.md (por endpoint de escritura de wallets, transactions —gastos, ingresos, transferencias, quick-expense—, budgets y categories: ruta, tablas, locks y orden, idempotencia, efectos secundarios, riesgo; léelo del código del monolito), docs/adr/0006-write-path.md (WithTx con pgx, orden determinista de locks por UUID, reutilización de internal/idempotency) y docs/adr/0007-write-parity.md (mismo seed → misma petición al monolito y a Go sobre bases reseteadas entre casos → comparar respuesta y filas afectadas).
-- [ ] Q9. Harness de paridad de escrituras en tools/parity según el ADR 0007; ejecútalo con Docker (ya funciona).
-- [ ] Q10. Slice 1: categories (create/update/delete).
-- [ ] Q11. Slice 2: budgets y wallets (create/update/delete/estado/miembros).
-- [ ] Q12. Slice 3: incomes y expenses; balances exactos como el monolito.
-- [ ] Q13. Slice 4: transferencias y quick-expense; locks en orden determinista, idempotencia y tests de concurrencia con goroutines contra la DB local.
-- [ ] Q14. Terraform de las Lambdas de escritura (validate), IAM mínimo y throttling propuesto.
+- [x] Q2. Paridad completa ejecutada en Compose aislado: 32/32 contra los 32 de la linea base.
+- [x] Q3. Budgets: 8be85b3 extraccion; b4b4755 correccion semantica de periodos. Auditoria: 9/19 vectores difieren del Go anterior; 0/32 respuestas de paridad cambiaron.
+- [x] Q4. Dashboard extraido; 32/32 paridad.
+- [x] Q5. Eliminado internal/readapi; claims y response movidos a platform; directorios vacios eliminados.
+- [x] Q4b. Runbook del stage de lecturas y script de medicion read-only del pooler en docs/deploy-reads.md y tools/perf/measure-pooler-readonly.ps1. Stage/AWS, Cognito, Cloudflare y medicion de produccion: NO VERIFICADO.
+- [ ] Q6a. idempotency.Execute <=60 lineas; tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad, sin cambio de comportamiento.
+- [ ] Q8. Inventario de escrituras desde el monolito; ADRs 0006 WithTx/locks UUID/idempotencia y 0007 paridad de escritura.
+- [ ] Q9. Harness de paridad de escrituras en Docker, ejecutado. Si Docker no esta disponible, casos declarados/no ejecutados.
+- [ ] Q10. Slice 1 categories: create/update/delete; caracterizacion del monolito y paridad ejecutada.
+- [ ] Q11. Slice 2 budgets y wallets; caracterizacion del monolito y paridad ejecutada.
+- [ ] Q12. Slice 3 incomes y expenses; balances exactos, concurrencia y paridad ejecutada.
+- [ ] Q13. Slice 4 transfers y quick-expense; locks UUID, idempotencia, concurrencia y paridad ejecutada.
+- [ ] Q15. cmd/maintenance para limpiezas triviales observadas en el monolito y EventBridge Scheduler; terraform validate solamente.
+- [ ] Q16. Recurrentes, segun el codigo del monolito, con pruebas/paridad de sus escrituras.
+- [ ] Q14. Terraform de Lambdas de escritura, IAM minimo y throttling propuesto; terraform validate solamente.
+- [ ] Q6b (DIFERIDO). Polar: payload, resolver, transitions puras, repository y service <=150; Process <=60.
+- [ ] Q7 (DIFERIDO). Barreras golangci, check-go-size, archtest y cobertura.
 
 ## Requisito por slice del Alcance 3
 - Tests de caracterización escritos desde el CÓDIGO del monolito (invariantes de balance, validaciones, mensajes i18n, rollback, replay idempotente, acceso denegado).
