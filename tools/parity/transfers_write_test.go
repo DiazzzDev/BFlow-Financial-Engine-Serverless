@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/transfers"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -34,7 +35,7 @@ func TestTransferCreateParityOnMonolithRoute(t *testing.T) {
 	resetTransferWallet(t, ctx, mono, writeParitySecondWallet, "200.00")
 	resetTransferWallet(t, ctx, goDB, writeParitySecondWallet, "200.00")
 	token := accessToken(t, config, time.Now())
-	handler := transfers.NewWriteHandler(transfers.NewService(transfers.NewRepository(goDB, goDB)), nil)
+	handler := transfers.NewWriteHandler(transfers.NewService(transfers.NewRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, nil)
 	path := "/api/v1/tranfers"
 	deniedBody := []byte(fmt.Sprintf(`{"fromWalletId":%q,"toWalletId":%q,"amount":1.00}`, writeParityWallet, writeParitySecondWallet))
 	monoDenied, err := postMonolith(config.monolithURL, token, path, deniedBody)

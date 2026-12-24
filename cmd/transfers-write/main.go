@@ -8,6 +8,7 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/logging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/secrets"
@@ -39,7 +40,7 @@ func run() error {
 		return fmt.Errorf("open write database: %w", err)
 	}
 	defer pool.Close()
-	handler := transfers.NewWriteHandler(transfers.NewService(transfers.NewRepository(pool, pool)), logging.New())
+	handler := transfers.NewWriteHandler(transfers.NewService(transfers.NewRepository(pool, pool)), idempotency.Middleware{Pool: pool}, logging.New())
 	lambda.Start(handler.Handle)
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/transfers"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -54,7 +55,7 @@ func TestTransferFailureRollsBackBothBalances(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := transfers.NewWriteHandler(transfers.NewService(transfers.NewRepository(goDB, goDB)), nil)
+	handler := transfers.NewWriteHandler(transfers.NewService(transfers.NewRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, nil)
 	goResult, err := handler.Handle(ctx, transferEvent(token, "/api/v1/tranfers", body))
 	if err != nil {
 		t.Fatal(err)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/jackc/pgx/v5"
@@ -51,7 +52,11 @@ func (repository *postgresRepository) Create(ctx context.Context, userID string,
 	return response, err
 }
 
-func (repository *postgresRepository) create(ctx context.Context, tx pgx.Tx, userID string, input TransferInput) (TransferResponse, error) {
+func (repository *postgresRepository) CreateInTransaction(ctx context.Context, tx idempotency.Transaction, userID string, input TransferInput) (TransferResponse, error) {
+	return repository.create(ctx, tx, userID, input)
+}
+
+func (repository *postgresRepository) create(ctx context.Context, tx idempotency.Transaction, userID string, input TransferInput) (TransferResponse, error) {
 	if err := requireMembership(ctx, tx, input.FromWalletID, userID); err != nil {
 		return TransferResponse{}, err
 	}
@@ -74,7 +79,7 @@ func (repository *postgresRepository) create(ctx context.Context, tx pgx.Tx, use
 	return repository.saveTransfer(ctx, tx, userID, input, from, to)
 }
 
-func requireMembership(ctx context.Context, tx pgx.Tx, walletID, userID string) error {
+func requireMembership(ctx context.Context, tx idempotency.Transaction, walletID, userID string) error {
 	var member bool
 	if err := tx.QueryRow(ctx, walletMembershipSQL, walletID, userID).Scan(&member); err != nil {
 		return fmt.Errorf("check transfer wallet membership: %w", err)
@@ -85,7 +90,7 @@ func requireMembership(ctx context.Context, tx pgx.Tx, walletID, userID string) 
 	return nil
 }
 
-func lockTransferWallets(ctx context.Context, tx pgx.Tx, fromID, toID string) (wallet, wallet, error) {
+func lockTransferWallets(ctx context.Context, tx idempotency.Transaction, fromID, toID string) (wallet, wallet, error) {
 	firstID, secondID := fromID, toID
 	if javaUUIDLess(secondID, firstID) {
 		firstID, secondID = secondID, firstID
@@ -107,7 +112,7 @@ func lockTransferWallets(ctx context.Context, tx pgx.Tx, fromID, toID string) (w
 	return second, first, nil
 }
 
-func lockWallet(ctx context.Context, tx pgx.Tx, id string, missing error) (wallet, error) {
+func lockWallet(ctx context.Context, tx idempotency.Transaction, id string, missing error) (wallet, error) {
 	var item wallet
 	err := tx.QueryRow(ctx, lockWalletSQL, id).Scan(&item.ID, &item.Name, &item.Currency, &item.Balance)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -126,7 +131,7 @@ func walletErrorFor(id, fromID, toID string) error {
 	return ErrTargetWalletNotFound
 }
 
-func (repository *postgresRepository) saveTransfer(ctx context.Context, tx pgx.Tx, userID string, input TransferInput, from, to wallet) (TransferResponse, error) {
+func (repository *postgresRepository) saveTransfer(ctx context.Context, tx idempotency.Transaction, userID string, input TransferInput, from, to wallet) (TransferResponse, error) {
 	if err := adjustBalance(ctx, tx, from.ID, "-"+input.Amount); err != nil {
 		return TransferResponse{}, err
 	}
@@ -141,7 +146,7 @@ func (repository *postgresRepository) saveTransfer(ctx context.Context, tx pgx.T
 		ToWalletName: to.Name, Amount: money.Decimal(input.Amount), Description: input.Description, Status: "COMPLETED"}, nil
 }
 
-func adjustBalance(ctx context.Context, tx pgx.Tx, walletID, amount string) error {
+func adjustBalance(ctx context.Context, tx idempotency.Transaction, walletID, amount string) error {
 	if _, err := tx.Exec(ctx, changeBalanceSQL, walletID, amount); err != nil {
 		return fmt.Errorf("adjust transfer wallet balance: %w", err)
 	}

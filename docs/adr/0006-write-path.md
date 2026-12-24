@@ -14,7 +14,7 @@ La plataforma Go tiene internal/platform/pg.WithTx y internal/idempotency.Middle
 1. Cada mutación de varias filas corre en una transacción PostgreSQL; los repositories reciben pgx.Tx y ejecutan el SQL.
 2. Acciones sin idempotencia usan platform/pg.WithTx. Los POST protegidos usan idempotency.Middleware.Execute, que posee la transacción; no anidar otro WithTx.
 3. Para locks de wallets, primero validar acceso y luego bloquear cada wallet una sola vez, ascendente por el mismo orden signed de java.util.UUID.compareTo. Conservar rol origen/destino aunque el lock order difiera. Aplicar a transferencias, updates entre wallets y create/delete/quick de una sola wallet.
-4. Reutilizar internal/idempotency en POST /api/v1/incomes y /api/v1/expenses. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben idempotencia que el monolito no usa. `ControllerTransfer` realmente mapea `/api/v1/tranfers`, mientras los filtros solo protegen `/api/v1/transfers`; Go replica `/tranfers` sin idempotencia ni auditoría. La exigencia general de Q13 de idempotencia para transferencias no tiene contraparte monolito y queda pendiente de un cambio de alcance explícito.
+4. Reutilizar internal/idempotency en POST /api/v1/incomes y /api/v1/expenses. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben idempotencia que el monolito no usa. En transferencias conservar `/api/v1/tranfers` y no agregar auditoría; por decisión de Q13, Go habilita idempotencia solo cuando llega `Idempotency-Key`. Sin el header mantiene la conducta del commit de paridad `abc67d1`.
 5. Antes de ejecutar la operación, Go toma pg_advisory_xact_lock con una huella estable del scope para que dos requests Go concurrentes de la misma key ejecuten la operación una sola vez. Los advisory locks no requieren tabla nueva.
 6. El contrato compartido de idempotency_keys coincide con BFlow-Backend:
    - Header Idempotency-Key; rechazar null, vacío o whitespace. Guardar sin modificar el valor no-blanco.
@@ -33,7 +33,13 @@ Riesgo conocido durante canary mixto: el monolito puede confirmar el write, pero
 
 La implementacion Go serializa requests Go con la misma key/scope mediante `pg_advisory_xact_lock`; el guardado usa `ON CONFLICT DO NOTHING` para no renovar una fila vencida. Los tests PostgreSQL verifican key opaca exacta, user/path/hash raw, TTL de 24h, status/body, rollback si falla el insert y una sola operacion bajo concurrencia.
 
-Riesgo específico adicional de canary en transferencias: el controller del monolito atiende `/api/v1/tranfers`, pero los filtros de idempotencia y auditoría protegen `/api/v1/transfers`. El endpoint real no escribe ni lee keys compartidas. Go conserva esa conducta; no se debe enrutar este endpoint a un handler idempotente hasta que se armonice el controller y los filtros del monolito.
+### Divergencia autorizada Q13: idempotencia keyed de transferencias
+
+El código del monolito declara `@RequestMapping("/api/v1/tranfers")` en `../BFlow-Backend/src/main/java/bflow/tranfers/ControllerTransfer.java:34`. `IdempotencyFilter.java:28-30` y `:52-57` protegen por prefijo `/api/v1/transfers`; `AuditFilter.java:35-37` y `:60-65` usa el mismo prefijo. La errata deja la ruta del controller sin idempotencia ni auditoría; no existe ruta `/api/v1/transfers` en ese controller. Q13 commit 1 (`abc67d1`) replica ese comportamiento. El dueño autoriza en un commit separado que Go aplique idempotencia en `/tranfers` únicamente si viene el header; sin él, status/body, escrituras, saldo y ausencia de audit/key se conservan como en el commit 1. No crear `/api/v1/transfers`.
+
+Con header se conserva literalmente el contrato ya verificado en `IdempotencyFilter.java:63-120`, `IdempotencyService.java:52-86`, `IdempotencyProperties.java:17-23` y `IdempotencyRecord.java:49-72`: key opaca, scope `(key,user_id,requestURI path)`, SHA-256 hexadecimal del body crudo, TTL 24 horas, solo 2xx, y status/body UTF-8 para replay; no guardar headers. Go incluye el write de transferencia y la fila de idempotencia en una transacción, conforme a la divergencia de atomicidad autorizada arriba.
+
+Riesgo conocido de canary: si el mismo request keyed llega al monolito por `/tranfers`, el monolito ignora la key y puede repetir el movimiento; Go sí la deduplica. La tabla compartida no coordina ese request porque el monolito no inserta ni consulta la key en la ruta con errata. Se necesita enrutar consistentemente las requests keyed durante el canary; no se cambia el monolito.
 
 ## Consecuencias
 

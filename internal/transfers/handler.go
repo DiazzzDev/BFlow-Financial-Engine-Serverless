@@ -2,11 +2,14 @@ package transfers
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
@@ -16,11 +19,12 @@ const routePath = "/api/v1/tranfers"
 
 type WriteHandler struct {
 	service  Service
+	idem     idempotency.Middleware
 	dispatch apigw.Dispatcher
 }
 
-func NewWriteHandler(service Service, logger *slog.Logger) *WriteHandler {
-	handler := &WriteHandler{service: service}
+func NewWriteHandler(service Service, idem idempotency.Middleware, logger *slog.Logger) *WriteHandler {
+	handler := &WriteHandler{service: service, idem: idem}
 	resolve := apigw.ResolveUser("transfers.write", func(ctx context.Context, subject, _ string) (string, error) {
 		return service.ResolveUser(ctx, subject)
 	})
@@ -39,20 +43,77 @@ func (handler *WriteHandler) create(ctx context.Context, request apigw.Request, 
 	if err != nil {
 		return nil, err
 	}
-	item, err := handler.service.Create(ctx, identity.UserID, input)
+	key, present := requestHeaderValue(request.Headers, "Idempotency-Key")
+	if present {
+		return handler.createIdempotent(ctx, request, identity.UserID, input, key)
+	}
+	return handler.createWithoutKey(ctx, request, identity.UserID, input)
+}
+
+func (handler *WriteHandler) createWithoutKey(ctx context.Context, request apigw.Request, userID string, input TransferInput) (any, error) {
+	item, err := handler.service.Create(ctx, userID, input)
 	if err != nil {
 		return nil, err
 	}
-	message, err := i18n.Message("transfer.completed", input.Language)
-	if err != nil {
-		return nil, err
-	}
-	body, err := httpx.Marshal(httpx.Success(message, item, request.Path))
+	body, err := transferSuccessBody(request, input, item)
 	if err != nil {
 		return nil, err
 	}
 	return apigw.RawResponse{StatusCode: http.StatusCreated, Body: string(body),
 		Headers: map[string]string{"location": transferLocation(request, item.ID)}}, nil
+}
+
+func (handler *WriteHandler) createIdempotent(ctx context.Context, request apigw.Request, userID string, input TransferInput, key string) (any, error) {
+	var location string
+	result, err := handler.idem.Execute(ctx, idempotency.Request{Key: key, UserID: userID, Endpoint: request.Path, Body: transferRequestBody(request)}, func(ctx context.Context, tx idempotency.Transaction) (idempotency.Result, error) {
+		item, createErr := handler.service.CreateInTransaction(ctx, tx, userID, input)
+		if createErr != nil {
+			return idempotency.Result{}, createErr
+		}
+		body, bodyErr := transferSuccessBody(request, input, item)
+		if bodyErr != nil {
+			return idempotency.Result{}, bodyErr
+		}
+		location = transferLocation(request, item.ID)
+		return idempotency.Result{StatusCode: http.StatusCreated, Body: body}, nil
+	})
+	if err != nil {
+		return nil, transferIdempotencyError(err)
+	}
+	response := apigw.RawResponse{StatusCode: result.StatusCode, Body: string(result.Body), SkipAfter: result.Replayed}
+	if location != "" {
+		response.Headers = map[string]string{"location": location}
+	}
+	return response, nil
+}
+
+func transferSuccessBody(request apigw.Request, input TransferInput, item TransferResponse) ([]byte, error) {
+	message, err := i18n.Message("transfer.completed", input.Language)
+	if err != nil {
+		return nil, err
+	}
+	return httpx.Marshal(httpx.Success(message, item, request.Path))
+}
+
+func transferIdempotencyError(err error) error {
+	switch {
+	case errors.Is(err, idempotency.ErrKeyRequired):
+		return httpx.NewAPIError(http.StatusBadRequest, "", idempotency.ErrKeyRequired.Error(), err)
+	case errors.Is(err, idempotency.ErrConflict):
+		return httpx.NewAPIError(http.StatusConflict, "", idempotency.ErrConflict.Error(), err)
+	default:
+		return err
+	}
+}
+
+func transferRequestBody(request apigw.Request) []byte {
+	body := []byte(request.Body)
+	if request.IsBase64Encoded {
+		if decoded, err := base64.StdEncoding.DecodeString(request.Body); err == nil {
+			return decoded
+		}
+	}
+	return body
 }
 
 func transferLocation(request apigw.Request, id string) string {
@@ -68,10 +129,15 @@ func transferLocation(request apigw.Request, id string) string {
 }
 
 func requestHeader(headers map[string]string, name string) string {
+	value, _ := requestHeaderValue(headers, name)
+	return value
+}
+
+func requestHeaderValue(headers map[string]string, name string) (string, bool) {
 	for key, value := range headers {
 		if strings.EqualFold(key, name) {
-			return value
+			return value, true
 		}
 	}
-	return ""
+	return "", false
 }

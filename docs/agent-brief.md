@@ -31,7 +31,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 ## Decisiones tomadas (no vuelvas a preguntar)
 - Q10 categories se limita a POST /api/v1/categories, igual que el monolito; no agregar PUT, PATCH ni DELETE.
 - Q13 incluye quick-income y quick-expense.
-- Transferencias Q13: el controller real expone `POST /api/v1/tranfers`; los filtros de idempotencia/auditoría cubren `/api/v1/transfers`. Go copia la ruta real sin key ni audit para no cambiar el comportamiento. La petición de idempotencia en transferencias queda incompatible con la fuente actual y no se marca Q13 completo sin decisión de alcance.
+- Transferencias Q13, opción B autorizada en dos commits: `abc67d1` conserva la paridad del monolito en `POST /api/v1/tranfers`, sin idempotencia ni auditoría; el commit separado de divergencia habilita idempotencia solo si viene `Idempotency-Key`, reutilizando el contrato de las demás escrituras. Sin header no cambia el comportamiento de `abc67d1`; no agregar `/api/v1/transfers`. Fuente: `../BFlow-Backend/src/main/java/bflow/tranfers/ControllerTransfer.java:34`, `common/idempotency/filter/IdempotencyFilter.java:28-30,52-57`, `common/audit/filter/AuditFilter.java:35-37,60-65`.
 - Idempotencia Go: el dueño autoriza write de negocio y key en una transacción. La divergencia ocurre solo si falla guardar la key o en requests concurrentes con la misma key; las respuestas de éxito siguen iguales. Compartir key opaca, scope, hash SHA-256 del body crudo, TTL y status/body persistidos.
 - HALF_UP negativo alineado con Java; money.ErrOutOfRange; defer pool.Close(); 401 UNAUTHORIZED sin claims (todo aplicado).
 - Sin archivos de plantilla vacíos.
@@ -64,10 +64,12 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q10. Slice 1 categories: POST create solamente; Lambda `cmd/categories-write` separada de GET; 3/3 casos ejecutados contra el monolito (create, nombre vacio, enum invalido).
 - [x] Q11. Slice 2 budgets y wallets: create/update/delete y miembros; incluye PUT opening-balance y default (auditados en el inventario del monolito). El estado de budget solo tiene GET. Paridad ejecutada: 18/18 escrituras (budgets 5, wallets 12, miembros 1), incluyendo auditoría de respuestas fallidas; además, línea base de lectura 32/32. gofmt, vet y test en verde. Docker ejecuta paquetes en serie para aislar las bases compartidas.
 - [x] Q12. Slice 3 incomes y expenses (create/update/delete), balances, recurrencias, validaciones, acceso denegado, rollback de alerta y auditoría caracterizados desde el monolito. Paridad Docker: 11/11 casos de escritura; test concurrente local de income+expense en wallet compartida conserva el saldo. Chequeos verdes: gofmt, vet y go test -count=1 ./.... Harness completo: 32/32 lecturas y 33/33 casos de escritura; además, replay 1/1, atomicidad PostgreSQL 2/2 y concurrencia Q12 verde. La primera corrida completa encontró 429 por acumulación del rate limiter en memoria entre ejecuciones; reinicié solo los servicios aislados y la corrida completa posterior pasó. No se alteró el monolito.
-- [ ] Q13. Implementación parcial: quick-expense/quick-income 8/8; transferencias en ruta real `/tranfers` 5/5, rollback inyectado 1/1 y concurrencia Go cruzada verde. Total de casos HTTP Q13 14/14. No terminado: el requisito de idempotencia para transferencias contradice el monolito, cuyo controller real no usa ese filtro; Go conserva paridad y no escribe keys en esa ruta. Hace falta armonizar el contrato antes de completar el slice.
-- [ ] Q15. cmd/maintenance para limpiezas triviales observadas en el monolito y EventBridge Scheduler; terraform validate solamente.
-- [ ] Q16. Recurrentes, segun el codigo del monolito, con pruebas/paridad de sus escrituras.
-- [ ] Q14. Terraform de Lambdas de escritura, IAM minimo y throttling propuesto; terraform validate solamente.
+- [x] Q13. Slice 4: transfers, quick-expense y quick-income. Quick writes 8/8; transfers en ruta real 5/5, rollback 1/1, idempotencia keyed (replay, conflicto, concurrencia) verde y sin-key par contra el monolito. Divergencia autorizada en commit separado: key habilita idempotencia Go en `/tranfers`; sin key no cambia el comportamiento. Concurrencia cruzada conserva balances.
+- [ ] Q14. Terraform para Lambdas de escritura y rutas, roles IAM mínimos, throttling propuesto; `docs/sql/bflow_go_rw.sql` derivado del SQL ejecutado. Ejecutar `terraform validate` y suite de escrituras con rol limitado en DB aislada; nunca apply desde el agente.
+- [ ] Q14b. Runbook `docs/deploy-writes.md` con SQL del rol, nombres SSM, apply stage, orden de canary Cloudflare y rollback por ruta.
+- [ ] Q15. `cmd/maintenance` para limpiezas triviales observadas en el monolito y EventBridge Scheduler; schedules DISABLED por defecto; `terraform validate` solamente.
+- [ ] Q16. Transacciones recurrentes con lock y avance de fecha en la misma transacción según el monolito; pruebas contra DB aislada. Schedule DISABLED mientras opere el scheduler monolítico; documentar riesgo doble en ADR.
+- [ ] Q17. `docs/cutover-plan.md`: secuencia de corte y reversa, con acciones del dueño y del agente.
 - [ ] Q6b (DIFERIDO). Polar: payload, resolver, transitions puras, repository y service <=150; Process <=60.
 - [ ] Q7 (DIFERIDO). Barreras golangci, check-go-size, archtest y cobertura.
 
@@ -77,7 +79,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - Un slice está terminado solo con el harness de paridad de escrituras EJECUTADO en verde. Si no pudo ejecutarse, queda "implementado, sin paridad".
 
 ## Paradas (únicas)
-Un chequeo en rojo que no resuelvas en dos intentos; una divergencia no autorizada; algo que necesite credenciales o tocar algo real; Q5 (checkpoint); Q8 terminado solo si algo del diseño choca con una barrera; Q14; y antes de agotar tu contexto (commit en verde o WIP-NOTES.md).
+Un chequeo en rojo que no resuelvas en dos intentos; una divergencia no autorizada; algo que necesite credenciales o tocar algo real; Q5 (checkpoint); Q8 terminado solo si algo del diseño choca con una barrera; Q17; y antes de agotar tu contexto (commit en verde o WIP-NOTES.md).
 
 ## Reporte en cada parada
 Salida literal de gofmt -l, go vet ./... y go test -count=1 ./...; paridad ejecutada vs. línea base; tabla antes/después (líneas de producción, archivo más grande, función más larga, líneas de test); casos cuyo resultado cambió por decisiones autorizadas; NO VERIFICADO.

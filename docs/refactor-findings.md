@@ -1,14 +1,25 @@
 # Hallazgos y decisiones de Fase 0
 
-## Alcance 3: ruta de transferencias (Q13, pendiente)
+## Divergencia autorizada Q13: transferencias keyed en la ruta con errata
 
-`ControllerTransfer` declara `POST /api/v1/tranfers`, mientras que
-`IdempotencyFilter` y `AuditFilter` listan `/api/v1/transfers`. El endpoint del
-controller, por tanto, no usa idempotencia ni crea auditoría; el prefijo de los
-filtros no tiene controller. Go replica el endpoint que realmente existe, sin
-key ni auditoría, para conservar el comportamiento observable. La solicitud de
-Q13 de idempotencia en transferencias no es implementable con paridad mientras
-el monolito esté así; cambiarlo requiere un alcance autorizado aparte.
+`ControllerTransfer.java:34` declara `POST /api/v1/tranfers`. En
+`IdempotencyFilter.java:28-30,52-57` y `AuditFilter.java:35-37,60-65` los
+prefijos son `/api/v1/transfers`; el controller no expone esa ruta. Por eso la
+ruta real del monolito no persiste keys ni auditoría. El commit `abc67d1`
+conserva ese comportamiento. El dueño autorizó como divergencia separada que
+Go use idempotencia en la ruta real solo cuando el request trae
+`Idempotency-Key`; sin header el comportamiento sigue idéntico al commit
+`abc67d1`. No se agrega `/api/v1/transfers` ni se modifica el monolito.
+
+Para requests keyed Go reutiliza el contrato compartido: key opaca, scope
+`(key,user_id,requestURI path)`, SHA-256 lowercase hex del body crudo, TTL de
+24 horas, respuestas 2xx y replay de status/body UTF-8 sin headers. La
+transacción Go incluye saldos, fila transfer y key. Tests cubren replay,
+conflicto de payload, concurrencia de key única, columnas persistidas/TTL y
+paridad sin key contra el monolito. Riesgo de canary: el monolito ignora la key
+en `/tranfers`, por lo que una repetición que cruce del monolito a Go puede
+duplicar el movimiento en el monolito antes de que Go deduplique; enrutar
+consistentemente las requests keyed durante el canary.
 
 Decisiones recibidas para Fase 1:
 

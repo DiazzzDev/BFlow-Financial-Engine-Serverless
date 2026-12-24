@@ -6,16 +6,19 @@ import (
 	"fmt"
 
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 )
 
 type Repository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Create(context.Context, string, TransferInput) (TransferResponse, error)
+	CreateInTransaction(context.Context, idempotency.Transaction, string, TransferInput) (TransferResponse, error)
 }
 
 type Service interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, string, TransferInput) (TransferResponse, error)
+	CreateInTransaction(context.Context, idempotency.Transaction, string, TransferInput) (TransferResponse, error)
 }
 
 type service struct{ repository Repository }
@@ -38,6 +41,17 @@ func (service *service) Create(ctx context.Context, userID string, input Transfe
 		return TransferResponse{}, err
 	}
 	response, err := service.repository.Create(ctx, userID, input)
+	if err != nil {
+		return TransferResponse{}, mapError(err, input.Language)
+	}
+	return response, nil
+}
+
+func (service *service) CreateInTransaction(ctx context.Context, tx idempotency.Transaction, userID string, input TransferInput) (TransferResponse, error) {
+	if err := validate(input); err != nil {
+		return TransferResponse{}, err
+	}
+	response, err := service.repository.CreateInTransaction(ctx, tx, userID, input)
 	if err != nil {
 		return TransferResponse{}, mapError(err, input.Language)
 	}
