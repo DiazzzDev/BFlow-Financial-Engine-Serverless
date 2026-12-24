@@ -71,4 +71,6 @@ En el monolito, IdempotencyFilter ejecuta el handler y, tras la respuesta, guard
 
 El contrato de tabla compartida no cambia: header Idempotency-Key; valor opaco preservado exacto; scope (idempotency_key, user_id, endpoint), endpoint requestURI path; SHA-256 lowercase hex del body crudo; TTL 24 horas; solo 2xx; repetir el mismo status y body UTF-8. Una key vencida conserva su fila unique: el monolito vuelve a ejecutar, pero no reemplaza esa fila. Go debe mantenerlo durante canary.
 
+La implementacion comprobada usa un advisory transaction lock por scope Go, `ON CONFLICT DO NOTHING` y consulta de fila vencida para no actualizarla. Los tests PostgreSQL comprueban key con espacios sin normalizar, usuario, endpoint, hash SHA-256 del body crudo, TTL, status/body, rollback ante fallo de persistencia y una sola escritura ante dos requests Go concurrentes.
+
 Q9 debe comprobar columnas persistidas, error de key con rollback Go, dos requests Go simultáneos que ejecutan una vez, replay igual, y la carrera conocida entre commit de negocio monolito y persistencia posterior de la key. El riesgo entre backends está en docs/adr/0006-write-path.md.

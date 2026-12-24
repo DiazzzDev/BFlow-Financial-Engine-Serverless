@@ -41,8 +41,8 @@ func TestExecuteScenarios(t *testing.T) {
 		wantCommit   bool
 	}{
 		{name: "first execution", operation: response, want: response, wantCalls: 1, wantSaves: 1, wantCommit: true},
-		{name: "identical replay", cached: &record{requestHash: RequestHash(request.Body), result: response}, want: response},
-		{name: "payload conflict", cached: &record{requestHash: RequestHash([]byte("other")), result: response}, wantErr: ErrConflict},
+		{name: "identical replay", cached: &record{requestHash: RequestHash(request.Body), result: response, active: true}, want: response},
+		{name: "payload conflict", cached: &record{requestHash: RequestHash([]byte("other")), result: response, active: true}, wantErr: ErrConflict},
 		{name: "error mid operation", operationErr: opErr, wantErr: opErr, wantCalls: 1},
 	}
 	for _, tt := range tests {
@@ -78,20 +78,74 @@ func (s *fakeStore) Begin(context.Context) (executionTx, error) {
 	return &s.tx, nil
 }
 
-func (s *fakeStore) Find(context.Context, Request) (*record, error) { return s.cached, nil }
-
 type fakeTx struct {
-	cached    *record
-	saves     int
-	committed bool
+	cached       *record
+	saves        int
+	committed    bool
+	saveConflict bool
+	savedReq     Request
+	savedHash    string
+	saved        Result
+	savedTTL     time.Duration
 }
 
-func (tx *fakeTx) PGTx() pgx.Tx                                   { return nil }
-func (tx *fakeTx) Find(context.Context, Request) (*record, error) { return tx.cached, nil }
-func (tx *fakeTx) Save(_ context.Context, request Request, hash string, result Result, _ time.Duration) (bool, error) {
+func (tx *fakeTx) PGTx() pgx.Tx                        { return nil }
+func (tx *fakeTx) Lock(context.Context, Request) error { return nil }
+func (tx *fakeTx) Find(context.Context, Request) (*record, error) {
+	if tx.cached != nil && !tx.cached.active {
+		return nil, nil
+	}
+	return tx.cached, nil
+}
+func (tx *fakeTx) FindAny(context.Context, Request) (*record, error) {
+	return tx.cached, nil
+}
+func (tx *fakeTx) Save(_ context.Context, request Request, hash string, result Result, ttl time.Duration) (bool, error) {
 	tx.saves++
-	tx.cached = &record{requestHash: hash, result: result}
-	return true, nil
+	tx.savedReq, tx.savedHash, tx.saved, tx.savedTTL = request, hash, result, ttl
+	if !tx.saveConflict {
+		tx.cached = &record{requestHash: hash, result: result, active: true}
+	}
+	return !tx.saveConflict, nil
+}
+
+func TestExecutePersistsMonolithContract(t *testing.T) {
+	body := []byte(" {\"amount\":25.00} ")
+	request := Request{Key: " opaque/key ", UserID: "00000000-0000-4000-8000-000000000101", Endpoint: "/api/v1/expenses", Body: body}
+	want := Result{StatusCode: 201, Body: []byte(`{"success":true}`)}
+	store := &fakeStore{}
+	got, err := execute(context.Background(), store, request, func(context.Context, pgx.Tx) (Result, error) {
+		return want, nil
+	}, 0)
+	if err != nil || got.StatusCode != want.StatusCode || !bytes.Equal(got.Body, want.Body) {
+		t.Fatalf("execute() = (%+v, %v), want (%+v, nil)", got, err, want)
+	}
+	saved := store.tx.savedReq
+	if saved.Key != request.Key || saved.UserID != request.UserID || saved.Endpoint != request.Endpoint || !bytes.Equal(saved.Body, body) {
+		t.Fatalf("persisted request = %+v, want exact key/scope/body %+v", saved, request)
+	}
+	if store.tx.savedHash != RequestHash(body) || store.tx.savedTTL != 24*time.Hour {
+		t.Fatalf("persisted hash/TTL = %q/%s, want %q/24h", store.tx.savedHash, store.tx.savedTTL, RequestHash(body))
+	}
+	if store.tx.saved.StatusCode != want.StatusCode || !bytes.Equal(store.tx.saved.Body, want.Body) {
+		t.Fatalf("persisted response = %+v, want %+v", store.tx.saved, want)
+	}
+}
+
+func TestExpiredRecordIsNotRefreshed(t *testing.T) {
+	old := &record{requestHash: "old", result: Result{StatusCode: 201, Body: []byte("old")}}
+	store := &fakeStore{cached: old}
+	store.tx.saveConflict = true
+	want := Result{StatusCode: 201, Body: []byte("new")}
+	got, err := execute(context.Background(), store, Request{Key: "key", UserID: "user", Endpoint: "/create", Body: []byte("body")}, func(context.Context, pgx.Tx) (Result, error) {
+		return want, nil
+	}, time.Hour)
+	if err != nil || got.StatusCode != want.StatusCode || !bytes.Equal(got.Body, want.Body) || !store.tx.committed {
+		t.Fatalf("expired key result/commit = (%+v, %v, %v), want new result and commit", got, err, store.tx.committed)
+	}
+	if store.tx.cached != old {
+		t.Fatal("expired monolith key must not be replaced")
+	}
 }
 func (tx *fakeTx) Commit(context.Context) error   { tx.committed = true; return nil }
 func (tx *fakeTx) Rollback(context.Context) error { return nil }

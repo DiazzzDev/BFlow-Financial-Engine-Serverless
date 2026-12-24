@@ -22,6 +22,14 @@ INSERT INTO users (
      'PENDING_DELETION', false, now(), now())
 ON CONFLICT (id) DO NOTHING;
 
+CREATE TABLE IF NOT EXISTS parity_idempotency_writes (
+    case_name text PRIMARY KEY,
+    calls integer NOT NULL DEFAULT 0
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO bflow_go_rw;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO bflow_go_rw;
+
 INSERT INTO user_roles (user_id, role) VALUES
     ('00000000-0000-4000-8000-000000000101', 'ROLE_USER'),
     ('00000000-0000-4000-8000-000000000102', 'ROLE_USER'),

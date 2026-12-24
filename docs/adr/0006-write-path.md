@@ -31,6 +31,8 @@ El dueño autorizó que Go confirme el write de negocio y la key juntos. En el m
 
 Riesgo conocido durante canary mixto: el monolito puede confirmar el write, pero todavía no insertar la key cuando Go busca el mismo (usuario, endpoint, key). Si Go gana la carrera y luego el insert monolito completa, el monolito ya pudo ejecutar el efecto de negocio; la unicidad puede evitar la segunda fila de key, pero no deshace ese write. Si la key monolito gana mientras Go persiste, Go debe revertir su write y repetir status/body guardados. El harness Q9 mide estos resultados; no se cambia el monolito.
 
+La implementacion Go serializa requests Go con la misma key/scope mediante `pg_advisory_xact_lock`; el guardado usa `ON CONFLICT DO NOTHING` para no renovar una fila vencida. Los tests PostgreSQL verifican key opaca exacta, user/path/hash raw, TTL de 24h, status/body, rollback si falla el insert y una sola operacion bajo concurrencia.
+
 ## Consecuencias
 
 - Fallo real al persistir la key revierte también las filas del dominio Go.

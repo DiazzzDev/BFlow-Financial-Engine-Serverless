@@ -13,6 +13,9 @@ func execute(ctx context.Context, store executionStore, request Request, operati
 		return Result{}, fmt.Errorf("begin idempotency transaction: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := tx.Lock(ctx, request); err != nil {
+		return Result{}, err
+	}
 
 	cached, err := tx.Find(ctx, request)
 	if err != nil {
@@ -34,7 +37,7 @@ func execute(ctx context.Context, store executionStore, request Request, operati
 	if result.StatusCode < 200 || result.StatusCode >= 300 {
 		return rollbackResult(ctx, tx, result)
 	}
-	return persist(ctx, store, tx, request, hash, result, ttl)
+	return persist(ctx, tx, pendingExecution{request: request, hash: hash, result: result, ttl: ttl})
 }
 
 func rollbackResult(ctx context.Context, tx executionTx, result Result) (Result, error) {
@@ -44,35 +47,48 @@ func rollbackResult(ctx context.Context, tx executionTx, result Result) (Result,
 	return result, nil
 }
 
-func persist(ctx context.Context, store executionStore, tx executionTx, request Request, hash string, result Result, ttl time.Duration) (Result, error) {
-	if ttl <= 0 {
-		ttl = 24 * time.Hour
+type pendingExecution struct {
+	request Request
+	hash    string
+	result  Result
+	ttl     time.Duration
+}
+
+func persist(ctx context.Context, tx executionTx, pending pendingExecution) (Result, error) {
+	if pending.ttl <= 0 {
+		pending.ttl = 24 * time.Hour
 	}
-	inserted, err := tx.Save(ctx, request, hash, result, ttl)
+	inserted, err := tx.Save(ctx, pending.request, pending.hash, pending.result, pending.ttl)
 	if err != nil {
 		return Result{}, fmt.Errorf("persist idempotency response: %w", err)
 	}
 	if !inserted {
-		return replayConcurrent(ctx, store, tx, request, hash)
+		return resolveConflict(ctx, tx, pending)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Result{}, fmt.Errorf("commit idempotent operation: %w", err)
 	}
-	return result, nil
+	return pending.result, nil
 }
 
-func replayConcurrent(ctx context.Context, store executionStore, tx executionTx, request Request, hash string) (Result, error) {
-	if err := tx.Rollback(ctx); err != nil {
-		return Result{}, fmt.Errorf("rollback concurrent idempotent operation: %w", err)
-	}
-	existing, err := store.Find(ctx, request)
+func resolveConflict(ctx context.Context, tx executionTx, pending pendingExecution) (Result, error) {
+	existing, err := tx.FindAny(ctx, pending.request)
 	if err != nil {
 		return Result{}, err
 	}
 	if existing == nil {
-		return Result{}, fmt.Errorf("idempotency record disappeared after concurrent conflict")
+		return Result{}, fmt.Errorf("idempotency record disappeared after unique conflict")
 	}
-	result, found, err := replay(existing, hash)
+	if !existing.active {
+		if err := tx.Commit(ctx); err != nil {
+			return Result{}, fmt.Errorf("commit expired idempotency operation: %w", err)
+		}
+		return pending.result, nil
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		return Result{}, fmt.Errorf("rollback concurrent idempotent operation: %w", err)
+	}
+	result, found, err := replay(existing, pending.hash)
 	if err != nil {
 		return Result{}, err
 	}
