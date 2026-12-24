@@ -109,3 +109,30 @@ func TestNormalizeUsesQueryParametersWhenRawQueryIsEmpty(t *testing.T) {
 		t.Fatalf("query values = %#v, want %#v", values, want)
 	}
 }
+
+func TestNormalizeVersionedRoutesAndSessionCookiePath(t *testing.T) {
+	tests := []struct {
+		path, routeKey, wantRoute, wantCookiePath string
+	}{
+		{"/api/v1/categories", "GET /api/v1/categories", "GET /api/v1/categories", "/api/v1"},
+		{"/api/v2/categories", "GET /api/v2/categories", "GET /api/v1/categories", "/api/v2"},
+		{"/api/v1/auth/session", "POST /api/v1/auth/session", "POST /api/v1/auth/session", "/api/v1"},
+		{"/api/v2/auth/session", "POST /api/v2/auth/session", "POST /api/v1/auth/session", "/api/v2"},
+		{"/api/v2/transfers", "POST /api/v2/transfers", "POST /api/v1/tranfers", "/api/v2"},
+		{"/api/v2/transfers/transfer-1", "GET /api/v2/transfers/{id}", "GET /api/v1/tranfers/{id}", "/api/v2"},
+		{"/health", "GET /health", "GET /health", ""},
+	}
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			request := Normalize(events.APIGatewayV2HTTPRequest{
+				RawPath: test.path,
+				RequestContext: events.APIGatewayV2HTTPRequestContext{
+					RouteKey: test.routeKey,
+				},
+			})
+			if request.RouteKey != test.wantRoute || request.SessionCookiePath() != test.wantCookiePath {
+				t.Fatalf("route=%q cookie path=%q", request.RouteKey, request.SessionCookiePath())
+			}
+		})
+	}
+}

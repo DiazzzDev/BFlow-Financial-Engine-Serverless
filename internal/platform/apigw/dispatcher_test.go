@@ -57,6 +57,30 @@ func TestDispatcherValidatesMethodClaimsRouteAndRunsEndpoint(t *testing.T) {
 	}
 }
 
+func TestDispatcherUsesOneHandlerForVersionAliases(t *testing.T) {
+	calls := 0
+	dispatcher := Dispatcher{Routes: map[string]Route{
+		"POST /api/v1/tranfers": {Handle: func(_ context.Context, request Request, _ Identity) (any, error) {
+			calls++
+			return RawResponse{StatusCode: http.StatusOK, Body: `{"path":"` + request.Path + `"}`}, nil
+		}},
+	}}
+	for _, test := range []struct{ path, routeKey string }{
+		{"/api/v1/tranfers", "POST /api/v1/tranfers"},
+		{"/api/v2/transfers", "POST /api/v2/transfers"},
+	} {
+		event := dispatcherTestRequest(http.MethodPost, test.routeKey, true)
+		event.RawPath = test.path
+		response, err := dispatcher.Handle(context.Background(), event)
+		if err != nil || response.StatusCode != http.StatusOK {
+			t.Fatalf("Handle(%s) status=%d error=%v", test.path, response.StatusCode, err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("shared handler calls = %d, want 2", calls)
+	}
+}
+
 func TestDispatcherRunsRouteMiddlewareAndMapsTypedErrors(t *testing.T) {
 	middlewareRan := false
 	failure := errors.New("request is invalid")

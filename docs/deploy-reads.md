@@ -108,18 +108,21 @@ ejecutó contra producción; el resultado y los límites del pooler siguen
 
 ## Authorizer Cognito
 
-El authorizer Terraform acepta los dos IDs en cognito_audiences: App Client
-web y App Client mobile. Obtén un access token temporal por el flujo real de
-cada cliente en stage; no guardes ni imprimas tokens. En una sesión PowerShell
-7, define la URL de stage y los datos sensibles solo desde el mecanismo local
-aprobado:
+El authorizer Terraform acepta los App Clients web, mobile y bflow-mcp. El
+pipeline entrega las audiences por las variables `TF_VAR_cognito_web_client_id`,
+`TF_VAR_cognito_mobile_client_id` y `TF_VAR_cognito_mcp_client_id`. Obtén un
+access token temporal por el flujo real de cada cliente en stage; no guardes
+ni imprimas tokens. En una sesión PowerShell 7, define la URL de stage y los
+datos sensibles solo desde el mecanismo local aprobado:
 
 ```powershell
 $env:READ_API_BASE_URL = (terraform -chdir=terraform output -raw read_api_base_url)
 $env:COGNITO_WEB_CLIENT_ID = "<web-app-client-id>"
 $env:COGNITO_MOBILE_CLIENT_ID = "<mobile-app-client-id>"
+$env:COGNITO_MCP_CLIENT_ID = "<bflow-mcp-app-client-id>"
 $env:WEB_ACCESS_TOKEN = "<access-token-temporal-web>"
 $env:MOBILE_ACCESS_TOKEN = "<access-token-temporal-mobile>"
+$env:MCP_ACCESS_TOKEN = "<access-token-temporal-bflow-mcp>"
 ```
 
 Decodifica el payload localmente y llama el endpoint autenticado con cada
@@ -141,10 +144,11 @@ function Test-ReadClient($Label, $Token, $ClientId) {
 }
 Test-ReadClient "web" $env:WEB_ACCESS_TOKEN $env:COGNITO_WEB_CLIENT_ID
 Test-ReadClient "mobile" $env:MOBILE_ACCESS_TOKEN $env:COGNITO_MOBILE_CLIENT_ID
-Remove-Item Env:WEB_ACCESS_TOKEN, Env:MOBILE_ACCESS_TOKEN
+Test-ReadClient "bflow-mcp" $env:MCP_ACCESS_TOKEN $env:COGNITO_MCP_CLIENT_ID
+Remove-Item Env:WEB_ACCESS_TOKEN, Env:MOBILE_ACCESS_TOKEN, Env:MCP_ACCESS_TOKEN
 ```
 
-Esto verifica ambos audiences y que la Lambda acepte token_use=access; no
+Esto verifica los tres audiences y que la Lambda acepte token_use=access; no
 prueba el rechazo del API Gateway nativo ante tokens expirados, firma inválida
 o falla de JWKS.
 

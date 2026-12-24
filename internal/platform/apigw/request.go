@@ -2,6 +2,7 @@ package apigw
 
 import (
 	"net/url"
+	"strings"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/claims"
@@ -36,7 +37,7 @@ func Normalize(event events.APIGatewayV2HTTPRequest) Request {
 		Method:          event.RequestContext.HTTP.Method,
 		Body:            event.Body,
 		IsBase64Encoded: event.IsBase64Encoded,
-		RouteKey:        event.RequestContext.RouteKey,
+		RouteKey:        normalizeRouteKey(event.RequestContext.RouteKey),
 		Path:            path,
 		DomainName:      event.RequestContext.DomainName,
 		PathParameters:  event.PathParameters,
@@ -45,6 +46,30 @@ func Normalize(event events.APIGatewayV2HTTPRequest) Request {
 		event:           event,
 		queryErr:        queryErr,
 	}
+}
+
+func (request Request) SessionCookiePath() string {
+	if strings.HasPrefix(request.Path, "/api/v1/") {
+		return "/api/v1"
+	}
+	if strings.HasPrefix(request.Path, "/api/v2/") {
+		return "/api/v2"
+	}
+	return ""
+}
+
+func normalizeRouteKey(routeKey string) string {
+	method, path, ok := strings.Cut(routeKey, " ")
+	if !ok {
+		return routeKey
+	}
+	if strings.HasPrefix(path, "/api/v2/") {
+		path = "/api/v1/" + strings.TrimPrefix(path, "/api/v2/")
+	}
+	if path == "/api/v1/transfers" || strings.HasPrefix(path, "/api/v1/transfers/") {
+		path = "/api/v1/tranfers" + strings.TrimPrefix(path, "/api/v1/transfers")
+	}
+	return method + " " + path
 }
 
 func (request Request) QueryValues() (url.Values, error) {

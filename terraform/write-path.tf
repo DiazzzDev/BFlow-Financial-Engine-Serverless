@@ -6,7 +6,7 @@ locals {
   write_parameter_arns = {
     for domain in local.write_domains : domain => "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.write_database_url_parameter_names[domain]}"
   }
-  write_routes = {
+  write_routes_v1 = {
     "POST /api/v1/categories"                              = "categories"
     "POST /api/v1/budgets"                                 = "budgets"
     "PATCH /api/v1/budgets/{id}"                           = "budgets"
@@ -28,6 +28,12 @@ locals {
     "DELETE /api/v1/expenses/{id}"                         = "expenses"
     "POST /api/v1/tranfers"                                = "transfers"
   }
+  write_routes_v2 = {
+    for route, domain in local.write_routes_v1 : (
+      route == "POST /api/v1/tranfers" ? "POST /api/v2/transfers" : replace(route, "/api/v1/", "/api/v2/")
+    ) => domain
+  }
+  write_routes = merge(local.write_routes_v1, local.write_routes_v2)
   write_route_paths = {
     for route in keys(local.write_routes) : route => replace(replace(replace(split(" ", route)[1], "{id}", "*"), "{walletId}", "*"), "{memberId}", "*")
   }

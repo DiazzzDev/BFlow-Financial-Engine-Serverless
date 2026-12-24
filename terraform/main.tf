@@ -150,6 +150,10 @@ locals {
     "GET /api/v1/notifications"                     = "notifications"
     "GET /api/v1/notifications/unread-count"        = "notifications"
   }
+  read_routes_v2 = {
+    for route, domain in local.read_routes : replace(route, "/api/v1/", "/api/v2/") => domain
+  }
+  all_read_routes = merge(local.read_routes, local.read_routes_v2)
 }
 
 resource "aws_cloudwatch_log_group" "read_api" {
@@ -278,8 +282,12 @@ resource "aws_apigatewayv2_authorizer" "cognito" {
   identity_sources = ["$request.header.Authorization"]
 
   jwt_configuration {
-    audience = var.cognito_audiences
-    issuer   = "https://cognito-idp.${var.aws_region}.amazonaws.com/${var.cognito_user_pool_id}"
+    audience = [
+      var.cognito_web_client_id,
+      var.cognito_mobile_client_id,
+      var.cognito_mcp_client_id,
+    ]
+    issuer = "https://cognito-idp.${var.aws_region}.amazonaws.com/${var.cognito_user_pool_id}"
   }
 }
 
@@ -295,7 +303,7 @@ resource "aws_apigatewayv2_integration" "read_api" {
 }
 
 resource "aws_apigatewayv2_route" "read_api" {
-  for_each  = local.read_routes
+  for_each  = local.all_read_routes
   api_id    = aws_apigatewayv2_api.read_api.id
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.read_api[each.value].id}"
@@ -305,7 +313,7 @@ resource "aws_apigatewayv2_route" "read_api" {
 }
 
 resource "aws_lambda_permission" "read_api" {
-  for_each      = local.read_routes
+  for_each      = local.all_read_routes
   statement_id  = "AllowReadRoute-${substr(sha1(each.key), 0, 12)}"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.read_api[each.value].function_name
@@ -332,7 +340,7 @@ resource "aws_apigatewayv2_stage" "read_api" {
 
   dynamic "route_settings" {
     for_each = merge(
-      { for route, domain in local.read_routes : route => {
+      { for route, domain in local.all_read_routes : route => {
         rate  = var.read_api_throttling_rate_limit
         burst = var.read_api_throttling_burst_limit
       } },

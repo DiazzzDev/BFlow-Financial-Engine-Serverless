@@ -45,14 +45,19 @@ variable "cognito_user_pool_id" {
   }
 }
 
-variable "cognito_audiences" {
-  description = "Cognito app-client IDs accepted by the monolith for read API JWTs."
-  type        = set(string)
+variable "cognito_web_client_id" {
+  description = "Web Cognito app-client audience accepted by the API authorizer."
+  type        = string
+}
 
-  validation {
-    condition     = length(var.cognito_audiences) > 0 && alltrue([for audience in var.cognito_audiences : length(trimspace(audience)) > 0])
-    error_message = "At least one non-empty Cognito app-client audience is required."
-  }
+variable "cognito_mobile_client_id" {
+  description = "Mobile Cognito app-client audience accepted by the API authorizer."
+  type        = string
+}
+
+variable "cognito_mcp_client_id" {
+  description = "bflow-mcp Cognito app-client audience accepted by the API authorizer."
+  type        = string
 }
 
 variable "read_lambda_zip_paths" {

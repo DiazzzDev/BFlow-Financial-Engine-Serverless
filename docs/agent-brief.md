@@ -3,19 +3,18 @@
 Léelo COMPLETO al empezar cada sesión, junto con docs/WIP-NOTES.md (si existe), docs/refactor-plan.md y docs/refactor-findings.md. Tu contexto se puede cortar en cualquier momento: este archivo y el historial de git son tu memoria. Este archivo manda sobre cualquier versión corta anterior.
 
 ## Objetivo
-1. Refactor estructural SIN cambios de comportamiento frente al monolito (Q3 a Q7).
-2. Implementar el Alcance 3 (escrituras) en Go con paridad frente al monolito (Q8 a Q14).
-
+Migrar TODO el producto del monolito ECS a Go/serverless, verificar en produccion que se ve igual y apagar ECS. Ningun endpoint ni job queda residiendo en el monolito. Todas las operaciones tienen ruta canonica `/api/v2/*`; rutas v1 compatibles se enrutan a los mismos handlers durante la migracion. El frontend habilita cada operacion v2 mediante su feature flag individual.
 ## Reglas inamovibles
 1. Sin cambios de comportamiento salvo los listados en "Decisiones tomadas". Un bug encontrado se anota en docs/refactor-findings.md; se corrige solo si está autorizado aquí.
 2. Todo cambio de comportamiento autorizado va en su propio commit, separado del refactor.
-3. Sin dependencias nuevas (solo stdlib y lo ya en go.mod).
+3. Sin dependencias nuevas salvo SDKs AWS para SES, S3, Textract, SQS/SNS y Cognito admin. Cada uso requiere un ADR corto que nombre modulo y operacion. Para FCM prefiere stdlib con OAuth2/crypto; si no basta, usa el modulo minimo y justificalo en el mismo ADR. No agregues otras dependencias.
 4. Commits pequeños, uno por paso, solo en verde: gofmt -l vacío, go vet ./..., go test -count=1 ./... y paridad cuando aplique.
 5. Mueve y parte el código existente conservando su lógica; no reescribas desde cero.
 6. No toques el monolito. No borres archivos que no sean tuyos (.github/modernize se ignora).
 7. Convenciones: identificadores en inglés, slog, errores con %w, error siempre último retorno.
 8. No dejes trabajo sin commitear al detenerte. Si el paso no está terminado y no está en verde, escribe docs/WIP-NOTES.md (qué existe, qué falta, qué comando falla) y detente.
 9. Al terminar cada paso, actualiza la cola de este archivo en el mismo commit.
+10. Cada slice replica el efecto observable del monolito. Efectos externos usan interfaces estrechas y fakes; si la entrega real no se puede probar, el codigo/contrato igual existe y la entrega queda NO VERIFICADO.
 
 ## Límites medibles (producción; los tests están exentos pero ≤400 líneas)
 - Archivo: objetivo ≤200 líneas, límite duro 300. Función: objetivo ≤40, límite duro 60. Complejidad ciclomática ≤12. Máximo 5 parámetros.
@@ -31,20 +30,28 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 ## Decisiones tomadas (no vuelvas a preguntar)
 - Q10 categories se limita a POST /api/v1/categories, igual que el monolito; no agregar PUT, PATCH ni DELETE.
 - Q13 incluye quick-income y quick-expense.
-- Transferencias Q13, opción B autorizada en dos commits: `abc67d1` conserva la paridad del monolito en `POST /api/v1/tranfers`, sin idempotencia ni auditoría; el commit separado de divergencia habilita idempotencia solo si viene `Idempotency-Key`, reutilizando el contrato de las demás escrituras. Sin header no cambia el comportamiento de `abc67d1`; no agregar `/api/v1/transfers`. Fuente: `../BFlow-Backend/src/main/java/bflow/tranfers/ControllerTransfer.java:34`, `common/idempotency/filter/IdempotencyFilter.java:28-30,52-57`, `common/audit/filter/AuditFilter.java:35-37,60-65`.
+- Transferencias Q13: `abc67d1` replica `POST /api/v1/tranfers` sin key/auditoria; `37c9986` habilita idempotencia solo con Idempotency-Key. No existe `/api/v1/transfers`; Q18 define `/api/v2/transfers` y conserva el alias v1 con errata.
 - Idempotencia Go: el dueño autoriza write de negocio y key en una transacción. La divergencia ocurre solo si falla guardar la key o en requests concurrentes con la misma key; las respuestas de éxito siguen iguales. Compartir key opaca, scope, hash SHA-256 del body crudo, TTL y status/body persistidos.
 - HALF_UP negativo alineado con Java; money.ErrOutOfRange; defer pool.Close(); 401 UNAUTHORIZED sin claims (todo aplicado).
 - Sin archivos de plantilla vacíos.
 - Tope de concurrencia: solo PROPUESTO en docs/adr/0005; no tocar Terraform hasta que el dueño apruebe.
 - Fin de período de un presupuesto: el monolito usa LocalDate.plusMonths (recorta al último día del mes: 31-ene + 1 mes = 28-feb). El Go anterior daba 3-mar: es un BUG de Go. AUTORIZADO corregir a la semántica del monolito, así: (1) commit de extracción que conserva el comportamiento anterior, con el caso marcado como divergencia conocida; (2) commit aparte que corrige y cambia la expectativa. Audita en el monolito (calculateEndDate y el cálculo de inicio del período vigente) TODOS los tipos de período: semanal, mensual, anual y los demás que existan, con casos de 29, 30 y 31, febrero bisiesto y diciembre→enero. Pon la aritmética de meses con recorte en platform/timex y úsala desde budgets y desde la salud de presupuestos del dashboard (hoy duplicada en readapi). Anota cuántos casos cambian de resultado.
 
-## Alcance 3: autorizaciones (modo ejecutar de corrido, sin esperar aprobación de diseño)
-- Decide diseño, nombres y estructura siguiendo este brief. Escribe código, tests, ADRs y Terraform (solo "terraform validate"; NUNCA apply).
-- Crea el rol bflow_go_rw SOLO en testdata/seed/00_roles.sql de la DB aislada local.
-- Divide por Lambda: escrituras en cmd/<dominio>-write con rol de escritura; lecturas siguen con el rol read-only.
-- Efectos externos (SES, Firebase, SQS, Gmail): NO los implementes. Replica solo lo que el monolito escribe en la DB y anota cada efecto omitido en docs/alcance3-pendientes.md.
-- Fuera del Alcance 3: auth/usuarios, suscripciones y pagos, Gmail, recibos/OCR, archivos, invitaciones y tareas programadas. Si dudas, déjalo fuera y anótalo (mira docs/inventory.md).
+## Decision del dueno: migracion total v2
+- Migrar TODO el producto, endpoints y jobs observados del monolito a Go/serverless. Despues de comparar produccion y verificar equivalencia, apagar ECS; no queda monolito residual.
+- Cada operacion tiene ruta canonica `/api/v2/*` y feature flag individual en frontend. Los alias v1 compatibles llegan a la misma Lambda/handler antes de apagar ECS.
+- El dispatcher normaliza `/api/v1/` y `/api/v2/` al mismo RouteKey. Transferencias: canonica v2 `POST /api/v2/transfers`; alias v1 conserva la errata `POST /api/v1/tranfers`. No agregar `/api/v1/transfers`.
+- Cookies emitidas por `/auth/session` usan Path del prefijo recibido (`/api/v1` o `/api/v2`); ADR Q18 documenta el contrato.
+- Authorizer acepta audiences de Cognito web, mobile y bflow-mcp. Documentar nombres de variables de entorno, nunca sus valores.
+- Q10 categories solo expone GET/POST porque son las operaciones del monolito; no inventar PUT/PATCH/DELETE. Q13 conserva quick-income/quick-expense. Decisiones historicas Q6a/Q13 de idempotencia siguen vigentes.
 
+## Migracion total y efectos externos
+- Toda operacion HTTP y job del frontend-api/monolito entra al plan; no existe categoria permanente "fuera del alcance".
+- Usa SDKs AWS solo para SES (`github.com/aws/aws-sdk-go-v2/service/sesv2`), S3 (`.../service/s3`), Textract (`.../service/textract`), SQS (`.../service/sqs`), SNS (`.../service/sns`) y Cognito admin (`.../service/cognitoidentityprovider`). Cada modulo/operacion requiere ADR corto.
+- Para FCM prefiere stdlib (OAuth2 y crypto); si no alcanza, permite solo el modulo minimo con justificacion ADR.
+- SES, FCM, S3, Textract, SQS/SNS y Cognito admin se implementan con puertos estrechos, adapters y fakes. Replica plantillas, orden, retry e idempotencia del monolito. Si no se puede entregar a un servicio real con seguridad, codigo y contrato igual existen y la entrega real queda NO VERIFICADO.
+- Lee codigo y tests del monolito como fuente de verdad; no inventes comportamiento y no modifiques el checkout monolito.
+- Crea `bflow_go_rw` solo en `testdata/seed/00_roles.sql` para la DB aislada local. Terraform solo `validate`; nunca `apply`.
 ## BARRERAS (protegen datos reales; sin excepciones)
 1. NUNCA te conectes con un rol de escritura a Supabase de producción ni a ninguna DB que no sea la aislada local (127.0.0.1:15432). BFLOW_POOLER_TEST_URL es solo lectura.
 2. Sin deploy, sin terraform apply, sin rutas de escritura en el API Gateway real.
@@ -52,34 +59,43 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 4. Una divergencia frente al monolito que no esté listada en "Decisiones tomadas" se anota y se pregunta.
 
 ## Cola de trabajo (empieza siempre por el primer item sin marcar)
-- [x] Q1. Commit de transactions en verde.
-- [x] Q2. Paridad completa ejecutada en Compose aislado: 32/32 contra los 32 de la linea base.
-- [x] Q3. Budgets: 8be85b3 extraccion; b4b4755 correccion semantica de periodos. Auditoria: 9/19 vectores difieren del Go anterior; 0/32 respuestas de paridad cambiaron.
+- [x] Q1. Transactions commiteado, gofmt/vet/tests verdes.
+- [x] Q2. Paridad aislada: lectura 32/32.
+- [x] Q3. Budgets extraido y periodos corregidos; 9/19 vectores de calculo cambian, 0/32 paridad.
 - [x] Q4. Dashboard extraido; 32/32 paridad.
-- [x] Q5. Eliminado internal/readapi; claims y response movidos a platform; directorios vacios eliminados.
-- [x] Q4b. Runbook del stage de lecturas y script de medicion read-only del pooler en docs/deploy-reads.md y tools/perf/measure-pooler-readonly.ps1. Stage/AWS, Cognito, Cloudflare y medicion de produccion: NO VERIFICADO.
-- [x] Q6a. Middleware.Execute reducido a 9 lineas; flujo separado por ejecucion/transaccion y adaptador PostgreSQL. Tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad. El commit separado de atomicidad aprobada agrega rollback, replay concurrente y comprobacion del contrato compartido.
-- [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend; Q10 POST-only y atomicidad Go aprobada con contrato compartido documentado.
-- [x] Q9. Harness Docker de dos bases aisladas en `tools/parity`; replay status/body comparado contra el monolito y contrato de idempotencia verificado. La corrida paso 32/32 lecturas base, 1/1 replay cruzado y 2/2 casos PostgreSQL de atomicidad.
-- [x] Q10. Slice 1 categories: POST create solamente; Lambda `cmd/categories-write` separada de GET; 3/3 casos ejecutados contra el monolito (create, nombre vacio, enum invalido).
-- [x] Q11. Slice 2 budgets y wallets: create/update/delete y miembros; incluye PUT opening-balance y default (auditados en el inventario del monolito). El estado de budget solo tiene GET. Paridad ejecutada: 18/18 escrituras (budgets 5, wallets 12, miembros 1), incluyendo auditoría de respuestas fallidas; además, línea base de lectura 32/32. gofmt, vet y test en verde. Docker ejecuta paquetes en serie para aislar las bases compartidas.
-- [x] Q12. Slice 3 incomes y expenses (create/update/delete), balances, recurrencias, validaciones, acceso denegado, rollback de alerta y auditoría caracterizados desde el monolito. Paridad Docker: 11/11 casos de escritura; test concurrente local de income+expense en wallet compartida conserva el saldo. Chequeos verdes: gofmt, vet y go test -count=1 ./.... Harness completo: 32/32 lecturas y 33/33 casos de escritura; además, replay 1/1, atomicidad PostgreSQL 2/2 y concurrencia Q12 verde. La primera corrida completa encontró 429 por acumulación del rate limiter en memoria entre ejecuciones; reinicié solo los servicios aislados y la corrida completa posterior pasó. No se alteró el monolito.
-- [x] Q13. Slice 4: transfers, quick-expense y quick-income. Quick writes 8/8; transfers en ruta real 5/5, rollback 1/1, idempotencia keyed (replay, conflicto, concurrencia) verde y sin-key par contra el monolito. Divergencia autorizada en commit separado: key habilita idempotencia Go en `/tranfers`; sin key no cambia el comportamiento. Concurrencia cruzada conserva balances.
-- [x] Q14. Terraform para seis Lambdas de escritura y sus rutas autenticadas, IAM por Lambda limitado a logs y su parámetro SSM, throttling propuesto de 5 solicitudes/segundo y burst 10; `docs/sql/bflow_go_rw.sql` concede solo los privilegios requeridos por SQL ejecutado. Paridad ejecutada con `bflow_go_rw`: 46/46 casos de escritura, grants exactos y sin permisos de secuencia. `terraform validate` verde; sin apply.
-- [x] Q14b. Runbook `docs/deploy-writes.md` con creación y SQL revisado del rol, nombres SSM sin valores, comandos de build/validate/plan/apply para stage, orden de canary categories→budgets→wallets→incomes→expenses→tranfers y reversión por ruta. AWS, Supabase y mecanismo/IDs de Cloudflare: NO VERIFICADO.
-- [x] Q15. `cmd/maintenance` implementa la limpieza de claves vencidas observada en `IdempotencyCleanupTask`/`RepositoryIdempotency` (cada 4 horas; `expiresAt < now`) con el rol limitado; test PostgreSQL local borra la vencida y conserva la válida. Terraform agrega EventBridge Scheduler `cron(0 0/4 * * ? *)`, Lambda/rol mínimos, schedule DISABLED; `terraform validate` verde, sin plan/apply. Otras limpiezas de invitaciones, auth, Gmail, archivos y suscripciones quedan documentadas como fuera de alcance.
-- [x] Q16. `cmd/recurring` replica RecurringScheduler cada 5 minutos; lock por fila, revalidacion, movimiento + avance en la misma transaccion, fallos separados y pausa al tercer intento. `platform/timex` aplica recorte mensual/anual. Tests PostgreSQL aislados con `bflow_go_rw`: ingreso/gasto, balance, concurrencia, cuenta inactiva, rollback por fallo al avanzar y pausa; suite green. Terraform schedule DISABLED y `terraform validate` green. SES omitido y documentado; ECS, AWS y produccion: NO VERIFICADO.
-- [x] Q17. `docs/cutover-plan.md` documenta puertas de salida, paro de schedulers/ECS, habilitacion de schedules, enrutado, verificacion y reversa, separando tareas del dueño y agente. No ejecutado; rutas Cloudflare, ECS y endpoints excluidos: NO VERIFICADO.
-- [ ] Q6b (DIFERIDO). Polar: payload, resolver, transitions puras, repository y service <=150; Process <=60.
-- [ ] Q7 (DIFERIDO). Barreras golangci, check-go-size, archtest y cobertura.
-
-## Requisito por slice del Alcance 3
-- Tests de caracterización escritos desde el CÓDIGO del monolito (invariantes de balance, validaciones, mensajes i18n, rollback, replay idempotente, acceso denegado).
-- Tests de concurrencia en los slices 3 y 4 (dos transferencias cruzadas simultáneas no se bloquean entre sí ni pierden saldo).
-- Un slice está terminado solo con el harness de paridad de escrituras EJECUTADO en verde. Si no pudo ejecutarse, queda "implementado, sin paridad".
-
-## Paradas (únicas)
-Un chequeo en rojo que no resuelvas en dos intentos; una divergencia no autorizada; algo que necesite credenciales o tocar algo real; Q5 (checkpoint); Q8 terminado solo si algo del diseño choca con una barrera; Q17; y antes de agotar tu contexto (commit en verde o WIP-NOTES.md).
-
+- [x] Q5. Eliminado `internal/readapi`; claims/response movidos a platform.
+- [x] Q4b. Runbook de lecturas/pooler; servicios remotos NO VERIFICADO.
+- [x] Q6a. Idempotency.Execute modular y atomicidad autorizada probada.
+- [x] Q8. Inventario de writes y ADRs 0006/0007.
+- [x] Q9. Harness aislado; baseline 32/32, replay 1/1 y atomicidad 2/2.
+- [x] Q10. Categories POST; 3/3 paridad.
+- [x] Q11. Budgets/wallets; 18/18 paridad.
+- [x] Q12. Incomes/expenses; 11/11 slice y 33/33 acumulado al corte.
+- [x] Q13. Transfers/quick writes; 14/14 Q13 y 46/46 acumulado Q10-Q13; divergence keyed autorizada.
+- [x] Q14. Terraform writes, grants minimos, 46/46 y validate; sin apply.
+- [x] Q14b. Runbook writes; remoto NO VERIFICADO.
+- [x] Q15. Limpieza idempotency; schedule disabled. Otras limpiezas pasan al inventario Q19.
+- [x] Q16. Worker recurrente probado en DB aislada; schedule disabled. SES notificacion pendiente de retrofit Q20.
+- [x] Q17. Cutover plan historico; reemplazar por politica total en Q28.
+- [x] Q18. `platform/apigw` comparte handlers v1/v2; Terraform duplica rutas implementadas; transfer v2 `/api/v2/transfers` y alias v1 con errata; mapa OpenAPI `frontend-api` de 102 operaciones; ADR de cookie Path y tres Cognito audiences por nombres de variables. Stage/AWS NO VERIFICADO.
+- [ ] Q19. `docs/alcance4-inventario.md`: endpoints/jobs pendientes, grupo, tablas, efectos, S/M/L, riesgo y orden recomendado desde codigo real.
+- [ ] Q20. Puertos/adapters/fakes SES (plantillas), FCM, S3 presigned y Cognito admin; retrofit avisos de expense/income/quick/budget. DETENERSE y reportar.
+- [ ] Q21. Lecturas pendientes sin efectos externos; paridad ejecutada.
+- [ ] Q22. Usuarios/perfil, legal, invitaciones con SES; paridad ejecutada.
+- [ ] Q23. Suscripciones, Polar/Wompi y renovacion; transiciones de tabla, event idempotency y paridad. DETENERSE y reportar.
+- [ ] Q24. Archivos e imports.
+- [ ] Q25. Gmail OAuth/sync y pipeline recibos/OCR; antes de codigo confirmar cifrado compatible de tokens Gmail.
+- [ ] Q26. Borrado de cuentas, endpoint/job y Cognito admin; ultimo, DB aislada/fakes, lista de tablas y comparacion.
+- [ ] Q27. `tools/compare` solo lectura: dos URLs y token por env; GET del mapa v2; comparar v1/v2; sin cuerpos/PII; DB aislada.
+- [ ] Q28. Cutover total: regla Cloudflare `/api/v2/*`, flags con reversa, alias v1 a Lambda antes de apagar ECS, verificacion y apagado. DETENERSE.
+- [ ] Q6b (DIFERIDO). Polar: payload/resolver/transitions/repository/service <=150; Process <=60.
+- [ ] Q7 (DIFERIDO). golangci, check-go-size, archtest y cobertura.
+## Requisitos por slice
+- Caracterizacion basada en codigo/tests del monolito: balance, validaciones/i18n, rollback, idempotencia, acceso y efectos externos aplicables.
+- Concurrencia obligatoria para writes financieros y jobs con locks. Usa la DB aislada local.
+- Paridad se declara ejecutada solo cuando el harness compara respuestas y filas contra el monolito. Si servicio externo real no se puede probar, compara filas `notifications`/`audit_records` y marca entrega real NO VERIFICADO.
+- Cada Q/slice se commitea en verde; actualiza esta cola en el mismo commit.
+## Paradas
+Un chequeo en rojo que no resuelvas en dos intentos; una divergencia no autorizada; una accion que necesite credenciales o toque algo real; las paradas explicitas Q20, Q23 y Q28; y antes de agotar contexto (commit en verde o WIP-NOTES.md).
 ## Reporte en cada parada
-Salida literal de gofmt -l, go vet ./... y go test -count=1 ./...; paridad ejecutada vs. línea base; tabla antes/después (líneas de producción, archivo más grande, función más larga, líneas de test); casos cuyo resultado cambió por decisiones autorizadas; NO VERIFICADO.
+Salida literal de `gofmt -l .`, `go vet ./...` y `go test -count=1 ./...`; paridad ejecutada vs linea base; tabla antes/despues (lineas de produccion, archivo mas grande, funcion mas larga, lineas de test); decisiones de comportamiento y commits; NO VERIFICADO. Para Q20/Q23/Q28 agrega cuantas operaciones y jobs quedan por estado implementada/pendiente.

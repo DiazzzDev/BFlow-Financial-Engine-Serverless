@@ -50,3 +50,10 @@ The isolated PostgreSQL suite ran with `bflow_go_rw`, not the admin connection f
 ## Q17 complete: final cutover plan
 
 Added `docs/cutover-plan.md` with owner/agent responsibilities, preflight gates, the requested sequence (disable migrated monolith schedulers and ECS, enable the two AWS schedules, route remaining supported endpoints, verify, reverse), per-route rollback, and explicit NO VERIFICADO items. It blocks total ECS shutdown until endpoints and scheduled jobs outside Alcance 3 have a verified destination or an owner-approved retirement decision. Q6b and Q7 remain deferred. No production systems were touched.
+## Q18 complete: versioned routes and endpoint source map
+
+`docs/v2-endpoint-map.json` contains all 102 operations from the isolated `frontend-api` OpenAPI artifact: 40 currently implemented and 62 pending. Flags are derived from method/path; v2 transfer paths canonicalize to `/api/v2/transfers`, while the v1 alias remains `/api/v1/tranfers`. `platform/apigw.Normalize` keeps the incoming path but resolves `/api/v2/*` to the shared v1 RouteKey; tests cover category aliases, the transfer exception, and cookie prefix selection. Terraform expands implemented read/write routes to v2 using the same Lambda integrations. The JWT authorizer uses web, mobile, and bflow-mcp client IDs as separate variables. ADR-0009 records the cookie Path contract; the Go session endpoint itself remains pending Q22.
+
+Checks: `gofmt -l .` empty; `go vet ./...` passed; `go test -p 1 -count=1 ./...` passed in Compose; Terraform 1.11.4 `fmt` and `validate` passed. Isolated parity remained at 32/32 read and 46/46 write cases; the suite required restarting only the local monolith containers because their in-memory rate limiter had been consumed by an earlier run. No production systems were accessed.
+
+Stage Cognito client IDs, API Gateway routes, cookie behavior, and feature-flag integration are **NO VERIFICADO**.
