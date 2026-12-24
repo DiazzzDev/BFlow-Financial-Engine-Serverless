@@ -1,6 +1,6 @@
 # ADR-0007: paridad de escrituras
 
-- Estado: Aceptado; falta ejecutar el harness de Q9.
+- Estado: Aceptado y ejecutado en el perfil aislado de Q9 (2026-12-24).
 - Fecha: 2026-12-24
 
 ## Decisión
@@ -20,4 +20,4 @@ Los casos de cada slice se obtienen de los métodos y tests existentes en `Platf
 - El harness solo puede apuntar a servicios de Compose aislados. Las escrituras se limitan a `127.0.0.1:15432` o a las redes internas efímeras de Compose; no usa `BFLOW_POOLER_TEST_URL`.
 - Compose usa una base separada para cada implementación, credenciales locales efímeras y redes sin salida a producción. `bflow_go_rw` solo se siembra en `testdata/seed/00_roles.sql`.
 - Cada reset vuelve a cargar el mismo fixture mínimo y no reutiliza estado de otra prueba. La salida registra cantidad de casos declarados, ejecutados y pasados; cualquier fallo detiene el slice sin reparación automática.
-- El comando de ejecución queda fijado en `tools/parity/README.md` cuando Q9 implemente el harness. Hasta entonces el comando, el reset entre bases y la comparación todavía no están verificados.
+- El comando de ejecución queda fijado en `tools/parity/README.md`. La corrida Q9 verificó 1 replay con status/body del monolito y dos casos PostgreSQL de atomicidad; la comparación de endpoints restantes se agrega por slice y solo se marca verde tras ejecutarse.

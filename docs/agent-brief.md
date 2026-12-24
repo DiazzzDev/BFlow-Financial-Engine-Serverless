@@ -59,7 +59,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q4b. Runbook del stage de lecturas y script de medicion read-only del pooler en docs/deploy-reads.md y tools/perf/measure-pooler-readonly.ps1. Stage/AWS, Cognito, Cloudflare y medicion de produccion: NO VERIFICADO.
 - [x] Q6a. Middleware.Execute reducido a 9 lineas; flujo separado por ejecucion/transaccion y adaptador PostgreSQL. Tests de tabla para primera ejecucion, replay identico, conflicto de payload y error a mitad. El commit separado de atomicidad aprobada agrega rollback, replay concurrente y comprobacion del contrato compartido.
 - [x] Q8. Inventario y ADRs 0006/0007 desde BFlow-Backend; Q10 POST-only y atomicidad Go aprobada con contrato compartido documentado.
-- [ ] Q9. Harness de paridad de escrituras en Docker, ejecutado. Si Docker no esta disponible, casos declarados/no ejecutados.
+- [x] Q9. Harness Docker de dos bases aisladas en `tools/parity`; replay status/body comparado contra el monolito y contrato de idempotencia verificado. La corrida paso 32/32 lecturas base, 1/1 replay cruzado y 2/2 casos PostgreSQL de atomicidad.
 - [ ] Q10. Slice 1 categories: POST create solamente; caracterizacion del monolito y paridad ejecutada.
 - [ ] Q11. Slice 2 budgets y wallets; caracterizacion del monolito y paridad ejecutada.
 - [ ] Q12. Slice 3 incomes y expenses; balances exactos, concurrencia y paridad ejecutada.

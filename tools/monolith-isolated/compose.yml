@@ -6,6 +6,24 @@ services:
       POSTGRES_USER: bflow_read_test
       POSTGRES_PASSWORD: local-only
     volumes:
+      - ../../testdata/seed/00_roles.sql:/docker-entrypoint-initdb.d/00_roles.sql:ro
+      - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bflow_read_test -d bflow_read_parity"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - isolated
+
+  db-go:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bflow_read_parity
+      POSTGRES_USER: bflow_read_test
+      POSTGRES_PASSWORD: local-only
+    volumes:
+      - ../../testdata/seed/00_roles.sql:/docker-entrypoint-initdb.d/00_roles.sql:ro
       - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bflow_read_test -d bflow_read_parity"]
@@ -111,6 +129,62 @@ services:
     networks:
       - isolated
 
+  monolith-go:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /tmp
+    command:
+      - sh
+      - -ec
+      - |
+        test -s /artifacts/classes/bflow/BFlowApplication.class
+        test -s /artifacts/classpath.txt
+        exec java -cp "/artifacts/classes:$(cat /artifacts/classpath.txt)" bflow.BFlowApplication
+    volumes:
+      - app-artifact:/artifacts:ro
+      - monolith-maven-cache:/root/.m2:ro
+    environment:
+      PORT: "8080"
+      DB_HOST: db-go
+      DB_PORT: "5432"
+      DB_NAME: bflow_read_parity
+      DB_USER: bflow_read_test
+      DB_PASSWORD: local-only
+      DB_SSL_MODE: disable
+      COGNITO_ISSUER_URI: http://jwks:8080/test-issuer
+      COGNITO_USER_POOL_ID: us-east-1_testpool
+      COGNITO_WEB_CLIENT_ID: parity-web
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local-only
+      AWS_SECRET_ACCESS_KEY: local-only
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_SES_FROM_EMAIL: parity@example.test
+      S3_BUCKET: bflow-parity-unused
+      RECEIPT_OCR_REQUESTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
+      RECEIPT_OCR_RESULTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
+      RECEIPT_OCR_RESULTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:unused
+      TEXTRACT_SNS_ROLE_ARN: arn:aws:iam::000000000000:role/unused
+      GMAIL_IMPORT_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
+      FIREBASE_ENABLED: "false"
+      LOGO_URL: http://localhost/unused
+      WOMPI_CLIENT_ID: local-only
+      WOMPI_CLIENT_SECRET: local-only
+      WOMPI_WEBHOOK_URL: http://localhost:18080/unused
+    depends_on:
+      artifact-builder:
+        condition: service_completed_successfully
+      db-go:
+        condition: service_healthy
+      jwks:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/v3/api-docs/frontend-api >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+    networks:
+      - isolated
+
   edge:
     image: node:22-bookworm
     working_dir: /srv
@@ -159,6 +233,30 @@ services:
     networks:
       - isolated
 
+  parity-fixtures-go:
+    image: postgres:16-alpine
+    profiles: ["parity"]
+    environment:
+      PGHOST: db-go
+      PGPORT: "5432"
+      PGDATABASE: bflow_read_parity
+      PGUSER: bflow_read_test
+      PGPASSWORD: local-only
+    command:
+      - sh
+      - -ec
+      - |
+        psql -v ON_ERROR_STOP=1 -f /seed.sql
+    volumes:
+      - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+    depends_on:
+      db-go:
+        condition: service_healthy
+      monolith-go:
+        condition: service_healthy
+    networks:
+      - isolated
+
   parity-test:
     image: golang:1.24
     profiles: ["parity"]
@@ -170,21 +268,26 @@ services:
     environment:
       MONOLITH_BASE_URL: http://monolith:8080
       PARITY_DATABASE_URL: postgres://bflow_read_test:local-only@db:5432/bflow_read_parity?sslmode=disable
+      PARITY_WRITE_DATABASE_URL: postgres://bflow_go_rw:local-only@db-go:5432/bflow_read_parity?sslmode=disable
       PARITY_ISSUER_URI: http://jwks:8080/test-issuer
       PARITY_CLIENT_ID: parity-web
       PARITY_PRIVATE_KEY_PATH: /serverless/tools/monolith-isolated/generated/private.pem
       GOPROXY: "off"
-    command: ["go", "test", "-count=1", "./..."]
+    command: ["go", "test", "-count=1", "-v", "./..."]
     depends_on:
       go-module-loader:
         condition: service_completed_successfully
       monolith:
+        condition: service_healthy
+      monolith-go:
         condition: service_healthy
       db:
         condition: service_healthy
       jwks:
         condition: service_healthy
       parity-fixtures:
+        condition: service_completed_successfully
+      parity-fixtures-go:
         condition: service_completed_successfully
     networks:
       - isolated
