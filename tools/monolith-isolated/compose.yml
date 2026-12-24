@@ -247,8 +247,10 @@ services:
       - -ec
       - |
         psql -v ON_ERROR_STOP=1 -f /seed.sql
+        psql -v ON_ERROR_STOP=1 -f /write-role-grants.sql
     volumes:
       - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+      - ../../docs/sql/bflow_go_rw.sql:/write-role-grants.sql:ro
     depends_on:
       db-go:
         condition: service_healthy

@@ -20,11 +20,12 @@ func TestWriteParityBudgetWalletRejections(t *testing.T) {
 	ctx := context.Background()
 	mono := openWriteParityPool(t, ctx, config.monolithDB)
 	goDB := openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	ensureWritePlan(t, ctx, mono)
-	ensureWritePlan(t, ctx, goDB)
+	ensureWritePlan(t, ctx, goAdmin)
 	t.Cleanup(func() {
 		removeWritePlan(t, ctx, mono)
-		removeWritePlan(t, ctx, goDB)
+		removeWritePlan(t, ctx, goAdmin)
 	})
 	ownerToken := accessToken(t, config, time.Now())
 	memberToken := accessTokenFor(t, config, "parity-member", time.Now())
@@ -78,7 +79,7 @@ func TestWriteParityBudgetWalletRejections(t *testing.T) {
 				resource = "WALLETS"
 			}
 			monoBefore := writeAuditCount(t, ctx, mono, userID, test.method, test.path, resource)
-			goBefore := writeAuditCount(t, ctx, goDB, userID, test.method, test.path, resource)
+			goBefore := writeAuditCount(t, ctx, goAdmin, userID, test.method, test.path, resource)
 			token := ownerToken
 			if test.subject == "parity-member" {
 				token = memberToken
@@ -101,7 +102,7 @@ func TestWriteParityBudgetWalletRejections(t *testing.T) {
 			if monoResult.status != test.status {
 				t.Fatalf("monolith status=%d want %d body=%s", monoResult.status, test.status, monoResult.body)
 			}
-			assertWriteAuditParity(t, ctx, mono, goDB, userID, test.method, test.path, resource, test.status, monoBefore, goBefore)
+			assertWriteAuditParity(t, ctx, mono, goAdmin, userID, test.method, test.path, resource, test.status, monoBefore, goBefore)
 		}) {
 			passed++
 		}

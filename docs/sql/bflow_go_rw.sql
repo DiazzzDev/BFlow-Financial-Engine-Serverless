@@ -1,0 +1,23 @@
+-- Apply only to the isolated parity database or review for the production owner.
+-- Remove historical broad grants before applying the exact application matrix.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM bflow_go_rw;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM bflow_go_rw;
+
+GRANT USAGE ON SCHEMA public TO bflow_go_rw;
+
+GRANT SELECT, INSERT ON TABLE categories TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE budgets TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE wallets TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE wallet_users TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE expenses TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE incomes TO bflow_go_rw;
+GRANT SELECT, INSERT ON TABLE transfer TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE ON TABLE recurring_transactions TO bflow_go_rw;
+GRANT INSERT ON TABLE notifications TO bflow_go_rw;
+GRANT INSERT ON TABLE audit_records TO bflow_go_rw;
+GRANT SELECT, INSERT, DELETE ON TABLE idempotency_keys TO bflow_go_rw;
+GRANT SELECT ON TABLE users TO bflow_go_rw;
+GRANT SELECT ON TABLE subscriptions TO bflow_go_rw;
+GRANT SELECT ON TABLE plans TO bflow_go_rw;
+GRANT SELECT ON TABLE plan_features TO bflow_go_rw;
+GRANT SELECT ON TABLE features TO bflow_go_rw;

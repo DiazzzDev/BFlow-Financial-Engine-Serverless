@@ -24,15 +24,16 @@ func TestWriteParityBudgetCRUD(t *testing.T) {
 	ctx := context.Background()
 	mono := openWriteParityPool(t, ctx, config.monolithDB)
 	goDB := openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	ensureWritePlan(t, ctx, mono)
-	ensureWritePlan(t, ctx, goDB)
+	ensureWritePlan(t, ctx, goAdmin)
 	resetWriteBudget(t, ctx, mono)
-	resetWriteBudget(t, ctx, goDB)
+	resetWriteBudget(t, ctx, goAdmin)
 	t.Cleanup(func() {
 		resetWriteBudget(t, ctx, mono)
-		resetWriteBudget(t, ctx, goDB)
+		resetWriteBudget(t, ctx, goAdmin)
 		removeWritePlan(t, ctx, mono)
-		removeWritePlan(t, ctx, goDB)
+		removeWritePlan(t, ctx, goAdmin)
 	})
 	token := accessToken(t, config, time.Now())
 	start := time.Now().UTC().Add(-time.Minute)
@@ -75,7 +76,7 @@ func TestWriteParityBudgetCRUD(t *testing.T) {
 	if count := countBudgetAudits(t, ctx, mono, start); count != 3 {
 		t.Fatalf("monolith budget audits=%d want 3", count)
 	}
-	if count := countBudgetAudits(t, ctx, goDB, start); count != 3 {
+	if count := countBudgetAudits(t, ctx, goAdmin, start); count != 3 {
 		t.Fatalf("Go budget audits=%d want 3", count)
 	}
 	t.Log("write parity cases: declared=3 executed=3 passed=3")
@@ -89,16 +90,17 @@ func TestWriteParityWalletCRUD(t *testing.T) {
 	ctx := context.Background()
 	mono := openWriteParityPool(t, ctx, config.monolithDB)
 	goDB := openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	ensureWritePlan(t, ctx, mono)
-	ensureWritePlan(t, ctx, goDB)
+	ensureWritePlan(t, ctx, goAdmin)
 	name := fmt.Sprintf("Parity Write Wallet %d", time.Now().UnixNano())
 	resetWriteWallet(t, ctx, mono, name)
-	resetWriteWallet(t, ctx, goDB, name)
+	resetWriteWallet(t, ctx, goAdmin, name)
 	t.Cleanup(func() {
 		resetWriteWallet(t, ctx, mono, name)
-		resetWriteWallet(t, ctx, goDB, name)
+		resetWriteWallet(t, ctx, goAdmin, name)
 		removeWritePlan(t, ctx, mono)
-		removeWritePlan(t, ctx, goDB)
+		removeWritePlan(t, ctx, goAdmin)
 	})
 	token := accessToken(t, config, time.Now())
 	start := time.Now().UTC().Add(-time.Minute)
@@ -165,7 +167,7 @@ func TestWriteParityWalletCRUD(t *testing.T) {
 	if count := countWalletAudits(t, ctx, mono, start); count != 5 {
 		t.Fatalf("monolith wallet audits=%d want 5", count)
 	}
-	if count := countWalletAudits(t, ctx, goDB, start); count != 5 {
+	if count := countWalletAudits(t, ctx, goAdmin, start); count != 5 {
 		t.Fatalf("Go wallet audits=%d want 5", count)
 	}
 	t.Log("write parity cases: declared=5 executed=5 passed=5")
@@ -179,14 +181,15 @@ func TestWriteParityWalletMemberRemoval(t *testing.T) {
 	ctx := context.Background()
 	mono := openWriteParityPool(t, ctx, config.monolithDB)
 	goDB := openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	const walletID = "00000000-0000-4000-8000-000000000201"
 	const memberID = "00000000-0000-4000-8000-000000000102"
 	ensureParityMembership(t, ctx, mono, walletID, memberID)
-	ensureParityMembership(t, ctx, goDB, walletID, memberID)
+	ensureParityMembership(t, ctx, goAdmin, walletID, memberID)
 	token := accessToken(t, config, time.Now())
 	path := "/api/v1/wallets/" + walletID + "/members/" + memberID
 	monoAuditBefore := writeAuditCount(t, ctx, mono, "00000000-0000-4000-8000-000000000101", http.MethodDelete, path, "WALLETS")
-	goAuditBefore := writeAuditCount(t, ctx, goDB, "00000000-0000-4000-8000-000000000101", http.MethodDelete, path, "WALLETS")
+	goAuditBefore := writeAuditCount(t, ctx, goAdmin, "00000000-0000-4000-8000-000000000101", http.MethodDelete, path, "WALLETS")
 	monoResult, err := requestMonolith(config.monolithURL, token, http.MethodDelete, path, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -197,8 +200,8 @@ func TestWriteParityWalletMemberRemoval(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertGeneratedWriteParity(t, monoResult.status, monoResult.body, goResult.StatusCode, []byte(goResult.Body))
-	assertWriteAuditParity(t, ctx, mono, goDB, "00000000-0000-4000-8000-000000000101", http.MethodDelete, path, "WALLETS", http.StatusOK, monoAuditBefore, goAuditBefore)
-	for label, pool := range map[string]*pgxpool.Pool{"monolith": mono, "Go": goDB} {
+	assertWriteAuditParity(t, ctx, mono, goAdmin, "00000000-0000-4000-8000-000000000101", http.MethodDelete, path, "WALLETS", http.StatusOK, monoAuditBefore, goAuditBefore)
+	for label, pool := range map[string]*pgxpool.Pool{"monolith": mono, "Go": goAdmin} {
 		var exists bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM wallet_users WHERE wallet_id=$1::uuid AND user_id=$2::uuid)`, walletID, memberID).Scan(&exists); err != nil {
 			t.Fatal(err)

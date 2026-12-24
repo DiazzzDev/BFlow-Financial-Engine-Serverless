@@ -101,6 +101,10 @@ func setupIdempotentTransfer(t *testing.T) (context.Context, *pgxpool.Pool, *tra
 	}
 	ctx := context.Background()
 	db := openWriteParityPool(t, ctx, config.goDB)
+	admin := openWriteParityAdminPool(t, ctx, config)
+	if _, err := admin.Exec(ctx, "DELETE FROM transfer WHERE description=$1 AND user_id=$2::uuid", "Q13 keyed parity", writeParityUser); err != nil {
+		t.Fatal(err)
+	}
 	fromBalance, fromVersion := walletStateByID(t, ctx, db, writeParityWallet)
 	toBalance, toVersion := walletStateByID(t, ctx, db, writeParitySecondWallet)
 	ensureTransferMembership(t, ctx, db)
@@ -110,7 +114,7 @@ func setupIdempotentTransfer(t *testing.T) (context.Context, *pgxpool.Pool, *tra
 	description := "Q13 keyed parity"
 	body := []byte(fmt.Sprintf(`{"fromWalletId":%q,"toWalletId":%q,"amount":25.00,"description":%q}`, writeParityWallet, writeParitySecondWallet, description))
 	t.Cleanup(func() {
-		if _, err := db.Exec(ctx, "DELETE FROM transfer WHERE description=$1 AND user_id=$2::uuid", description, writeParityUser); err != nil {
+		if _, err := admin.Exec(ctx, "DELETE FROM transfer WHERE description=$1 AND user_id=$2::uuid", description, writeParityUser); err != nil {
 			t.Errorf("cleanup keyed transfer: %v", err)
 		}
 		if _, err := db.Exec(ctx, "DELETE FROM idempotency_keys WHERE idempotency_key=$1 AND user_id=$2::uuid AND endpoint=$3", key, writeParityUser, transferWritePath); err != nil {

@@ -9,6 +9,17 @@ db_pool_max_conns              = 1
 read_lambda_memory_size        = 256
 read_api_throttling_rate_limit = 0.555556
 read_api_throttling_burst_limit = 100
+write_api_throttling_rate_limit = 5
+write_api_throttling_burst_limit = 10
+
+write_database_url_parameter_names = {
+  categories = "/bflow/serverless/write/categories/database-url"
+  budgets    = "/bflow/serverless/write/budgets/database-url"
+  wallets    = "/bflow/serverless/write/wallets/database-url"
+  incomes    = "/bflow/serverless/write/incomes/database-url"
+  expenses   = "/bflow/serverless/write/expenses/database-url"
+  transfers  = "/bflow/serverless/write/transfers/database-url"
+}
 
 tags = {
   Project     = "bflow-serverless"

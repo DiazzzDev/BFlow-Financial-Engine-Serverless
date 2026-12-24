@@ -27,3 +27,8 @@ output "read_api_authorizer_id" {
   description = "Native Cognito JWT authorizer ID for the HTTP API."
   value       = aws_apigatewayv2_authorizer.cognito.id
 }
+
+output "write_api_lambda_names" {
+  description = "Names of the six write-domain Lambda functions."
+  value       = { for domain, function in aws_lambda_function.write_api : domain => function.function_name }
+}

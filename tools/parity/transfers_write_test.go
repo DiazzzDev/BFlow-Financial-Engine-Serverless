@@ -21,6 +21,10 @@ func TestTransferCreateParityOnMonolithRoute(t *testing.T) {
 	}
 	ctx := context.Background()
 	mono, goDB := openWriteParityPool(t, ctx, config.monolithDB), openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
+	if _, err := goAdmin.Exec(ctx, "DELETE FROM transfer WHERE description='Q13 transfer' AND user_id=$1::uuid", writeParityUser); err != nil {
+		t.Fatal(err)
+	}
 	fromBalance, fromVersion := walletStateByID(t, ctx, mono, writeParityWallet)
 	toBalance, toVersion := walletStateByID(t, ctx, mono, writeParitySecondWallet)
 	goFromBalance, goFromVersion := walletStateByID(t, ctx, goDB, writeParityWallet)
@@ -28,7 +32,7 @@ func TestTransferCreateParityOnMonolithRoute(t *testing.T) {
 	var monoID, goID string
 	t.Cleanup(func() {
 		cleanupTransferParity(t, ctx, mono, monoID, fromBalance, fromVersion, toBalance, toVersion)
-		cleanupTransferParity(t, ctx, goDB, goID, goFromBalance, goFromVersion, goToBalance, goToVersion)
+		cleanupTransferParity(t, ctx, goAdmin, goID, goFromBalance, goFromVersion, goToBalance, goToVersion)
 	})
 	resetTransferWallet(t, ctx, mono, "00000000-0000-4000-8000-000000000201", "1425.00")
 	resetTransferWallet(t, ctx, goDB, "00000000-0000-4000-8000-000000000201", "1425.00")
@@ -93,7 +97,7 @@ func TestTransferCreateParityOnMonolithRoute(t *testing.T) {
 	}
 	before := map[string]int{
 		"monolith-audit": writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, path, "TRANSFERS"),
-		"go-audit":       writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, path, "TRANSFERS"),
+		"go-audit":       writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, path, "TRANSFERS"),
 	}
 	monoKeysBefore, goKeysBefore := transferIdempotencyCount(t, ctx, mono, path), transferIdempotencyCount(t, ctx, goDB, path)
 	body := []byte(fmt.Sprintf(`{"fromWalletId":%q,"toWalletId":%q,"amount":25.00,"description":"Q13 transfer"}`, writeParityWallet, writeParitySecondWallet))
@@ -130,7 +134,7 @@ func TestTransferCreateParityOnMonolithRoute(t *testing.T) {
 	if after := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, path, "TRANSFERS"); after != before["monolith-audit"] {
 		t.Fatalf("monolith typo route unexpectedly added audit rows: %d", after-before["monolith-audit"])
 	}
-	if after := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, path, "TRANSFERS"); after != before["go-audit"] {
+	if after := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, path, "TRANSFERS"); after != before["go-audit"] {
 		t.Fatalf("Go typo route unexpectedly added audit rows: %d", after-before["go-audit"])
 	}
 	if transferIdempotencyCount(t, ctx, mono, path) != monoKeysBefore || transferIdempotencyCount(t, ctx, goDB, path) != goKeysBefore {

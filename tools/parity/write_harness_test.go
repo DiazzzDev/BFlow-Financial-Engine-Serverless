@@ -56,6 +56,14 @@ func openWriteParityPool(t *testing.T, ctx context.Context, dsn string) *pgxpool
 	return pool
 }
 
+func openWriteParityAdminPool(t *testing.T, ctx context.Context, config writeParityConfig) *pgxpool.Pool {
+	t.Helper()
+	if config.writeAdminDB == "" {
+		t.Fatal("isolated admin database URL is required for fixture and audit inspection")
+	}
+	return openWriteParityPool(t, ctx, config.writeAdminDB)
+}
+
 func accessToken(t *testing.T, config writeParityConfig, now time.Time) string {
 	return accessTokenFor(t, config, "parity-owner", now)
 }

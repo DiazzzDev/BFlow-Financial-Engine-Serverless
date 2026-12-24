@@ -331,12 +331,21 @@ resource "aws_apigatewayv2_stage" "read_api" {
   }
 
   dynamic "route_settings" {
-    for_each = local.read_routes
+    for_each = merge(
+      { for route, domain in local.read_routes : route => {
+        rate  = var.read_api_throttling_rate_limit
+        burst = var.read_api_throttling_burst_limit
+      } },
+      { for route, domain in local.write_routes : route => {
+        rate  = var.write_api_throttling_rate_limit
+        burst = var.write_api_throttling_burst_limit
+      } }
+    )
     content {
       route_key                = route_settings.key
       detailed_metrics_enabled = false
-      throttling_burst_limit   = var.read_api_throttling_burst_limit
-      throttling_rate_limit    = var.read_api_throttling_rate_limit
+      throttling_burst_limit   = route_settings.value.burst
+      throttling_rate_limit    = route_settings.value.rate
     }
   }
 }

@@ -15,8 +15,9 @@ import (
 
 func TestPostgresAtomicExecution(t *testing.T) {
 	dsn := os.Getenv("PARITY_WRITE_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("set PARITY_WRITE_DATABASE_URL to the isolated local parity database")
+	adminDSN := os.Getenv("PARITY_WRITE_ADMIN_DATABASE_URL")
+	if dsn == "" || adminDSN == "" {
+		t.Skip("set isolated application and admin database URLs")
 	}
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, dsn)
@@ -24,26 +25,31 @@ func TestPostgresAtomicExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
+	adminPool, err := pgxpool.New(ctx, adminDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer adminPool.Close()
 	t.Run("key save failure rolls back domain write", func(t *testing.T) {
-		assertSaveFailureRollsBack(t, ctx, pool)
+		assertSaveFailureRollsBack(t, ctx, pool, adminPool)
 	})
 	t.Run("concurrent request replays exactly once", func(t *testing.T) {
-		assertConcurrentReplay(t, ctx, pool)
+		assertConcurrentReplay(t, ctx, pool, adminPool)
 	})
 }
 
-func assertSaveFailureRollsBack(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+func assertSaveFailureRollsBack(t *testing.T, ctx context.Context, pool, admin *pgxpool.Pool) {
 	t.Helper()
 	caseName := integrationCaseName("rollback")
 	request := integrationRequest(caseName)
 	request.Key = strings.Repeat("k", 256)
-	cleanupIntegrationCase(t, ctx, pool, request, caseName)
+	cleanupIntegrationCase(t, ctx, pool, admin, request, caseName)
 	result, err := (Middleware{Pool: pool}).Execute(ctx, request, insertDomainWrite(caseName))
 	if err == nil || result.StatusCode != 0 {
 		t.Fatalf("Execute() = (%+v, %v), want key persistence error", result, err)
 	}
 	var count int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM parity_idempotency_writes WHERE case_name = $1", caseName).Scan(&count); err != nil {
+	if err := admin.QueryRow(ctx, "SELECT count(*) FROM audit_records WHERE correlation_id = $1", caseName).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {
@@ -51,13 +57,13 @@ func assertSaveFailureRollsBack(t *testing.T, ctx context.Context, pool *pgxpool
 	}
 }
 
-func assertConcurrentReplay(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+func assertConcurrentReplay(t *testing.T, ctx context.Context, pool, admin *pgxpool.Pool) {
 	t.Helper()
 	caseName := integrationCaseName("concurrent")
 	request := integrationRequest(caseName)
 	request.Key = " opaque/" + caseName + " "
 	request.Body = []byte(" {\"amount\":1.00} \n")
-	cleanupIntegrationCase(t, ctx, pool, request, caseName)
+	cleanupIntegrationCase(t, ctx, pool, admin, request, caseName)
 	started, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
 	operation := func(ctx context.Context, tx Transaction) (Result, error) {
@@ -65,8 +71,10 @@ func assertConcurrentReplay(t *testing.T, ctx context.Context, pool *pgxpool.Poo
 			close(started)
 			<-release
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO parity_idempotency_writes(case_name, calls)
-			VALUES ($1, 1) ON CONFLICT (case_name) DO UPDATE SET calls = parity_idempotency_writes.calls + 1`, caseName)
+		_, err := tx.Exec(ctx, `INSERT INTO audit_records
+			(id,user_id,actor_type,source,http_method,path,resource_type,http_status,result,correlation_id)
+			VALUES (gen_random_uuid(),$1::uuid,'USER','WEB','POST',$2,'EXPENSES',201,'SUCCESS',$3)`,
+			request.UserID, request.Endpoint, caseName)
 		return Result{StatusCode: 201, Body: []byte(`{"created":true}`)}, err
 	}
 	results := make(chan executionResult, 2)
@@ -88,7 +96,7 @@ func assertConcurrentReplay(t *testing.T, ctx context.Context, pool *pgxpool.Poo
 		t.Fatalf("calls/results = %d / %+v / %+v", calls.Load(), first.result, second.result)
 	}
 	var writes int
-	if err := pool.QueryRow(ctx, "SELECT calls FROM parity_idempotency_writes WHERE case_name = $1", caseName).Scan(&writes); err != nil {
+	if err := admin.QueryRow(ctx, "SELECT count(*) FROM audit_records WHERE correlation_id = $1", caseName).Scan(&writes); err != nil {
 		t.Fatal(err)
 	}
 	if writes != 1 {
@@ -118,14 +126,14 @@ func assertPersistedContract(t *testing.T, ctx context.Context, pool *pgxpool.Po
 	}
 }
 
-func cleanupIntegrationCase(t *testing.T, ctx context.Context, pool *pgxpool.Pool, request Request, caseName string) {
+func cleanupIntegrationCase(t *testing.T, ctx context.Context, pool, admin *pgxpool.Pool, request Request, caseName string) {
 	t.Helper()
 	t.Cleanup(func() {
 		if _, err := pool.Exec(ctx, "DELETE FROM idempotency_keys WHERE idempotency_key = $1 AND user_id = $2 AND endpoint = $3", request.Key, request.UserID, request.Endpoint); err != nil {
 			t.Errorf("delete idempotency test row: %v", err)
 		}
-		if _, err := pool.Exec(ctx, "DELETE FROM parity_idempotency_writes WHERE case_name = $1", caseName); err != nil {
-			t.Errorf("delete idempotency test write: %v", err)
+		if _, err := admin.Exec(ctx, "DELETE FROM audit_records WHERE correlation_id = $1", caseName); err != nil {
+			t.Errorf("delete idempotency domain test row: %v", err)
 		}
 	})
 }
@@ -146,7 +154,10 @@ func integrationRequest(caseName string) Request {
 
 func insertDomainWrite(caseName string) Operation {
 	return func(ctx context.Context, tx Transaction) (Result, error) {
-		_, err := tx.Exec(ctx, "INSERT INTO parity_idempotency_writes(case_name, calls) VALUES ($1, 1)", caseName)
+		_, err := tx.Exec(ctx, `INSERT INTO audit_records
+			(id,user_id,actor_type,source,http_method,path,resource_type,http_status,result,correlation_id)
+			VALUES (gen_random_uuid(),'00000000-0000-4000-8000-000000000101'::uuid,'USER','WEB','POST',
+			'/api/v1/expenses','EXPENSES',201,'SUCCESS',$1)`, caseName)
 		return Result{StatusCode: 201, Body: []byte(`{"created":true}`)}, err
 	}
 }

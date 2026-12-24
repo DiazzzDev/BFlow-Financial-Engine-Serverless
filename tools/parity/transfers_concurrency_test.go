@@ -19,15 +19,19 @@ func TestConcurrentCrossTransfersDoNotDeadlockOrLoseBalance(t *testing.T) {
 	}
 	ctx := context.Background()
 	db := openWriteParityPool(t, ctx, config.goDB)
+	admin := openWriteParityAdminPool(t, ctx, config)
 	fromBalance, fromVersion := walletStateByID(t, ctx, db, writeParityWallet)
 	toBalance, toVersion := walletStateByID(t, ctx, db, writeParitySecondWallet)
 	ensureTransferMembership(t, ctx, db)
 	resetTransferWallet(t, ctx, db, writeParityWallet, "1425.00")
 	resetTransferWallet(t, ctx, db, writeParitySecondWallet, "200.00")
+	if _, err := admin.Exec(ctx, "DELETE FROM transfer WHERE description LIKE 'Q13 cross transfer %' AND user_id=$1::uuid", writeParityUser); err != nil {
+		t.Fatal(err)
+	}
 	ids := make([]string, 0, 2)
 	t.Cleanup(func() {
 		for _, id := range ids {
-			if _, err := db.Exec(ctx, "DELETE FROM transfer WHERE id=$1::uuid", id); err != nil {
+			if _, err := admin.Exec(ctx, "DELETE FROM transfer WHERE id=$1::uuid", id); err != nil {
 				t.Errorf("cleanup transfer row: %v", err)
 			}
 		}
@@ -38,9 +42,10 @@ func TestConcurrentCrossTransfersDoNotDeadlockOrLoseBalance(t *testing.T) {
 		}
 	})
 	repository := transfers.NewRepository(db, db)
+	outbound, inbound := "Q13 cross transfer outbound", "Q13 cross transfer inbound"
 	inputs := []transfers.TransferInput{
-		{FromWalletID: writeParityWallet, ToWalletID: writeParitySecondWallet, Amount: "10.00"},
-		{FromWalletID: writeParitySecondWallet, ToWalletID: writeParityWallet, Amount: "10.00"},
+		{FromWalletID: writeParityWallet, ToWalletID: writeParitySecondWallet, Amount: "10.00", Description: &outbound},
+		{FromWalletID: writeParitySecondWallet, ToWalletID: writeParityWallet, Amount: "10.00", Description: &inbound},
 	}
 	var group sync.WaitGroup
 	results := make(chan transferResult, len(inputs))

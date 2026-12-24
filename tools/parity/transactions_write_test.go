@@ -28,17 +28,18 @@ func TestTransactionWriteParityCRUD(t *testing.T) {
 	}
 	ctx := context.Background()
 	mono, goDB := openWriteParityPool(t, ctx, config.monolithDB), openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	name := fmt.Sprintf("Q12-%d", time.Now().UnixNano())
 	cleanupQ12(t, ctx, mono, name)
-	cleanupQ12(t, ctx, goDB, name)
+	cleanupQ12(t, ctx, goAdmin, name)
 	ensureWritePlan(t, ctx, mono)
-	ensureWritePlan(t, ctx, goDB)
+	ensureWritePlan(t, ctx, goAdmin)
 	monoBalance, goBalance := walletBalance(t, ctx, mono), walletBalance(t, ctx, goDB)
 	if monoBalance != goBalance {
 		t.Fatalf("fixture wallet balances differ before Q12: monolith=%s Go=%s", monoBalance, goBalance)
 	}
-	t.Cleanup(func() { cleanupQ12(t, ctx, mono, name); cleanupQ12(t, ctx, goDB, name) })
-	t.Cleanup(func() { removeWritePlan(t, ctx, mono); removeWritePlan(t, ctx, goDB) })
+	t.Cleanup(func() { cleanupQ12(t, ctx, mono, name); cleanupQ12(t, ctx, goAdmin, name) })
+	t.Cleanup(func() { removeWritePlan(t, ctx, mono); removeWritePlan(t, ctx, goAdmin) })
 	token := accessToken(t, config, time.Now())
 	incomeHandler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "income", nil)
 	expenseHandler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "expense", nil)
@@ -47,7 +48,7 @@ func TestTransactionWriteParityCRUD(t *testing.T) {
 	incomeKey := name + "-income"
 	incomeBody := []byte(fmt.Sprintf(`{"title":%q,"amount":75.00,"date":%q,"walletId":%q,"categoryId":%q,"recurring":true,"recurrencePattern":"MONTHLY"}`, name+" income", date, writeParityWallet, writeParityIncomeCategory))
 	monoIncomeAuditBefore := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, "/api/v1/incomes", "INCOMES")
-	goIncomeAuditBefore := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, "/api/v1/incomes", "INCOMES")
+	goIncomeAuditBefore := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, "/api/v1/incomes", "INCOMES")
 	monoCreated, err := postMonolithWithHeaders(config.monolithURL, token, "/api/v1/incomes", incomeBody, map[string]string{"Idempotency-Key": incomeKey})
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +74,7 @@ func TestTransactionWriteParityCRUD(t *testing.T) {
 	if !bytes.Equal(monoCreated.body, monoReplay.body) || !bytes.Equal([]byte(goCreated.Body), []byte(goReplay.Body)) {
 		t.Fatalf("idempotent replay changed response bytes: monolith=%s Go=%s", monoReplay.body, goReplay.Body)
 	}
-	assertWriteAuditParity(t, ctx, mono, goDB, writeParityUser, http.MethodPost, "/api/v1/incomes", "INCOMES", http.StatusCreated, monoIncomeAuditBefore, goIncomeAuditBefore)
+	assertWriteAuditParity(t, ctx, mono, goAdmin, writeParityUser, http.MethodPost, "/api/v1/incomes", "INCOMES", http.StatusCreated, monoIncomeAuditBefore, goIncomeAuditBefore)
 
 	incomeUpdateBody := []byte(fmt.Sprintf(`{"title":%q,"amount":125.00,"date":%q,"walletId":%q,"categoryId":%q,"recurring":false}`, name+" income updated", date, writeParityWallet, writeParityIncomeCategory))
 	monoUpdated, err := requestMonolith(config.monolithURL, token, http.MethodPut, "/api/v1/incomes/"+incomeID, incomeUpdateBody)
@@ -149,6 +150,7 @@ func TestTransactionWriteAccessAndCategoryRejections(t *testing.T) {
 	}
 	ctx := context.Background()
 	mono, goDB := openWriteParityPool(t, ctx, config.monolithDB), openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	token := accessToken(t, config, time.Now())
 	outsider := accessTokenFor(t, config, "parity-outsider", time.Now())
 	handler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "expense", nil)
@@ -169,7 +171,7 @@ func TestTransactionWriteAccessAndCategoryRejections(t *testing.T) {
 			key := fmt.Sprintf("q12-reject-%s-%d", test.name, time.Now().UnixNano())
 			body := []byte(fmt.Sprintf(`{"title":"Q12 reject %s","amount":2.00,"date":%q,"walletId":%q,"categoryId":%q}`, test.name, businessDate(t), writeParityWallet, test.category))
 			monoBefore := writeAuditCount(t, ctx, mono, monoUserID, http.MethodPost, "/api/v1/expenses", "EXPENSES")
-			goBefore := writeAuditCount(t, ctx, goDB, goUserID, http.MethodPost, "/api/v1/expenses", "EXPENSES")
+			goBefore := writeAuditCount(t, ctx, goAdmin, goUserID, http.MethodPost, "/api/v1/expenses", "EXPENSES")
 			monoResult, err := postMonolithWithHeaders(config.monolithURL, test.token, "/api/v1/expenses", body, map[string]string{"Idempotency-Key": key})
 			if err != nil {
 				t.Fatal(err)
@@ -182,11 +184,11 @@ func TestTransactionWriteAccessAndCategoryRejections(t *testing.T) {
 			if monoResult.status != test.wantStatus {
 				t.Fatalf("status=%d want=%d body=%s", monoResult.status, test.wantStatus, monoResult.body)
 			}
-			assertWriteAuditParity(t, ctx, mono, goDB, monoUserID, http.MethodPost, "/api/v1/expenses", "EXPENSES", test.wantStatus, monoBefore, goBefore)
+			assertWriteAuditParity(t, ctx, mono, goAdmin, monoUserID, http.MethodPost, "/api/v1/expenses", "EXPENSES", test.wantStatus, monoBefore, goBefore)
 		})
 	}
 	t.Cleanup(func() {
-		for _, pool := range []*pgxpool.Pool{mono, goDB} {
+		for _, pool := range []*pgxpool.Pool{mono, goAdmin} {
 			if _, err := pool.Exec(ctx, "DELETE FROM audit_records WHERE path='/api/v1/expenses' AND http_method='POST' AND resource_type='EXPENSES'"); err != nil {
 				t.Errorf("cleanup Q12 rejection audits: %v", err)
 			}
@@ -221,7 +223,7 @@ func TestTransactionWriteRollbackOnBudgetAlertFailure(t *testing.T) {
 	body := []byte(fmt.Sprintf(`{"title":%q,"amount":1500.00,"date":%q,"walletId":%q,"categoryId":%q}`, name, businessDate(t), writeParityWallet, writeParityExpenseCategory))
 	token := accessToken(t, config, time.Now())
 	monoBefore := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, "/api/v1/expenses", "EXPENSES")
-	goBefore := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, "/api/v1/expenses", "EXPENSES")
+	goBefore := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, "/api/v1/expenses", "EXPENSES")
 	monoResult, err := postMonolithWithHeaders(config.monolithURL, token, "/api/v1/expenses", body, map[string]string{"Idempotency-Key": key})
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +237,7 @@ func TestTransactionWriteRollbackOnBudgetAlertFailure(t *testing.T) {
 	if monoResult.status != http.StatusInternalServerError {
 		t.Fatalf("forced alert error status=%d, want 500", monoResult.status)
 	}
-	assertWriteAuditParity(t, ctx, mono, goDB, writeParityUser, http.MethodPost, "/api/v1/expenses", "EXPENSES", http.StatusInternalServerError, monoBefore, goBefore)
+	assertWriteAuditParity(t, ctx, mono, goAdmin, writeParityUser, http.MethodPost, "/api/v1/expenses", "EXPENSES", http.StatusInternalServerError, monoBefore, goBefore)
 	for label, pool := range map[string]*pgxpool.Pool{"monolith": mono, "Go": goDB} {
 		var count int
 		if err := pool.QueryRow(ctx, "SELECT count(*) FROM expenses WHERE title=$1", name).Scan(&count); err != nil {
@@ -255,9 +257,10 @@ func TestConcurrentIncomeAndExpenseDoNotLoseWalletBalance(t *testing.T) {
 	}
 	ctx := context.Background()
 	goDB := openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	start := walletBalance(t, ctx, goDB)
 	name := fmt.Sprintf("Q12 concurrent %d", time.Now().UnixNano())
-	t.Cleanup(func() { cleanupQ12(t, ctx, goDB, name) })
+	t.Cleanup(func() { cleanupQ12(t, ctx, goAdmin, name) })
 	token := accessToken(t, config, time.Now())
 	incomeHandler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "income", nil)
 	expenseHandler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "expense", nil)

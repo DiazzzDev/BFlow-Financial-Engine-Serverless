@@ -21,6 +21,7 @@ func TestGoReplayMatchesMonolithStatusAndBody(t *testing.T) {
 	ctx := context.Background()
 	monoPool := openWriteParityPool(t, ctx, config.monolithDB)
 	goPool := openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	token := accessToken(t, config, time.Now())
 	key := fmt.Sprintf("parity-replay-%d", time.Now().UnixNano())
 	correlationID := key
@@ -30,7 +31,9 @@ func TestGoReplayMatchesMonolithStatusAndBody(t *testing.T) {
 	const endpoint = "/api/v1/incomes"
 	oldBalance := readWalletBalance(t, ctx, monoPool)
 	var incomeID string
-	t.Cleanup(func() { cleanupIncomeReplay(t, ctx, monoPool, goPool, key, correlationID, incomeID, oldBalance) })
+	t.Cleanup(func() {
+		cleanupIncomeReplay(t, ctx, monoPool, goPool, goAdmin, key, correlationID, incomeID, oldBalance)
+	})
 	headers := map[string]string{"Idempotency-Key": key, "X-Correlation-Id": correlationID}
 	first, err := postMonolithWithHeaders(config.monolithURL, token, endpoint, body, headers)
 	if err != nil {
@@ -107,7 +110,7 @@ func copyMonolithKey(t *testing.T, ctx context.Context, monoPool, goPool *pgxpoo
 	}
 }
 
-func cleanupIncomeReplay(t *testing.T, ctx context.Context, monoPool, goPool *pgxpool.Pool, key, correlationID, incomeID, oldBalance string) {
+func cleanupIncomeReplay(t *testing.T, ctx context.Context, monoPool, goPool, goAdmin *pgxpool.Pool, key, correlationID, incomeID, oldBalance string) {
 	t.Helper()
 	if incomeID != "" {
 		if _, err := monoPool.Exec(ctx, "DELETE FROM incomes WHERE id = $1::uuid", incomeID); err != nil {
@@ -117,8 +120,10 @@ func cleanupIncomeReplay(t *testing.T, ctx context.Context, monoPool, goPool *pg
 	if _, err := monoPool.Exec(ctx, "UPDATE wallets SET balance = $1::numeric WHERE id = '00000000-0000-4000-8000-000000000201'", oldBalance); err != nil {
 		t.Errorf("restore parity wallet balance: %v", err)
 	}
-	if _, err := monoPool.Exec(ctx, "DELETE FROM audit_records WHERE correlation_id = $1", correlationID); err != nil {
-		t.Errorf("delete parity audit record: %v", err)
+	for _, pool := range []*pgxpool.Pool{monoPool, goAdmin} {
+		if _, err := pool.Exec(ctx, "DELETE FROM audit_records WHERE correlation_id = $1", correlationID); err != nil {
+			t.Errorf("delete parity audit record: %v", err)
+		}
 	}
 	for _, pool := range []*pgxpool.Pool{monoPool, goPool} {
 		if _, err := pool.Exec(ctx, "DELETE FROM idempotency_keys WHERE idempotency_key = $1", key); err != nil {

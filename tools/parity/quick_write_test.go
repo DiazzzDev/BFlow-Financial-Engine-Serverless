@@ -21,6 +21,7 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 	}
 	ctx := context.Background()
 	mono, goDB := openWriteParityPool(t, ctx, config.monolithDB), openWriteParityPool(t, ctx, config.goDB)
+	goAdmin := openWriteParityAdminPool(t, ctx, config)
 	resetQuickWallet(t, ctx, mono)
 	resetQuickWallet(t, ctx, goDB)
 	token := accessToken(t, config, time.Now())
@@ -36,17 +37,17 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 	monoBudgetStatus, goBudgetStatus := budgetAlertStatus(t, ctx, mono), budgetAlertStatus(t, ctx, goDB)
 	resetBudgetAlertStatus(t, ctx, mono)
 	resetBudgetAlertStatus(t, ctx, goDB)
-	monoNotifications, goNotifications := budgetWarningIDs(t, ctx, mono), budgetWarningIDs(t, ctx, goDB)
+	monoNotifications, goNotifications := budgetWarningIDs(t, ctx, mono), budgetWarningIDs(t, ctx, goAdmin)
 	var incomeID, goIncomeID, expenseID, goExpenseID string
 	var monoNewNotifications, goNewNotifications []string
 	t.Cleanup(func() {
 		cleanupQuickWrite(t, ctx, mono, incomeID, expenseID, incomeKey, expenseKey, invalidKey, startBalance, startVersion, monoBudgetStatus, monoNewNotifications)
-		cleanupQuickWrite(t, ctx, goDB, goIncomeID, goExpenseID, incomeKey, expenseKey, invalidKey, startBalance, startVersion, goBudgetStatus, goNewNotifications)
+		cleanupQuickWrite(t, ctx, goAdmin, goIncomeID, goExpenseID, incomeKey, expenseKey, invalidKey, startBalance, startVersion, goBudgetStatus, goNewNotifications)
 	})
 
 	incomePath := "/api/v1/incomes/quick"
 	monoMissingKeyAudit := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, incomePath, "INCOMES")
-	goMissingKeyAudit := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, incomePath, "INCOMES")
+	goMissingKeyAudit := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, incomePath, "INCOMES")
 	monoMissingKey, err := postMonolithWithHeaders(config.monolithURL, token, incomePath, incomeBody, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -62,11 +63,11 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 	if got := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, incomePath, "INCOMES"); got != monoMissingKeyAudit {
 		t.Fatalf("monolith missing-key request added %d audit rows", got-monoMissingKeyAudit)
 	}
-	if got := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, incomePath, "INCOMES"); got != goMissingKeyAudit {
+	if got := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, incomePath, "INCOMES"); got != goMissingKeyAudit {
 		t.Fatalf("Go missing-key request added %d audit rows", got-goMissingKeyAudit)
 	}
 	monoIncomeBefore := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, incomePath, "INCOMES")
-	goIncomeBefore := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, incomePath, "INCOMES")
+	goIncomeBefore := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, incomePath, "INCOMES")
 	monoIncome, err := postMonolithWithHeaders(config.monolithURL, token, incomePath, incomeBody, quickHeaders(incomeKey))
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +87,7 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 	if left, right := walletBalance(t, ctx, mono), walletBalance(t, ctx, goDB); left != right || left != expectedBalance(startBalance, "37.50") {
 		t.Fatalf("quick-income balances monolith/Go=%s/%s, want %s", left, right, expectedBalance(startBalance, "37.50"))
 	}
-	assertWriteAuditParity(t, ctx, mono, goDB, writeParityUser, http.MethodPost, incomePath, "INCOMES", http.StatusOK, monoIncomeBefore, goIncomeBefore)
+	assertWriteAuditParity(t, ctx, mono, goAdmin, writeParityUser, http.MethodPost, incomePath, "INCOMES", http.StatusOK, monoIncomeBefore, goIncomeBefore)
 	assertQuickReplay(t, ctx, config.monolithURL, token, incomeHandler, incomePath, "POST /api/v1/incomes/quick", incomeBody, incomeKey, monoIncome.body, []byte(goIncome.Body))
 	monoConflict, err := postMonolithWithHeaders(config.monolithURL, token, incomePath, []byte(`{"amount":38.50}`), quickHeaders(incomeKey))
 	if err != nil {
@@ -101,7 +102,7 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 		t.Fatalf("quick-income conflict status=%d, want 409", monoConflict.status)
 	}
 	monoInvalidBefore := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, incomePath, "INCOMES")
-	goInvalidBefore := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, incomePath, "INCOMES")
+	goInvalidBefore := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, incomePath, "INCOMES")
 	monoInvalid, err := postMonolithWithHeaders(config.monolithURL, token, incomePath, []byte(`{"amount":0}`), quickHeaders(invalidKey))
 	if err != nil {
 		t.Fatal(err)
@@ -111,11 +112,11 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertGeneratedWriteParity(t, monoInvalid.status, monoInvalid.body, goInvalid.StatusCode, []byte(goInvalid.Body))
-	assertWriteAuditParity(t, ctx, mono, goDB, writeParityUser, http.MethodPost, incomePath, "INCOMES", http.StatusBadRequest, monoInvalidBefore, goInvalidBefore)
+	assertWriteAuditParity(t, ctx, mono, goAdmin, writeParityUser, http.MethodPost, incomePath, "INCOMES", http.StatusBadRequest, monoInvalidBefore, goInvalidBefore)
 
 	expensePath := "/api/v1/expenses/quick"
 	monoExpenseBefore := writeAuditCount(t, ctx, mono, writeParityUser, http.MethodPost, expensePath, "EXPENSES")
-	goExpenseBefore := writeAuditCount(t, ctx, goDB, writeParityUser, http.MethodPost, expensePath, "EXPENSES")
+	goExpenseBefore := writeAuditCount(t, ctx, goAdmin, writeParityUser, http.MethodPost, expensePath, "EXPENSES")
 	monoExpense, err := postMonolithWithHeaders(config.monolithURL, token, expensePath, expenseBody, quickHeaders(expenseKey))
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +136,7 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 	if left, right := walletBalance(t, ctx, mono), walletBalance(t, ctx, goDB); left != right || left != expectedBalance(startBalance, "7.50") {
 		t.Fatalf("quick-expense balances monolith/Go=%s/%s, want %s", left, right, expectedBalance(startBalance, "7.50"))
 	}
-	assertWriteAuditParity(t, ctx, mono, goDB, writeParityUser, http.MethodPost, expensePath, "EXPENSES", http.StatusOK, monoExpenseBefore, goExpenseBefore)
+	assertWriteAuditParity(t, ctx, mono, goAdmin, writeParityUser, http.MethodPost, expensePath, "EXPENSES", http.StatusOK, monoExpenseBefore, goExpenseBefore)
 	assertQuickReplay(t, ctx, config.monolithURL, token, expenseHandler, expensePath, "POST /api/v1/expenses/quick", expenseBody, expenseKey, monoExpense.body, []byte(goExpense.Body))
 	monoExpenseConflict, err := postMonolithWithHeaders(config.monolithURL, token, expensePath, []byte(`{"amount":31.00}`), quickHeaders(expenseKey))
 	if err != nil {
@@ -150,7 +151,7 @@ func TestQuickIncomeAndExpenseParity(t *testing.T) {
 		t.Fatalf("quick-expense conflict status=%d, want 409", monoExpenseConflict.status)
 	}
 	monoNewNotifications = newIDs(t, ctx, monoNotifications, budgetWarningIDs(t, ctx, mono))
-	goNewNotifications = newIDs(t, ctx, goNotifications, budgetWarningIDs(t, ctx, goDB))
+	goNewNotifications = newIDs(t, ctx, goNotifications, budgetWarningIDs(t, ctx, goAdmin))
 	if budgetAlertStatus(t, ctx, mono) != "OK" || budgetAlertStatus(t, ctx, goDB) != "OK" || len(monoNewNotifications) != 0 || len(goNewNotifications) != 0 {
 		t.Fatalf("quick-expense budget effects differ: statuses=%q/%q notifications=%v/%v", budgetAlertStatus(t, ctx, mono), budgetAlertStatus(t, ctx, goDB), monoNewNotifications, goNewNotifications)
 	}
