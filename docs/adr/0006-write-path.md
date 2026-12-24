@@ -14,7 +14,7 @@ La plataforma Go tiene internal/platform/pg.WithTx y internal/idempotency.Middle
 1. Cada mutación de varias filas corre en una transacción PostgreSQL; los repositories reciben pgx.Tx y ejecutan el SQL.
 2. Acciones sin idempotencia usan platform/pg.WithTx. Los POST protegidos usan idempotency.Middleware.Execute, que posee la transacción; no anidar otro WithTx.
 3. Para locks de wallets, primero validar acceso y luego bloquear cada wallet una sola vez, ascendente por el mismo orden signed de java.util.UUID.compareTo. Conservar rol origen/destino aunque el lock order difiera. Aplicar a transferencias, updates entre wallets y create/delete/quick de una sola wallet.
-4. Reutilizar internal/idempotency solo en POST /api/v1/incomes, /api/v1/expenses y /api/v1/transfers. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben idempotencia que el monolito no usa.
+4. Reutilizar internal/idempotency en POST /api/v1/incomes y /api/v1/expenses. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben idempotencia que el monolito no usa. `ControllerTransfer` realmente mapea `/api/v1/tranfers`, mientras los filtros solo protegen `/api/v1/transfers`; Go replica `/tranfers` sin idempotencia ni auditoría. La exigencia general de Q13 de idempotencia para transferencias no tiene contraparte monolito y queda pendiente de un cambio de alcance explícito.
 5. Antes de ejecutar la operación, Go toma pg_advisory_xact_lock con una huella estable del scope para que dos requests Go concurrentes de la misma key ejecuten la operación una sola vez. Los advisory locks no requieren tabla nueva.
 6. El contrato compartido de idempotency_keys coincide con BFlow-Backend:
    - Header Idempotency-Key; rechazar null, vacío o whitespace. Guardar sin modificar el valor no-blanco.
@@ -32,6 +32,8 @@ El dueño autorizó que Go confirme el write de negocio y la key juntos. En el m
 Riesgo conocido durante canary mixto: el monolito puede confirmar el write, pero todavía no insertar la key cuando Go busca el mismo (usuario, endpoint, key). Si Go gana la carrera y luego el insert monolito completa, el monolito ya pudo ejecutar el efecto de negocio; la unicidad puede evitar la segunda fila de key, pero no deshace ese write. Si la key monolito gana mientras Go persiste, Go debe revertir su write y repetir status/body guardados. El harness Q9 mide estos resultados; no se cambia el monolito.
 
 La implementacion Go serializa requests Go con la misma key/scope mediante `pg_advisory_xact_lock`; el guardado usa `ON CONFLICT DO NOTHING` para no renovar una fila vencida. Los tests PostgreSQL verifican key opaca exacta, user/path/hash raw, TTL de 24h, status/body, rollback si falla el insert y una sola operacion bajo concurrencia.
+
+Riesgo específico adicional de canary en transferencias: el controller del monolito atiende `/api/v1/tranfers`, pero los filtros de idempotencia y auditoría protegen `/api/v1/transfers`. El endpoint real no escribe ni lee keys compartidas. Go conserva esa conducta; no se debe enrutar este endpoint a un handler idempotente hasta que se armonice el controller y los filtros del monolito.
 
 ## Consecuencias
 

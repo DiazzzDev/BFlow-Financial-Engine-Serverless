@@ -19,6 +19,11 @@ type WriteInput struct {
 	RecurrencePattern *string
 }
 
+type QuickWriteInput struct {
+	Amount   string
+	Language string
+}
+
 type CategoryWriteResponse struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
@@ -29,6 +34,7 @@ type CategoryWriteResponse struct {
 
 type WriteResponse struct {
 	Kind                   string                 `json:"-"`
+	Quick                  bool                   `json:"-"`
 	ID                     string                 `json:"id"`
 	Title                  string                 `json:"title"`
 	Description            *string                `json:"description"`

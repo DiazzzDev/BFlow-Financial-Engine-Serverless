@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -211,6 +212,10 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 			}
 			delete(monolithJSON, "timestamp")
 			delete(goJSON, "timestamp")
+			if strings.HasPrefix(test.path, "/api/v1/budgets/wallet/") && !strings.HasSuffix(test.path, "/summary") {
+				normalizeUnorderedBudgetRows(monolithJSON)
+				normalizeUnorderedBudgetRows(goJSON)
+			}
 			if !reflect.DeepEqual(monolithJSON, goJSON) {
 				monolithBody, _ := json.Marshal(monolithJSON)
 				goBody, _ := json.Marshal(goJSON)
@@ -218,6 +223,18 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 			}
 		})
 	}
+}
+
+func normalizeUnorderedBudgetRows(response map[string]any) {
+	rows, ok := response["data"].([]any)
+	if !ok {
+		return
+	}
+	sort.SliceStable(rows, func(left, right int) bool {
+		leftID := rows[left].(map[string]any)["id"].(string)
+		rightID := rows[right].(map[string]any)["id"].(string)
+		return leftID < rightID
+	})
 }
 
 func readAPIRouteMetadata(path string) (string, map[string]string) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -57,19 +58,61 @@ func loadWriteResponse(ctx context.Context, queryer interface {
 func (item WriteResponse) MarshalJSON() ([]byte, error) { return marshalWriteResponse(item) }
 
 func marshalWriteResponse(item WriteResponse) ([]byte, error) {
-	type alias WriteResponse
-	payload, err := json.Marshal(alias(item))
-	if err != nil || item.Kind != "expense" {
-		return payload, err
+	if item.Kind == "income" {
+		createdAt := any(item.CreatedAt)
+		if item.Quick {
+			createdAt = nil
+		}
+		return json.Marshal(struct {
+			ID                     string                 `json:"id"`
+			Title                  string                 `json:"title"`
+			Description            *string                `json:"description"`
+			Amount                 any                    `json:"amount"`
+			Date                   string                 `json:"date"`
+			Category               *CategoryWriteResponse `json:"category"`
+			WalletID               string                 `json:"walletId"`
+			WalletName             string                 `json:"walletName"`
+			ContributorID          string                 `json:"contributorId"`
+			ContributorName        string                 `json:"contributorName"`
+			Source                 string                 `json:"source"`
+			CreatedAt              any                    `json:"createdAt"`
+			EditCount              int                    `json:"editCount"`
+			CategorizationChanges  int                    `json:"categorizationChanges"`
+			ConfidenceScore        *float64               `json:"confidenceScore"`
+			Recurring              *bool                  `json:"recurring"`
+			RecurrencePattern      *string                `json:"recurrencePattern"`
+			RecurringTransactionID *string                `json:"recurringTransactionId"`
+		}{item.ID, item.Title, item.Description, item.Amount, item.Date, item.Category, item.WalletID, item.WalletName,
+			item.ContributorID, item.ContributorName, item.Source, createdAt, item.EditCount, item.CategorizationChanges,
+			item.ConfidenceScore, item.Recurring, item.RecurrencePattern, item.RecurringTransactionID})
 	}
-	var value map[string]json.RawMessage
-	if err := json.Unmarshal(payload, &value); err != nil {
-		return nil, err
+	editCount := any(item.EditCount)
+	categorizationChanges := any(item.CategorizationChanges)
+	if item.Quick {
+		editCount = nil
+		categorizationChanges = nil
 	}
-	receipt, err := json.Marshal(item.ReceiptFileID)
-	if err != nil {
-		return nil, err
-	}
-	value["receiptFileId"] = receipt
-	return json.Marshal(value)
+	return json.Marshal(struct {
+		ID                     string                 `json:"id"`
+		Title                  string                 `json:"title"`
+		Description            *string                `json:"description"`
+		Amount                 any                    `json:"amount"`
+		Date                   string                 `json:"date"`
+		Category               *CategoryWriteResponse `json:"category"`
+		Recurring              *bool                  `json:"recurring"`
+		WalletID               string                 `json:"walletId"`
+		WalletName             string                 `json:"walletName"`
+		ContributorID          string                 `json:"contributorId"`
+		ContributorName        string                 `json:"contributorName"`
+		Source                 string                 `json:"source"`
+		CreatedAt              time.Time              `json:"createdAt"`
+		EditCount              any                    `json:"editCount"`
+		CategorizationChanges  any                    `json:"categorizationChanges"`
+		ConfidenceScore        *float64               `json:"confidenceScore"`
+		RecurrencePattern      *string                `json:"recurrencePattern"`
+		RecurringTransactionID *string                `json:"recurringTransactionId"`
+		ReceiptFileID          *string                `json:"receiptFileId"`
+	}{item.ID, item.Title, item.Description, item.Amount, item.Date, item.Category, item.Recurring, item.WalletID, item.WalletName,
+		item.ContributorID, item.ContributorName, item.Source, item.CreatedAt, editCount, categorizationChanges,
+		item.ConfidenceScore, item.RecurrencePattern, item.RecurringTransactionID, item.ReceiptFileID})
 }

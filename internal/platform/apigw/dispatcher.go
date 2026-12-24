@@ -33,6 +33,7 @@ type Route struct {
 type RawResponse struct {
 	StatusCode int
 	Body       string
+	Headers    map[string]string
 	SkipAfter  bool
 }
 
@@ -67,7 +68,11 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 		return dispatcher.afterResponse(ctx, request, identity, route, response, responseErr)
 	}
 	if raw, ok := data.(RawResponse); ok {
-		response := events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: map[string]string{"content-type": "application/json"}}
+		headers := map[string]string{"content-type": "application/json"}
+		for name, value := range raw.Headers {
+			headers[name] = value
+		}
+		response := events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: headers}
 		if raw.SkipAfter {
 			return response, nil
 		}

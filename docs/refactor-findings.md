@@ -1,5 +1,15 @@
 # Hallazgos y decisiones de Fase 0
 
+## Alcance 3: ruta de transferencias (Q13, pendiente)
+
+`ControllerTransfer` declara `POST /api/v1/tranfers`, mientras que
+`IdempotencyFilter` y `AuditFilter` listan `/api/v1/transfers`. El endpoint del
+controller, por tanto, no usa idempotencia ni crea auditoría; el prefijo de los
+filtros no tiene controller. Go replica el endpoint que realmente existe, sin
+key ni auditoría, para conservar el comportamiento observable. La solicitud de
+Q13 de idempotencia en transferencias no es implementable con paridad mientras
+el monolito esté así; cambiarlo requiere un alcance autorizado aparte.
+
 Decisiones recibidas para Fase 1:
 
 - Alinear HALF_UP negativo con Java, incluso donde el resultado observable

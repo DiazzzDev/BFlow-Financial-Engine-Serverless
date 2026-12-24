@@ -45,6 +45,10 @@ func (repository *fakeWriteRepository) Create(context.Context, idempotency.Trans
 	repository.creates++
 	return WriteResponse{}, repository.createErr
 }
+func (repository *fakeWriteRepository) CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error) {
+	repository.creates++
+	return WriteResponse{}, repository.createErr
+}
 func (repository *fakeWriteRepository) Update(context.Context, string, string, WriteInput, string) (WriteResponse, error) {
 	return WriteResponse{}, repository.updateErr
 }

@@ -87,12 +87,13 @@ func requestMonolith(baseURL, token, method, path string, body []byte) (httpWrit
 	}
 	defer response.Body.Close()
 	responseBody, err := io.ReadAll(response.Body)
-	return httpWriteResponse{status: response.StatusCode, body: responseBody}, err
+	return httpWriteResponse{status: response.StatusCode, body: responseBody, headers: response.Header.Clone()}, err
 }
 
 type httpWriteResponse struct {
-	status int
-	body   []byte
+	status  int
+	body    []byte
+	headers http.Header
 }
 
 func postMonolith(baseURL, token, path string, body []byte) (httpWriteResponse, error) {
@@ -116,7 +117,7 @@ func postMonolithWithHeaders(baseURL, token, path string, body []byte, headers m
 	}
 	defer response.Body.Close()
 	responseBody, err := io.ReadAll(response.Body)
-	return httpWriteResponse{status: response.StatusCode, body: responseBody}, err
+	return httpWriteResponse{status: response.StatusCode, body: responseBody, headers: response.Header.Clone()}, err
 }
 
 func assertSameWriteResponse(t *testing.T, monoStatus int, monoBody []byte, goStatus int, goBody []byte) {

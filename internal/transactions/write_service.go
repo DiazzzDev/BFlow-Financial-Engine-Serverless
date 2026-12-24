@@ -10,6 +10,7 @@ import (
 type WriteRepository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error)
+	CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error)
 	Update(context.Context, string, string, WriteInput, string) (WriteResponse, error)
 	Delete(context.Context, string, string, string) error
 	RecordAudit(context.Context, string, string, string, string, int) error
@@ -18,6 +19,7 @@ type WriteRepository interface {
 type WriteService interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error)
+	CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error)
 	Update(context.Context, string, string, WriteInput, string) (WriteResponse, error)
 	Delete(context.Context, string, string, string) error
 	RecordAudit(context.Context, string, string, string, string, int) error
@@ -40,6 +42,17 @@ func (service *writeService) Create(ctx context.Context, tx idempotency.Transact
 	item, err := service.repository.Create(ctx, tx, userID, input, kind)
 	if err != nil {
 		return WriteResponse{}, mapWriteDomainError(err, kind)
+	}
+	return item, nil
+}
+
+func (service *writeService) CreateQuick(ctx context.Context, tx idempotency.Transaction, userID string, input QuickWriteInput, kind string) (WriteResponse, error) {
+	if err := validateQuickAmount(input); err != nil {
+		return WriteResponse{}, err
+	}
+	item, err := service.repository.CreateQuick(ctx, tx, userID, input, kind)
+	if err != nil {
+		return WriteResponse{}, mapQuickWriteError(err, input.Language)
 	}
 	return item, nil
 }

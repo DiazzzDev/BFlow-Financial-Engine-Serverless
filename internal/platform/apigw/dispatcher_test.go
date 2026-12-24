@@ -125,6 +125,21 @@ func TestDispatcherAfterResponseReceivesMappedStatusAndIdentity(t *testing.T) {
 	}
 }
 
+func TestDispatcherPreservesRawResponseHeaders(t *testing.T) {
+	dispatcher := Dispatcher{Routes: map[string]Route{
+		"POST /items": {Handle: func(context.Context, Request, Identity) (any, error) {
+			return RawResponse{StatusCode: http.StatusCreated, Body: `{"id":"item"}`, Headers: map[string]string{"location": "/items/item"}}, nil
+		}},
+	}}
+	response, err := dispatcher.Handle(context.Background(), dispatcherTestRequest(http.MethodPost, "POST /items", true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusCreated || response.Headers["location"] != "/items/item" {
+		t.Fatalf("raw response=(%d,%v)", response.StatusCode, response.Headers)
+	}
+}
+
 func dispatcherTestRequest(method, routeKey string, withClaims bool) events.APIGatewayV2HTTPRequest {
 	request := events.APIGatewayV2HTTPRequest{
 		RawPath: "/items",

@@ -13,6 +13,7 @@ type Request struct {
 	IsBase64Encoded bool
 	RouteKey        string
 	Path            string
+	DomainName      string
 	PathParameters  map[string]string
 	Query           url.Values
 	Headers         map[string]string
@@ -37,6 +38,7 @@ func Normalize(event events.APIGatewayV2HTTPRequest) Request {
 		IsBase64Encoded: event.IsBase64Encoded,
 		RouteKey:        event.RequestContext.RouteKey,
 		Path:            path,
+		DomainName:      event.RequestContext.DomainName,
 		PathParameters:  event.PathParameters,
 		Query:           query,
 		Headers:         event.Headers,

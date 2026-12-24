@@ -31,15 +31,30 @@ func TestWriteHandlerRejectsPostWithoutIdempotencyKey(t *testing.T) {
 	event := writeHandlerEvent("POST /api/v1/expenses", "/api/v1/expenses", http.MethodPost)
 	event.Body = `{"title":"Lunch","amount":1.00,"walletId":"00000000-0000-4000-8000-000000000201"}`
 	response, err := handler.Handle(context.Background(), event)
-	if err != nil || response.StatusCode != http.StatusBadRequest || service.audits != 1 {
+	if err != nil || response.StatusCode != http.StatusBadRequest || service.audits != 0 {
 		t.Fatalf("missing key response/audits = %+v/%d, error=%v", response, service.audits, err)
 	}
 }
 
-type fakeWriteService struct{ deleted, audits int }
+func TestQuickRouteRejectsMissingIdempotencyKey(t *testing.T) {
+	service := &fakeWriteService{}
+	handler := NewWriteHandler(service, idempotency.Middleware{}, "income", nil)
+	event := writeHandlerEvent("POST /api/v1/incomes/quick", "/api/v1/incomes/quick", http.MethodPost)
+	event.Body = `{"amount":12.50}`
+	response, err := handler.Handle(context.Background(), event)
+	if err != nil || response.StatusCode != http.StatusBadRequest || service.quickCalls != 0 || service.audits != 0 {
+		t.Fatalf("quick response/calls/audits = %+v/%d/%d, error=%v", response, service.quickCalls, service.audits, err)
+	}
+}
+
+type fakeWriteService struct{ deleted, audits, quickCalls int }
 
 func (*fakeWriteService) ResolveUser(context.Context, string) (string, error) { return "user-id", nil }
 func (*fakeWriteService) Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error) {
+	return WriteResponse{}, nil
+}
+func (service *fakeWriteService) CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error) {
+	service.quickCalls++
 	return WriteResponse{}, nil
 }
 func (*fakeWriteService) Update(context.Context, string, string, WriteInput, string) (WriteResponse, error) {

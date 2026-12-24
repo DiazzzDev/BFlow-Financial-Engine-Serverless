@@ -3,6 +3,7 @@ package transactions
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -44,6 +45,8 @@ func (handler *WriteHandler) routes() map[string]apigw.Route {
 	return map[string]apigw.Route{
 		"POST " + base: {Middleware: []apigw.Middleware{resolve}, MessageKey: handler.kind + ".created", StatusCode: http.StatusCreated,
 			Handle: handler.create, MapError: handler.mapError, After: handler.audit(name)},
+		"POST " + base + "/quick": {Middleware: []apigw.Middleware{resolve},
+			Handle: handler.createQuick, MapError: handler.mapError, After: handler.audit(name)},
 		"PUT " + base + "/{id}": {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "transaction id must be a UUID")}, MessageKey: handler.kind + ".updated", ResponsePath: base,
 			Handle: handler.update, MapError: handler.mapError, After: handler.audit(name)},
 		"DELETE " + base + "/{id}": {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "transaction id must be a UUID")}, NoContent: true,
@@ -63,7 +66,7 @@ func (handler *WriteHandler) audit(resource string) apigw.AfterResponse {
 func (handler *WriteHandler) create(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
 	key := header(request.Headers, "Idempotency-Key")
 	if strings.TrimSpace(key) == "" {
-		return nil, httpx.NewAPIError(http.StatusBadRequest, "", "Idempotency-Key header is required", idempotency.ErrKeyRequired)
+		return handler.idempotencyFailure(request, idempotency.ErrKeyRequired)
 	}
 	input, err := decodeWriteBody(request.Body, request.IsBase64Encoded, request.Headers)
 	if err != nil {
@@ -85,9 +88,49 @@ func (handler *WriteHandler) create(ctx context.Context, request apigw.Request, 
 		return idempotency.Result{StatusCode: response.StatusCode, Body: []byte(response.Body)}, nil
 	})
 	if err != nil {
+		if errors.Is(err, idempotency.ErrConflict) || errors.Is(err, idempotency.ErrKeyRequired) {
+			return handler.idempotencyFailure(request, err)
+		}
 		return nil, handler.mapError(err)
 	}
 	return apigw.RawResponse{StatusCode: result.StatusCode, Body: string(result.Body), SkipAfter: result.Replayed}, nil
+}
+
+func (handler *WriteHandler) createQuick(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	key := header(request.Headers, "Idempotency-Key")
+	if strings.TrimSpace(key) == "" {
+		return handler.idempotencyFailure(request, idempotency.ErrKeyRequired)
+	}
+	input, err := decodeQuickWriteBody(request.Body, request.IsBase64Encoded, request.Headers)
+	if err != nil {
+		return nil, err
+	}
+	result, err := handler.idem.Execute(ctx, idempotency.Request{Key: key, UserID: identity.UserID, Endpoint: request.Path, Body: rawRequestBody(request)}, func(ctx context.Context, tx idempotency.Transaction) (idempotency.Result, error) {
+		item, err := handler.service.CreateQuick(ctx, tx, identity.UserID, input, handler.kind)
+		if err != nil {
+			return idempotency.Result{}, err
+		}
+		body, err := json.Marshal(item)
+		if err != nil {
+			return idempotency.Result{}, err
+		}
+		return idempotency.Result{StatusCode: http.StatusOK, Body: body}, nil
+	})
+	if err != nil {
+		if errors.Is(err, idempotency.ErrConflict) || errors.Is(err, idempotency.ErrKeyRequired) {
+			return handler.idempotencyFailure(request, err)
+		}
+		return nil, handler.mapError(err)
+	}
+	return apigw.RawResponse{StatusCode: result.StatusCode, Body: string(result.Body), SkipAfter: result.Replayed}, nil
+}
+
+func (handler *WriteHandler) idempotencyFailure(request apigw.Request, err error) (any, error) {
+	response, responseErr := httpx.ErrorResponse(handler.mapError(err), request.Path)
+	if responseErr != nil {
+		return nil, responseErr
+	}
+	return apigw.RawResponse{StatusCode: response.StatusCode, Body: response.Body, SkipAfter: true}, nil
 }
 
 func (handler *WriteHandler) update(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {

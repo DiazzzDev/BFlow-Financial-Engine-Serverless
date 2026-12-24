@@ -74,6 +74,23 @@ const insertExpenseSQL = `
 	VALUES(gen_random_uuid(),$1,$2,$3::numeric,$4::date,$5::uuid,$6::uuid,$7::uuid,
 	 $8,now(),0,0,$9,$10,$11,$12::uuid,NULL,false) RETURNING id::text`
 
+const defaultOwnedWalletSQL = `
+	SELECT wallet_id::text FROM wallet_users
+	WHERE user_id=$1::uuid AND role='OWNER'
+	ORDER BY is_default DESC,created_at ASC LIMIT 1`
+
+const insertQuickIncomeSQL = `
+	INSERT INTO incomes(id,title,amount,date,wallet_id,user_id,source,created_at,
+	 edit_count,categorization_changes,auto_generated,recurring)
+	VALUES(gen_random_uuid(),'Quick income',$1::numeric,$2::date,$3::uuid,$4::uuid,
+	 'quick',now(),0,0,true,false) RETURNING id::text`
+
+const insertQuickExpenseSQL = `
+	INSERT INTO expenses(id,title,amount,date,wallet_id,user_id,source,created_at,
+	 edit_count,categorization_changes,auto_generated,confidence_score,recurring,is_default)
+	VALUES(gen_random_uuid(),'Quick expense',$1::numeric,$2::date,$3::uuid,$4::uuid,
+	 'quick',now(),0,0,true,0.0,false,false) RETURNING id::text`
+
 func updateTransactionSQL(table string) string {
 	return `UPDATE ` + table + ` SET title=$2,description=$3,amount=$4::numeric,date=$5::date,
 	 wallet_id=$6::uuid,category_id=$7::uuid,recurring=$8,recurrence_pattern=$9,

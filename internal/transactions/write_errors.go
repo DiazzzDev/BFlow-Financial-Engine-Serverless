@@ -2,9 +2,11 @@ package transactions
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
 var (
@@ -13,12 +15,30 @@ var (
 	ErrWalletNotFound   = errors.New("wallet not found")
 	ErrCategoryType     = errors.New("financial transaction category has wrong type")
 	ErrRecurrenceNeeded = errors.New("recurrence pattern is required")
+	ErrNoOwnedWallet    = errors.New("user has no owned wallet")
 )
 
 type categoryTypeError struct {
 	actual   string
 	kind     string
 	language string
+}
+
+func mapQuickWriteError(err error, language string) error {
+	key := ""
+	switch {
+	case errors.Is(err, ErrNoOwnedWallet):
+		key = "noWalletFound"
+	case errors.Is(err, ErrWalletNotFound):
+		key = "wallet.notFound"
+	default:
+		return mapWriteDomainError(err, "")
+	}
+	message, messageErr := i18n.Message(key, language)
+	if messageErr != nil {
+		return fmt.Errorf("resolve quick transaction error message: %w", messageErr)
+	}
+	return httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", message, err)
 }
 
 func (err categoryTypeError) Error() string {
