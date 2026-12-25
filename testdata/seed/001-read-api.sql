@@ -139,3 +139,17 @@ ON CONFLICT (id) DO NOTHING;
 -- UUID 00000000-0000-4000-8000-000000000299 intentionally has no wallet row.
 -- Use it for both absent and permanently deleted wallet denial cases. Current
 -- monolith wallet deletion is hard-delete; WalletRole has no READ_ONLY value.
+
+CREATE TABLE IF NOT EXISTS notification_device_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token TEXT NOT NULL,
+    platform VARCHAR(20) NOT NULL CHECK (platform IN ('WEB', 'ANDROID', 'IOS')),
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_device_tokens_token
+    ON notification_device_tokens (token);
+CREATE INDEX IF NOT EXISTS idx_notification_device_tokens_user_enabled
+    ON notification_device_tokens (user_id, enabled);

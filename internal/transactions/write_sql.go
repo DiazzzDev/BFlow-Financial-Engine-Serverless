@@ -46,13 +46,19 @@ const resetBudgetPeriodSQL = `UPDATE budgets SET start_date=$2::date,last_alert_
 const updateBudgetAlertStatusSQL = `UPDATE budgets SET last_alert_status=$2,updated_at=now() WHERE id=$1::uuid`
 const insertBudgetNotificationSQL = `
 	INSERT INTO notifications(id,user_id,type,title,message,"read",created_at)
-	VALUES(gen_random_uuid(),$1::uuid,$2,$3,$4,false,now())`
-const countWalletMembersSQL = `SELECT count(*) FROM wallet_users WHERE wallet_id=$1::uuid`
+	VALUES(gen_random_uuid(),$1::uuid,$2,$3,$4,false,now())
+	RETURNING id::text,user_id::text,type,title,message`
+const walletBudgetMembersSQL = `SELECT w.name,count(wu.user_id) FROM wallets w
+	LEFT JOIN wallet_users wu ON wu.wallet_id=w.id WHERE w.id=$1::uuid GROUP BY w.name`
 const insertGroupBudgetNotificationsSQL = `
 	INSERT INTO notifications(id,user_id,type,title,message,"read",created_at)
 	SELECT gen_random_uuid(),wu.user_id,'BUDGET_GROUP_SUCCESS','Team budget completed!',
 	 w.name || ' stayed within budget this period',false,now()
-	FROM wallet_users wu JOIN wallets w ON w.id=wu.wallet_id WHERE wu.wallet_id=$1::uuid`
+	FROM wallet_users wu JOIN wallets w ON w.id=wu.wallet_id WHERE wu.wallet_id=$1::uuid
+	RETURNING id::text,user_id::text,type,title,message`
+const notificationRecipientSQL = `SELECT email,COALESCE(name,''),COALESCE(language,'ES') FROM users WHERE id=$1::uuid`
+const enabledNotificationTokensSQL = `SELECT id::text,token FROM notification_device_tokens WHERE user_id=$1::uuid AND enabled=true`
+const disableNotificationTokenSQL = `UPDATE notification_device_tokens SET enabled=false,updated_at=now() WHERE id=$1::uuid`
 
 func loadTransactionSQL(table string) string {
 	return `SELECT id::text,wallet_id::text,amount::text,category_id::text,

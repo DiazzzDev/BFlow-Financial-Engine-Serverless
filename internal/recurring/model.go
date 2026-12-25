@@ -25,3 +25,9 @@ type ScheduleState struct {
 	NextDate time.Time
 	Active   bool
 }
+
+type FailureNotification struct {
+	To, UserName, Title, Amount, Reason, Language string
+	Attempts                                      int
+	Deactivated                                   bool
+}

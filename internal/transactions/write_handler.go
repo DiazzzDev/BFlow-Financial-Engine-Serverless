@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
@@ -21,18 +22,25 @@ type WriteHandler struct {
 	idem     idempotency.Middleware
 	kind     string
 	dispatch apigw.Dispatcher
+	notifier effects.Notifier
 }
 
 func NewWriteHandler(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger) *WriteHandler {
+	return NewWriteHandlerWithNotifier(service, middleware, kind, logger, nil)
+}
+
+func NewWriteHandlerWithNotifier(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger, notifier effects.Notifier) *WriteHandler {
 	if kind != "income" && kind != "expense" {
 		panic("transaction write kind must be income or expense")
 	}
-	handler := &WriteHandler{service: service, idem: middleware, kind: kind}
+	handler := &WriteHandler{service: service, idem: middleware, kind: kind, notifier: notifier}
 	handler.dispatch = apigw.Dispatcher{Domain: kind + "-write", Logger: logger, Routes: handler.routes()}
 	return handler
 }
 
 func (handler *WriteHandler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+	ctx = effects.WithBeforeCommitNotifier(ctx, handler.notifier)
+	ctx, _ = effects.WithBatch(ctx)
 	return handler.dispatch.Handle(ctx, event)
 }
 
@@ -56,10 +64,26 @@ func (handler *WriteHandler) routes() map[string]apigw.Route {
 
 func (handler *WriteHandler) audit(resource string) apigw.AfterResponse {
 	return func(ctx context.Context, request apigw.Request, identity apigw.Identity, status int) error {
+		handler.dispatchNotifications(ctx, status)
 		if identity.UserID == "" {
 			return nil
 		}
 		return handler.service.RecordAudit(ctx, identity.UserID, request.Method, request.Path, resource, status)
+	}
+}
+
+func (handler *WriteHandler) dispatchNotifications(ctx context.Context, status int) {
+	if handler.notifier == nil || status >= http.StatusBadRequest {
+		return
+	}
+	batch := effects.FromContext(ctx)
+	if batch == nil {
+		return
+	}
+	for _, notification := range batch.Drain() {
+		if err := handler.notifier.Dispatch(ctx, notification); err != nil {
+			slog.ErrorContext(ctx, "post-commit notification delivery failed", "notification_id", notification.ID, "error", err)
+		}
 	}
 }
 

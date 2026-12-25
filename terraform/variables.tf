@@ -171,6 +171,46 @@ variable "write_api_throttling_burst_limit" {
   default     = 10
 }
 
+variable "ses_from_email_parameter_name" {
+  description = "SSM SecureString parameter name containing the verified SES sender address."
+  type        = string
+  default     = "/bflow/serverless/notifications/ses-from-address"
+  validation {
+    condition     = startswith(var.ses_from_email_parameter_name, "/") && !strcontains(var.ses_from_email_parameter_name, "*")
+    error_message = "The SES sender parameter name must be an absolute path without wildcards."
+  }
+}
+
+variable "fcm_service_account_json_parameter_name" {
+  description = "SSM SecureString parameter name containing the Firebase service account JSON."
+  type        = string
+  default     = "/bflow/serverless/notifications/fcm-service-account-json"
+  validation {
+    condition     = startswith(var.fcm_service_account_json_parameter_name, "/") && !strcontains(var.fcm_service_account_json_parameter_name, "*")
+    error_message = "The FCM service account parameter name must be an absolute path without wildcards."
+  }
+}
+
+variable "ses_from_identity_arn" {
+  description = "SES identity ARN that scopes SendEmail to the configured sender."
+  type        = string
+}
+
+variable "email_frontend_url" {
+  description = "Frontend base URL used in email templates."
+  type        = string
+}
+
+variable "email_logo_url" {
+  description = "Logo URL used in email templates."
+  type        = string
+}
+
+variable "support_email" {
+  description = "Support address rendered in email templates."
+  type        = string
+}
+
 variable "maintenance_lambda_zip_path" {
   description = "Path, relative to terraform/, for the maintenance Lambda archive."
   type        = string

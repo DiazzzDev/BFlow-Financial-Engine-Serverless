@@ -13,6 +13,11 @@ read_api_throttling_rate_limit = 0.555556
 read_api_throttling_burst_limit = 100
 write_api_throttling_rate_limit = 5
 write_api_throttling_burst_limit = 10
+ses_from_identity_arn = "arn:aws:ses:us-east-1:000000000000:identity/example.invalid"
+fcm_service_account_json_parameter_name = "/bflow/serverless/notifications/fcm-service-account-json"
+email_frontend_url = "https://app.example.invalid"
+email_logo_url = "https://cdn.example.invalid/logo.svg"
+support_email = "support@example.invalid"
 
 write_database_url_parameter_names = {
   categories = "/bflow/serverless/write/categories/database-url"

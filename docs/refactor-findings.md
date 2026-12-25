@@ -95,3 +95,17 @@ El contrato de tabla compartida no cambia: header Idempotency-Key; valor opaco p
 La implementacion comprobada usa un advisory transaction lock por scope Go, `ON CONFLICT DO NOTHING` y consulta de fila vencida para no actualizarla. Los tests PostgreSQL comprueban key con espacios sin normalizar, usuario, endpoint, hash SHA-256 del body crudo, TTL, status/body, rollback ante fallo de persistencia y una sola escritura ante dos requests Go concurrentes.
 
 Q9 debe comprobar columnas persistidas, error de key con rollback Go, dos requests Go simultáneos que ejecutan una vez, replay igual, y la carrera conocida entre commit de negocio monolito y persistencia posterior de la key. El riesgo entre backends está en docs/adr/0006-write-path.md.
+
+## Q20: entrega de avisos de presupuesto
+
+La prueba aislada previa del quick-expense de 800 disparó el aviso; el SES del
+monolito no pudo resolver su endpoint de prueba, respondió 500 y revirtió
+expense, balance y notification. Q20 envía SES antes del commit de la misma
+transacción y propaga su error; el fake con fallo inyectado reproduce ese
+resultado. La paridad Docker comprobó respuesta y filas de `notifications`,
+`audit_records`, `expenses` y `wallets` (1/1). FCM corre solo después del commit,
+como `FcmNotificationListener`.
+
+Las plantillas SES y adaptadores FCM, S3 y Cognito tienen pruebas con fakes.
+No se contactaron los servicios reales; entrega SES/FCM, URL prefirmada S3 y
+llamadas administrativas Cognito quedan **NO VERIFICADO**.

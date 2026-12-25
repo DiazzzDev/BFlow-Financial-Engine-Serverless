@@ -23,4 +23,7 @@ const recordFailureSQL = `
 	UPDATE recurring_transactions
 	SET failed_attempts=failed_attempts+1,last_failure_reason=$2,
 	last_failure_at=$3,active=CASE WHEN failed_attempts+1 >= 3 THEN false ELSE active END
-	WHERE id=$1::uuid`
+	WHERE id=$1::uuid
+	RETURNING user_id::text,title,amount::text,failed_attempts,NOT active,last_failure_reason`
+
+const failureRecipientSQL = `SELECT email,COALESCE(name,''),COALESCE(language,'es') FROM users WHERE id=$1::uuid`

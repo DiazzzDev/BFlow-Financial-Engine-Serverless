@@ -40,8 +40,10 @@ runbook contienen únicamente los nombres:
 | transfers-write | `/bflow/serverless/write/transfers/database-url` |
 | maintenance | `/bflow/serverless/maintenance/database-url` |
 | recurring | `/bflow/serverless/recurring/database-url` |
+| expenses-write y recurring | `/bflow/serverless/notifications/ses-from-address` |
+| expenses-write y recurring | `/bflow/serverless/notifications/fcm-service-account-json` |
 
-Comprueba solo que los ocho nombres existen; no leas los valores en pantalla:
+Comprueba solo que los diez nombres existen; no leas los valores en pantalla:
 
 ```powershell
 $parameterNames = @(
@@ -52,7 +54,9 @@ $parameterNames = @(
   "/bflow/serverless/write/expenses/database-url",
   "/bflow/serverless/write/transfers/database-url",
   "/bflow/serverless/maintenance/database-url",
-  "/bflow/serverless/recurring/database-url"
+  "/bflow/serverless/recurring/database-url",
+  "/bflow/serverless/notifications/ses-from-address",
+  "/bflow/serverless/notifications/fcm-service-account-json"
 )
 foreach ($name in $parameterNames) {
   aws ssm describe-parameters --parameter-filters "Key=Name,Option=Equals,Values=$name" --query "Parameters[].Name" --output text
@@ -86,7 +90,9 @@ Copy-Item terraform/terraform.tfvars.example terraform/terraform.tfvars
 ```
 
 Edita `terraform/terraform.tfvars` con los valores no secretos de la cuenta de
-stage, los dos Cognito App Client IDs y los seis nombres SSM de arriba. No
+stage, los tres Cognito App Client IDs, el ARN de identidad SES y las URLs de
+frontend/logo y soporte para las plantillas. Los nombres SSM de notificación
+son los indicados arriba. No
 incluyas URLs ni contraseñas de base de datos. Conserva el stage `read`: las
 rutas nuevas se agregan al mismo HTTP API y stage.
 

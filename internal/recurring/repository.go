@@ -18,7 +18,7 @@ type ExecuteOperation func(context.Context, idempotency.Transaction, Scheduled) 
 type Repository interface {
 	DueIDs(context.Context, time.Time) ([]string, error)
 	ExecuteDue(context.Context, string, time.Time, ExecuteOperation) error
-	RecordFailure(context.Context, string, string, time.Time) error
+	RecordFailure(context.Context, string, string, time.Time) (*FailureNotification, error)
 }
 
 type queryDatabase interface {
@@ -109,12 +109,33 @@ func loadDue(ctx context.Context, tx pgx.Tx, id string, today time.Time) (Schedu
 	return item, nil
 }
 
-func (repository *postgresRepository) RecordFailure(ctx context.Context, id, reason string, failedAt time.Time) error {
-	_, err := repository.database.Exec(ctx, recordFailureSQL, id, truncate(reason, 150), failedAt)
+func (repository *postgresRepository) RecordFailure(ctx context.Context, id, reason string, failedAt time.Time) (*FailureNotification, error) {
+	var notification *FailureNotification
+	err := pg.WithTx(ctx, repository.beginner, func(tx pgx.Tx) error {
+		var userID string
+		notification = &FailureNotification{}
+		err := tx.QueryRow(ctx, recordFailureSQL, id, truncate(reason, 150), failedAt).Scan(
+			&userID, &notification.Title, &notification.Amount, &notification.Attempts,
+			&notification.Deactivated, &notification.Reason,
+		)
+		if errors.Is(err, pgx.ErrNoRows) {
+			notification = nil
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("update recurring transaction failure: %w", err)
+		}
+		if err := tx.QueryRow(ctx, failureRecipientSQL, userID).Scan(
+			&notification.To, &notification.UserName, &notification.Language,
+		); err != nil {
+			return fmt.Errorf("load recurring failure recipient: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("record recurring transaction %s failure: %w", id, err)
+		return nil, fmt.Errorf("record recurring transaction %s failure: %w", id, err)
 	}
-	return nil
+	return notification, nil
 }
 
 func truncate(value string, limit int) string {

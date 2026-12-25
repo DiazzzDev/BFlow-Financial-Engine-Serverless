@@ -6,6 +6,41 @@ locals {
   write_parameter_arns = {
     for domain in local.write_domains : domain => "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.write_database_url_parameter_names[domain]}"
   }
+  notification_parameter_names = compact([
+    var.ses_from_email_parameter_name,
+    var.fcm_service_account_json_parameter_name,
+  ])
+  notification_parameter_arns = [
+    for name in local.notification_parameter_names : "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${name}"
+  ]
+  notification_runtime_statements = [
+    {
+      Sid      = "ReadNotificationConfiguration"
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameter"]
+      Resource = local.notification_parameter_arns
+    },
+    {
+      Sid      = "DecryptNotificationConfiguration"
+      Effect   = "Allow"
+      Action   = ["kms:Decrypt"]
+      Resource = "*"
+      Condition = {
+        StringEquals = {
+          "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
+        }
+        "ForAnyValue:StringEquals" = {
+          "kms:EncryptionContext:PARAMETER_ARN" = local.notification_parameter_arns
+        }
+      }
+    },
+  ]
+  budget_email_statement = {
+    Sid      = "SendBudgetNotificationEmail"
+    Effect   = "Allow"
+    Action   = ["ses:SendEmail"]
+    Resource = [var.ses_from_identity_arn]
+  }
   write_routes_v1 = {
     "POST /api/v1/categories"                              = "categories"
     "POST /api/v1/budgets"                                 = "budgets"
@@ -66,34 +101,38 @@ resource "aws_iam_role_policy" "write_api" {
   role     = aws_iam_role.write_api[each.key].id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "WriteFunctionLogs"
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "${aws_cloudwatch_log_group.write_api[each.key].arn}:*"
-      },
-      {
-        Sid      = "ReadConfiguredDatabaseParameter"
-        Effect   = "Allow"
-        Action   = ["ssm:GetParameter"]
-        Resource = [local.write_parameter_arns[each.key]]
-      },
-      {
-        Sid      = "DecryptConfiguredDatabaseParameter"
-        Effect   = "Allow"
-        Action   = ["kms:Decrypt"]
-        Resource = "*"
-        Condition = {
-          StringEquals = {
-            "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
-          }
-          "ForAnyValue:StringEquals" = {
-            "kms:EncryptionContext:PARAMETER_ARN" = [local.write_parameter_arns[each.key]]
+    Statement = concat(
+      [
+        {
+          Sid      = "WriteFunctionLogs"
+          Effect   = "Allow"
+          Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+          Resource = "${aws_cloudwatch_log_group.write_api[each.key].arn}:*"
+        },
+        {
+          Sid      = "ReadConfiguredDatabaseParameter"
+          Effect   = "Allow"
+          Action   = ["ssm:GetParameter"]
+          Resource = [local.write_parameter_arns[each.key]]
+        },
+        {
+          Sid      = "DecryptConfiguredDatabaseParameter"
+          Effect   = "Allow"
+          Action   = ["kms:Decrypt"]
+          Resource = "*"
+          Condition = {
+            StringEquals = {
+              "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
+            }
+            "ForAnyValue:StringEquals" = {
+              "kms:EncryptionContext:PARAMETER_ARN" = [local.write_parameter_arns[each.key]]
+            }
           }
         }
-      }
-    ]
+      ],
+      [for statement in local.notification_runtime_statements : statement if each.key == "expenses"],
+      [for statement in [local.budget_email_statement] : statement if each.key == "expenses"],
+    )
   })
 }
 
@@ -111,11 +150,17 @@ resource "aws_lambda_function" "write_api" {
   reserved_concurrent_executions = var.reserved_concurrent_executions
 
   environment {
-    variables = {
+    variables = merge({
       DATABASE_URL_PARAMETER_NAME = var.write_database_url_parameter_names[each.key]
       DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)
       LOG_LEVEL                   = "INFO"
-    }
+      }, each.key == "expenses" ? {
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
+      FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
+      APP_FRONTEND_URL                        = var.email_frontend_url
+      APP_EMAIL_LOGO_URL                      = var.email_logo_url
+      SUPPORT_EMAIL                           = var.support_email
+    } : {})
   }
 
   depends_on = [aws_cloudwatch_log_group.write_api]

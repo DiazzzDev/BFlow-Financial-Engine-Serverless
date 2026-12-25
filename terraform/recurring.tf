@@ -27,7 +27,7 @@ resource "aws_iam_role_policy" "recurring" {
   role = aws_iam_role.recurring.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid      = "WriteRecurringLogs"
         Effect   = "Allow"
@@ -54,7 +54,33 @@ resource "aws_iam_role_policy" "recurring" {
           }
         }
       }
-    ]
+      ], [
+      {
+        Sid      = "ReadNotificationConfiguration"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = local.notification_parameter_arns
+      },
+      {
+        Sid      = "DecryptNotificationConfiguration"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
+          }
+          "ForAnyValue:StringEquals" = {
+            "kms:EncryptionContext:PARAMETER_ARN" = local.notification_parameter_arns
+          }
+        }
+      },
+      ], [{
+        Sid      = "SendRecurringBudgetNotificationEmail"
+        Effect   = "Allow"
+        Action   = ["ses:SendEmail"]
+        Resource = [var.ses_from_identity_arn]
+    }])
   })
 }
 
@@ -71,9 +97,14 @@ resource "aws_lambda_function" "recurring" {
 
   environment {
     variables = {
-      DATABASE_URL_PARAMETER_NAME = var.recurring_database_url_parameter_name
-      DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)
-      LOG_LEVEL                   = "INFO"
+      DATABASE_URL_PARAMETER_NAME             = var.recurring_database_url_parameter_name
+      DB_POOL_MAX_CONNS                       = tostring(var.db_pool_max_conns)
+      LOG_LEVEL                               = "INFO"
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
+      FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
+      APP_FRONTEND_URL                        = var.email_frontend_url
+      APP_EMAIL_LOGO_URL                      = var.email_logo_url
+      SUPPORT_EMAIL                           = var.support_email
     }
   }
 

@@ -92,6 +92,7 @@
                                                    "SES",
                                                    "FCM"
                                                ],
+                           "externalEffectDelivery":  "NO VERIFICADO",
                            "status":  "implementada",
                            "triggersNotifications":  true,
                            "routeV2":  "/api/v2/expenses/{id}",
@@ -105,6 +106,7 @@
                                                    "SES",
                                                    "FCM"
                                                ],
+                           "externalEffectDelivery":  "NO VERIFICADO",
                            "status":  "implementada",
                            "triggersNotifications":  true,
                            "routeV2":  "/api/v2/expenses/{id}",
@@ -452,6 +454,7 @@
                                                    "SES",
                                                    "FCM"
                                                ],
+                           "externalEffectDelivery":  "NO VERIFICADO",
                            "status":  "implementada",
                            "triggersNotifications":  true,
                            "routeV2":  "/api/v2/expenses",
@@ -465,6 +468,7 @@
                                                    "SES",
                                                    "FCM"
                                                ],
+                           "externalEffectDelivery":  "NO VERIFICADO",
                            "status":  "implementada",
                            "triggersNotifications":  true,
                            "routeV2":  "/api/v2/expenses/quick",

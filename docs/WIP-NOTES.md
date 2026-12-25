@@ -24,7 +24,7 @@ Q13 commit 1 is `abc67d1`: Go matches the monolith at `POST /api/v1/tranfers` wi
 
 Quick income/expense pass 8/8 isolated HTTP parity cases; transfers pass five no-key parity cases and one rollback case. Keyed transfer tests verify replay status/body, conflict on changed raw body, concurrent one-write behavior, exact `(key,user,path)` scope, SHA-256 raw-body hash, 24-hour TTL, persisted status/body, and absence of `Location` on replay. The Go-only crossed-transfer concurrency test passes. Q13 has 14/14 HTTP parity cases; Q10-Q13 total 46/46, plus Q9 cross-backend replay 1/1. Read baseline: 32/32.
 
-The monolith route mismatch and conditional Go divergence are documented with source file/line references in ADR-0006 and `docs/refactor-findings.md`. Docker verification passed: `gofmt -l .` emitted no Go paths, `go vet ./...` emitted no diagnostics, and `go test -p 1 -count=1 ./...` passed. Production, AWS, Cloudflare, and the monolith's SES provider failure path remain NO VERIFICADO.
+The monolith route mismatch and conditional Go divergence are documented with source file/line references in ADR-0006 and `docs/refactor-findings.md`. Docker verification passed: `gofmt -l .` emitted no Go paths, `go vet ./...` emitted no diagnostics, and `go test -p 1 -count=1 ./...` passed. Production, AWS, Cloudflare, and live SES delivery remain NO VERIFICADO; Q20 later exercised the isolated monolith SES failure path.
 
 ## Q14 complete: least-privilege write role and Terraform
 
@@ -42,7 +42,7 @@ Read-only monolith audit confirmed `IdempotencyCleanupTask.java:27-32` runs `0 0
 
 ## Q16 complete: recurring transaction worker
 
-Audited `RecurringScheduler.java:20-25`, `RecurringExecutionService.java:99-150`, `RepositoryRecurringTransaction.java:29-42`, `RecurringTransactionExecutor.java:66-97,110-154,156-225`, and `ServiceExpense.newExpense` / `ServiceIncome.newIncome`. Go selects the same due set without imposing a new order, locks and rechecks each recurrence, creates the income/expense through the existing write service in that transaction, then advances its date and resets failure count/reason. Monthly/yearly advancement uses `platform/timex`; a caught-up recurrence posts once and advances beyond today. Failures roll back domain writes, are recorded separately, and deactivate after three attempts. Success leaves `last_failure_at` intact. SES failure emails are omitted and listed in `docs/alcance3-pendientes.md`.
+Audited `RecurringScheduler.java:20-25`, `RecurringExecutionService.java:99-150`, `RepositoryRecurringTransaction.java:29-42`, `RecurringTransactionExecutor.java:66-97,110-154,156-225`, and `ServiceExpense.newExpense` / `ServiceIncome.newIncome`. Go selects the same due set without imposing a new order, locks and rechecks each recurrence, creates the income/expense through the existing write service in that transaction, then advances its date and resets failure count/reason. Monthly/yearly advancement uses `platform/timex`; a caught-up recurrence posts once and advances beyond today. Failures roll back domain writes, are recorded separately, and deactivate after three attempts. Success leaves `last_failure_at` intact. Q20 adds the matching SES failure email after the failure record commits.
 
 The isolated PostgreSQL suite ran with `bflow_go_rw`, not the admin connection for application writes. It passed two concurrent worker invocations with one income and one expense total, exact balance delta, recurrence flags and next-date advancement; checked inactive-account failure and pause after three attempts; and forced an advancement trigger failure to prove the movement and balance roll back while failure state commits separately. The full Compose parity run also passed the existing 32/32 read baseline and 46/46 Q10-Q13 write cases. No production connection or schedule enablement occurred.
 
@@ -60,3 +60,26 @@ Stage Cognito client IDs, API Gateway routes, cookie behavior, and feature-flag 
 ## Q19 complete: pending operation and job inventory
 
 Added `docs/alcance4-inventario.md` from the 102-operation `frontend-api` OpenAPI map, Java controllers/services/entities/repositories, the full `@Scheduled` search, and all SQS pollers. It lists the 62 pending API operations individually, with table names, external calls, S/M/L effort, risk, and source classes. It records 14 jobs/pollers: 2 already implemented and 12 pending. The recommended execution order follows Q21 through Q28, with Gmail token compatibility before coding and hard deletion last. No production or external service was accessed.
+
+## Q20 complete: external effect ports and write retrofit
+
+`internal/platform/effects` provides SES, FCM, S3 presign, Cognito admin,
+notification-store and dispatch ports/adapters with fakes. ADR-0010 lists the
+three new AWS SDK service modules and operations; FCM uses stdlib RS256/OAuth2
+and the Firebase Admin Java retry contract. The original localized monolith
+templates for group budget success and recurring failure are embedded. SES
+budget email runs before transaction commit so provider failure rolls back the
+expense and notification; FCM runs after commit. Recurring failure mail follows
+the independently committed failure record. The map marks SES/FCM delivery for
+the four expense routes **NO VERIFICADO**. Monolith audit found no matching
+notifications for income writes or direct budget CRUD.
+
+Docker parity passed: read baseline 32/32, Q10-Q13 writes 46/46, cross-backend
+idempotency replay 1/1, and Q20 quick-expense SES failure rollback 1/1. Q20
+compared the response, notification/audit rows, quick-expense row count, and
+wallet balance against the monolith. The first whole-suite run hit the isolated
+monolith's in-memory rate limiter; restarting only those two local containers
+cleared it and the second full run passed. Unit tests for effects, transactions
+and recurring passed. Terraform 1.11.4 `fmt` and `validate` passed. No AWS plan,
+apply, production connection or real SES/FCM/S3/Cognito call was made; all live
+provider delivery remains **NO VERIFICADO**.
