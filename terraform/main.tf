@@ -1,12 +1,208 @@
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 
+resource "aws_cloudwatch_log_group" "authz" {
+  name              = "/aws/lambda/bflow-authz"
+  retention_in_days = 7
+  tags              = var.tags
+}
+
+resource "aws_iam_role" "authz" {
+  name = "bflow-authz-execution"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy" "authz" {
+  name = "bflow-authz-runtime"
+  role = aws_iam_role.authz.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource = "${aws_cloudwatch_log_group.authz.arn}:*"
+    }]
+  })
+}
+
+resource "aws_lambda_function" "authz" {
+  function_name                  = "bflow-authz"
+  role                           = aws_iam_role.authz.arn
+  filename                       = "${path.module}/${var.authz_lambda_zip_path}"
+  source_code_hash               = filebase64sha256("${path.module}/${var.authz_lambda_zip_path}")
+  handler                        = "bootstrap"
+  runtime                        = "provided.al2023"
+  architectures                  = ["arm64"]
+  memory_size                    = 128
+  timeout                        = 8
+  reserved_concurrent_executions = var.reserved_concurrent_executions
+  environment {
+    variables = {
+      COGNITO_USER_POOL_ID = var.cognito_user_pool_id
+      COGNITO_CLIENT_IDS   = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
+      ALLOWED_ORIGINS      = join(",", var.session_allowed_origins)
+    }
+  }
+  depends_on = [aws_cloudwatch_log_group.authz]
+  tags       = var.tags
+}
+
 locals {
   log_group_name = "/aws/lambda/${var.function_name}"
   parameter_arns = [
     "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.database_url_parameter_name}",
     "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.polar_secret_parameter_name}",
   ]
+}
+
+locals {
+  public_api_domains = toset(["legal", "contact", "auth"])
+  public_api_routes = {
+    "GET /api/v1/legal/{documentType}"   = { domain = "legal", auth = "NONE" }
+    "POST /api/v1/contact"               = { domain = "contact", auth = "CUSTOM" }
+    "POST /api/v1/auth/session/exchange" = { domain = "auth", auth = "NONE" }
+    "POST /api/v1/auth/session/restore"  = { domain = "auth", auth = "NONE" }
+    "POST /api/v1/auth/session/logout"   = { domain = "auth", auth = "NONE" }
+    "POST /api/v2/auth/session/exchange" = { domain = "auth", auth = "NONE" }
+    "POST /api/v2/auth/session/restore"  = { domain = "auth", auth = "NONE" }
+    "POST /api/v2/auth/session/logout"   = { domain = "auth", auth = "NONE" }
+  }
+  public_api_log_group_names = {
+    for domain in local.public_api_domains : domain => "/aws/lambda/bflow-${domain}"
+  }
+  public_contact_statements = [
+    {
+      Sid      = "ReadContactEmailSender"
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameter"]
+      Resource = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ses_from_email_parameter_name}"
+    },
+    {
+      Sid      = "DecryptContactEmailSender"
+      Effect   = "Allow"
+      Action   = ["kms:Decrypt"]
+      Resource = "*"
+      Condition = {
+        StringEquals               = { "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}" }
+        "ForAnyValue:StringEquals" = { "kms:EncryptionContext:PARAMETER_ARN" = ["arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ses_from_email_parameter_name}"] }
+      }
+    },
+    {
+      Sid      = "SendContactEmail"
+      Effect   = "Allow"
+      Action   = ["ses:SendEmail"]
+      Resource = [var.ses_from_identity_arn]
+    }
+  ]
+  public_api_environment = {
+    contact = {
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME = var.ses_from_email_parameter_name
+      SUPPORT_EMAIL                     = var.support_email
+      APP_EMAIL_LOGO_URL                = var.email_logo_url
+      LOG_LEVEL                         = "INFO"
+    }
+    auth = {
+      COGNITO_DOMAIN        = var.cognito_domain
+      COGNITO_WEB_CLIENT_ID = var.cognito_web_client_id
+      COGNITO_REDIRECT_URI  = var.cognito_redirect_uri
+      ALLOWED_ORIGINS       = join(",", var.session_allowed_origins)
+      LOG_LEVEL             = "INFO"
+    }
+  }
+}
+
+resource "aws_cloudwatch_log_group" "public_api" {
+  for_each          = local.public_api_domains
+  name              = local.public_api_log_group_names[each.key]
+  retention_in_days = 7
+  tags              = var.tags
+}
+
+resource "aws_iam_role" "public_api" {
+  for_each = local.public_api_domains
+  name     = "bflow-${each.key}-execution"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy" "public_api" {
+  for_each = local.public_api_domains
+  name     = "bflow-${each.key}-runtime"
+  role     = aws_iam_role.public_api[each.key].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat(
+      [{
+        Sid      = "WriteFunctionLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.public_api[each.key].arn}:*"
+      }],
+      [for statement in local.public_contact_statements : statement if each.key == "contact"],
+    )
+  })
+}
+
+resource "aws_lambda_function" "public_api" {
+  for_each                       = local.public_api_domains
+  function_name                  = "bflow-${each.key}"
+  role                           = aws_iam_role.public_api[each.key].arn
+  filename                       = "${path.module}/${var.public_lambda_zip_paths[each.key]}"
+  source_code_hash               = filebase64sha256("${path.module}/${var.public_lambda_zip_paths[each.key]}")
+  handler                        = "bootstrap"
+  runtime                        = "provided.al2023"
+  architectures                  = ["arm64"]
+  memory_size                    = 256
+  timeout                        = 15
+  reserved_concurrent_executions = var.reserved_concurrent_executions
+
+  environment {
+    variables = lookup(local.public_api_environment, each.key, { LOG_LEVEL = "INFO" })
+  }
+
+  depends_on = [aws_cloudwatch_log_group.public_api]
+  tags       = var.tags
+}
+
+resource "aws_apigatewayv2_integration" "public_api" {
+  for_each = local.public_api_domains
+  api_id   = aws_apigatewayv2_api.read_api.id
+
+  integration_type       = "AWS_PROXY"
+  integration_method     = "POST"
+  integration_uri        = aws_lambda_function.public_api[each.key].invoke_arn
+  payload_format_version = "2.0"
+  timeout_milliseconds   = 15000
+}
+
+resource "aws_apigatewayv2_route" "public_api" {
+  for_each  = local.public_api_routes
+  api_id    = aws_apigatewayv2_api.read_api.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.public_api[each.value.domain].id}"
+
+  authorization_type = each.value.auth
+  authorizer_id      = each.value.auth == "CUSTOM" ? aws_apigatewayv2_authorizer.cookie_or_bearer.id : null
+}
+
+resource "aws_lambda_permission" "public_api" {
+  for_each      = local.public_api_routes
+  statement_id  = "AllowPublicRoute-${substr(sha1(each.key), 0, 12)}"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.public_api[each.value.domain].function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.read_api.execution_arn}/*/${split(" ", each.key)[0]}/${replace(split(" ", each.key)[1], "{documentType}", "*")}"
 }
 
 resource "aws_cloudwatch_log_group" "subscription_webhooks" {
@@ -121,6 +317,7 @@ locals {
     "budgets",
     "categories",
     "notifications",
+    "users",
     "files",
     "receipts",
   ])
@@ -131,12 +328,15 @@ locals {
   read_parameter_arn  = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.database_url_parameter_name}"
   read_parameter_arns = [local.read_parameter_arn]
   read_routes = {
+    "POST /api/v1/auth/sync"                        = "users"
     "POST /api/v1/files/presigned-upload"           = "files"
     "POST /api/v1/files/{id}/complete"              = "files"
     "POST /api/v1/receipts"                         = "receipts"
     "GET /api/v1/receipts/{id}"                     = "receipts"
     "POST /api/v1/receipts/{id}/confirm"            = "receipts"
     "DELETE /api/v1/receipts/{id}"                  = "receipts"
+    "GET /api/v1/users/me"                          = "users"
+    "PATCH /api/v1/users/me"                        = "users"
     "GET /api/v1/dashboard/balance"                 = "dashboard"
     "GET /api/v1/dashboard/averages"                = "dashboard"
     "GET /api/v1/dashboard/recent-activity"         = "dashboard"
@@ -157,6 +357,9 @@ locals {
     "GET /api/v1/categories"                        = "categories"
     "GET /api/v1/notifications"                     = "notifications"
     "GET /api/v1/notifications/unread-count"        = "notifications"
+    "PATCH /api/v1/notifications/{id}/read"         = "notifications"
+    "POST /api/v1/notifications/devices"            = "notifications"
+    "DELETE /api/v1/notifications/devices"          = "notifications"
   }
   read_routes_v2 = {
     for route, domain in local.read_routes : replace(route, "/api/v1/", "/api/v2/") => domain
@@ -334,20 +537,22 @@ resource "aws_cloudwatch_log_group" "read_api_gateway" {
   tags              = var.tags
 }
 
-resource "aws_apigatewayv2_authorizer" "cognito" {
-  api_id           = aws_apigatewayv2_api.read_api.id
-  name             = "cognito-jwt"
-  authorizer_type  = "JWT"
-  identity_sources = ["$request.header.Authorization"]
+resource "aws_apigatewayv2_authorizer" "cookie_or_bearer" {
+  api_id                            = aws_apigatewayv2_api.read_api.id
+  name                              = "cognito-cookie-or-bearer"
+  authorizer_type                   = "REQUEST"
+  authorizer_uri                    = aws_lambda_function.authz.invoke_arn
+  authorizer_payload_format_version = "2.0"
+  enable_simple_responses           = true
+  identity_sources                  = []
+}
 
-  jwt_configuration {
-    audience = [
-      var.cognito_web_client_id,
-      var.cognito_mobile_client_id,
-      var.cognito_mcp_client_id,
-    ]
-    issuer = "https://cognito-idp.${var.aws_region}.amazonaws.com/${var.cognito_user_pool_id}"
-  }
+resource "aws_lambda_permission" "invoke_authz" {
+  statement_id  = "AllowHttpApiInvokeAuthorizer"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.authz.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.read_api.execution_arn}/authorizers/${aws_apigatewayv2_authorizer.cookie_or_bearer.id}"
 }
 
 resource "aws_apigatewayv2_integration" "read_api" {
@@ -367,8 +572,8 @@ resource "aws_apigatewayv2_route" "read_api" {
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.read_api[each.value].id}"
 
-  authorization_type = "JWT"
-  authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
+  authorization_type = "CUSTOM"
+  authorizer_id      = aws_apigatewayv2_authorizer.cookie_or_bearer.id
 }
 
 resource "aws_lambda_permission" "read_api" {
@@ -377,7 +582,7 @@ resource "aws_lambda_permission" "read_api" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.read_api[each.value].function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.read_api.execution_arn}/*/GET/${replace(replace(trimprefix(each.key, "GET "), "{id}", "*"), "{walletId}", "*")}"
+  source_arn    = "${aws_apigatewayv2_api.read_api.execution_arn}/*/${split(" ", each.key)[0]}/${replace(replace(replace(split(" ", each.key)[1], "{id}", "*"), "{walletId}", "*"), "{userId}", "*")}"
 }
 
 resource "aws_apigatewayv2_stage" "read_api" {

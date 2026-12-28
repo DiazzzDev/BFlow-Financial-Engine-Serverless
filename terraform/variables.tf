@@ -60,8 +60,37 @@ variable "cognito_mcp_client_id" {
   type        = string
 }
 
+variable "cognito_domain" {
+  description = "Cognito Hosted UI domain, with or without the https scheme."
+  type        = string
+}
+
+variable "cognito_redirect_uri" {
+  description = "Exact OAuth callback URI registered on the Cognito web app client."
+  type        = string
+}
+
+variable "session_allowed_origins" {
+  description = "Exact browser origins allowed to establish, restore, and close web sessions."
+  type        = list(string)
+  default = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+    "https://bflow-2why.onrender.com",
+    "https://www.bflow-studio.com",
+  ]
+}
+
+variable "authz_lambda_zip_path" {
+  description = "Path, relative to terraform/, for the cookie-or-bearer Cognito authorizer Lambda archive."
+  type        = string
+  default     = "../dist/authz.zip"
+}
+
 variable "read_lambda_zip_paths" {
-  description = "Paths, relative to terraform/, for the six read API Lambda archives."
+  description = "Paths, relative to terraform/, for the read and user API Lambda archives."
   type        = map(string)
   default = {
     dashboard     = "../dist/dashboard.zip"
@@ -70,6 +99,7 @@ variable "read_lambda_zip_paths" {
     budgets       = "../dist/budgets.zip"
     categories    = "../dist/categories.zip"
     notifications = "../dist/notifications.zip"
+    users         = "../dist/users.zip"
     files         = "../dist/files.zip"
     receipts      = "../dist/receipts.zip"
   }
@@ -77,12 +107,12 @@ variable "read_lambda_zip_paths" {
   validation {
     condition = length(setsubtract(
       toset(keys(var.read_lambda_zip_paths)),
-      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "files", "receipts"])
+      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "users", "files", "receipts"])
       )) == 0 && length(setsubtract(
-      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "files", "receipts"]),
+      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "users", "files", "receipts"]),
       toset(keys(var.read_lambda_zip_paths))
     )) == 0
-    error_message = "read_lambda_zip_paths must provide exactly the read, file, and receipt API domain archives."
+    error_message = "read_lambda_zip_paths must provide exactly the read, user, file, and receipt API domain archives."
   }
 }
 
@@ -155,6 +185,21 @@ variable "write_lambda_zip_paths" {
       "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
     ]), toset(keys(var.write_lambda_zip_paths)))) == 0
     error_message = "write_lambda_zip_paths must provide exactly the six write API domain archives."
+  }
+}
+
+variable "public_lambda_zip_paths" {
+  description = "Paths, relative to terraform/, for legal, contact, and auth session Lambda archives."
+  type        = map(string)
+  default = {
+    legal   = "../dist/legal.zip"
+    contact = "../dist/contact.zip"
+    auth    = "../dist/auth.zip"
+  }
+
+  validation {
+    condition     = length(setsubtract(toset(keys(var.public_lambda_zip_paths)), toset(["legal", "contact", "auth"]))) == 0 && length(setsubtract(toset(["legal", "contact", "auth"]), toset(keys(var.public_lambda_zip_paths)))) == 0
+    error_message = "public_lambda_zip_paths must provide exactly legal, contact, and auth archives."
   }
 }
 

@@ -1,3 +1,5 @@
+//go:build integration
+
 package pg
 
 import (
@@ -13,6 +15,9 @@ import (
 func TestPgBouncerTransactionPoolingWithSimpleProtocol(t *testing.T) {
 	connectionString := os.Getenv("TEST_PGBOUNCER_URL")
 	if connectionString == "" {
+		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
+			t.Fatal("TEST_PGBOUNCER_URL is required when REQUIRE_INTEGRATION=1")
+		}
 		t.Skip("set TEST_PGBOUNCER_URL to run the local PgBouncer integration test")
 	}
 

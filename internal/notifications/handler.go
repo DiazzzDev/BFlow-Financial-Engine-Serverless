@@ -2,10 +2,13 @@ package notifications
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"net/http"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
 type Handler struct {
@@ -36,4 +39,32 @@ func (handler *Handler) list(ctx context.Context, _ apigw.Request, identity apig
 
 func (handler *Handler) unreadCount(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {
 	return handler.service.UnreadCount(ctx, identity.Cognito.Subject)
+}
+
+func (handler *Handler) markRead(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	id := request.PathParameters["id"]
+	if id == "" {
+		return nil, httpx.NewAPIError(http.StatusBadRequest, "", "notification id is required", nil)
+	}
+	return nil, handler.service.MarkRead(ctx, identity.Cognito.Subject, id)
+}
+func (handler *Handler) registerDevice(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	var input struct {
+		Token    string `json:"token"`
+		Platform string `json:"platform"`
+	}
+	if err := json.Unmarshal([]byte(request.Body), &input); err != nil {
+		return nil, httpx.NewAPIError(http.StatusBadRequest, "", "invalid device request", err)
+	}
+	if input.Token == "" || (input.Platform != "WEB" && input.Platform != "ANDROID" && input.Platform != "IOS") {
+		return nil, httpx.NewAPIError(http.StatusBadRequest, "", "token and valid platform are required", nil)
+	}
+	return nil, handler.service.RegisterDevice(ctx, identity.Cognito.Subject, input.Token, input.Platform)
+}
+func (handler *Handler) unregisterDevice(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	token := request.Query.Get("token")
+	if token == "" {
+		return nil, httpx.NewAPIError(http.StatusBadRequest, "", "token is required", nil)
+	}
+	return nil, handler.service.UnregisterDevice(ctx, identity.Cognito.Subject, token)
 }

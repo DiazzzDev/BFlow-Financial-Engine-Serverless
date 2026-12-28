@@ -18,14 +18,16 @@ type ErrorMapper func(error) error
 type AfterResponse func(context.Context, Request, Identity, int) error
 
 type Route struct {
-	Middleware   []Middleware
-	MessageKey   string
-	StatusCode   int
-	ResponsePath string
-	NoContent    bool
-	Handle       Endpoint
-	MapError     ErrorMapper
-	After        AfterResponse
+	Middleware          []Middleware
+	MessageKey          string
+	StatusCode          int
+	NoContentStatusCode int
+	ResponsePath        string
+	NoContent           bool
+	Public              bool
+	Handle              Endpoint
+	MapError            ErrorMapper
+	After               AfterResponse
 }
 
 // RawResponse carries an already encoded response when an endpoint must
@@ -50,9 +52,13 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 		(exists && !strings.HasPrefix(request.RouteKey, request.Method+" ")) {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusMethodNotAllowed, "", "Method not allowed", nil))
 	}
-	identity, err := RequireClaims()(ctx, request, Identity{})
-	if err != nil {
-		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", err))
+	identity := Identity{}
+	var err error
+	if !exists || !route.Public {
+		identity, err = RequireClaims()(ctx, request, identity)
+		if err != nil {
+			return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", err))
+		}
 	}
 	if !exists {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", "Endpoint not found", nil))
@@ -79,7 +85,11 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
 	}
 	if route.NoContent {
-		response := events.APIGatewayV2HTTPResponse{StatusCode: http.StatusNoContent}
+		status := route.NoContentStatusCode
+		if status == 0 {
+			status = http.StatusNoContent
+		}
+		response := events.APIGatewayV2HTTPResponse{StatusCode: status}
 		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
 	}
 	message, err := i18n.Message(route.MessageKey, i18n.Language(request.Headers))

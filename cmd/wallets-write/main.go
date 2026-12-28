@@ -7,7 +7,9 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/logging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/secrets"
@@ -39,8 +41,17 @@ func run() error {
 		return fmt.Errorf("open write database: %w", err)
 	}
 	defer pool.Close()
+	fromValue, err := secrets.Value(ctx, "AWS_SES_FROM_EMAIL", "AWS_SES_FROM_EMAIL_PARAMETER_NAME")
+	if err != nil {
+		return fmt.Errorf("load wallet invitation SES sender: %w", err)
+	}
+	from, err := secrets.Resolve(ctx, ssm.NewFromConfig(awsConfig), fromValue)
+	if err != nil {
+		return fmt.Errorf("resolve wallet invitation SES sender: %w", err)
+	}
 	repository := wallets.NewWriteRepository(pool, pool)
-	handler := wallets.NewWriteHandler(wallets.NewWriteService(repository), logging.New())
+	mailer := effects.NewAWSWalletInvitationMailer(effects.NewSESAdapter(sesv2.NewFromConfig(awsConfig), from))
+	handler := wallets.NewWriteHandler(wallets.NewWriteService(repository, mailer), logging.New())
 	lambda.Start(handler.Handle)
 	return nil
 }

@@ -1,3 +1,5 @@
+//go:build integration
+
 package parity
 
 import (
@@ -29,6 +31,9 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 	clientID := os.Getenv("PARITY_CLIENT_ID")
 	keyPath := os.Getenv("PARITY_PRIVATE_KEY_PATH")
 	if baseURL == "" || databaseURL == "" {
+		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
+			t.Fatal("MONOLITH_BASE_URL and PARITY_DATABASE_URL are required when REQUIRE_INTEGRATION=1")
+		}
 		t.Skip("set MONOLITH_BASE_URL and PARITY_DATABASE_URL to run read API parity tests")
 	}
 	if issuer == "" || clientID == "" || keyPath == "" {

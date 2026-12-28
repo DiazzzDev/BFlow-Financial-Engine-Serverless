@@ -1,3 +1,5 @@
+//go:build integration
+
 package authz
 
 import (
@@ -14,6 +16,9 @@ import (
 func TestWalletMembershipCannotReadForeignWallet(t *testing.T) {
 	connectionString := os.Getenv("TEST_DATABASE_URL")
 	if connectionString == "" {
+		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
+			t.Fatal("TEST_DATABASE_URL is required when REQUIRE_INTEGRATION=1")
+		}
 		t.Skip("set TEST_DATABASE_URL to run the Postgres authorization integration test")
 	}
 	config, err := pgx.ParseConfig(connectionString)

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New contact message</title></head>
+<body style="margin:0;background:#0f1217;color:#fff;font-family:Arial,sans-serif;padding:32px 16px">
+  <main style="max-width:600px;margin:auto;background:#1a1f26;border:1px solid #303640;border-radius:18px;padding:32px">
+    {{if .LogoURL}}<p><img src="{{.LogoURL}}" alt="BFlow" width="72"></p>{{end}}
+    <h1 style="font-size:24px">New contact message</h1>
+    <p style="color:#a4a9b3">A new message was submitted through the BFlow contact form.</p>
+    <table style="width:100%;border-collapse:collapse;margin:24px 0">
+      <tr><th align="left" style="padding:8px 0;color:#a4a9b3">Name</th><td align="right">{{.Name}}</td></tr>
+      <tr><th align="left" style="padding:8px 0;color:#a4a9b3">Email</th><td align="right"><a style="color:#f38533" href="mailto:{{.Email}}">{{.Email}}</a></td></tr>
+      <tr><th align="left" style="padding:8px 0;color:#a4a9b3">Subject</th><td align="right">{{.Subject}}</td></tr>
+    </table>
+    <h2 style="font-size:16px">Message</h2>
+    <p style="background:#13161c;border-left:3px solid #f46a12;padding:16px;white-space:pre-line;color:#c6cad1">{{.Message}}</p>
+    <p style="margin-top:28px"><a style="display:block;text-align:center;background:#f46a12;color:#fff;text-decoration:none;padding:14px;border-radius:10px" href="mailto:{{.Email}}">Reply to {{.Name}}</a></p>
+    <p style="color:#737883;font-size:12px">BFlow · {{.Year}}</p>
+  </main>
+</body>
+</html>

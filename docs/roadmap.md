@@ -1,6 +1,11 @@
-# Roadmap de migración (alcances 2–5)
+# Roadmap histórico de migración (alcances 2–5)
 
-Este documento es planificación; no se implementan aquí los alcances siguientes. Cada módulo se migra con OpenAPI y esquema Flyway vigentes, pruebas de equivalencia y despliegue incremental con el monolito.
+Este documento conserva el plan de slices original y algunas secciones quedaron
+obsoletas tras trabajo posterior. Para el estado actual de módulos y los
+bloqueos para operar sin ECS, usa
+[`docs/migration-independence.md`](migration-independence.md). CI valida la
+calidad interna serverless; la comparación con el monolito es una herramienta
+local aparte y no es requisito del workflow CI.
 
 ## Estado local del Alcance 2
 
@@ -111,7 +116,7 @@ verificaciones y revisar la propuesta de throttling de ADR-0003.
 
 - Completar `subscription-webhooks` solo para proveedores aprobados y migrar operaciones restantes de suscripción/pagos.
 - Sustituir `@Scheduled` por EventBridge Scheduler y/o Lambda invocada por eventos, con idempotencia y límites de concurrencia.
-- Revisar auth, notificaciones, archivos/contacto/legal, observabilidad y retirar rutas del monolito solo al cerrar la paridad.
+- Revisar auth, notificaciones, archivos, observabilidad y retirar rutas del monolito solo al cerrar la paridad. Legal y Contacto ya tienen handlers e infraestructura en el slice de `docs/legal-contact-parity.md`; su equivalencia de stage sigue pendiente.
 
 **Terminado cuando**
 

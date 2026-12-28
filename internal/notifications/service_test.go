@@ -26,6 +26,10 @@ func (repository *fakeRepository) UnreadCount(_ context.Context, userID string) 
 	return 3, nil
 }
 
+func (*fakeRepository) MarkRead(context.Context, string, string) error               { return nil }
+func (*fakeRepository) RegisterDevice(context.Context, string, string, string) error { return nil }
+func (*fakeRepository) UnregisterDevice(context.Context, string, string) error       { return nil }
+
 func TestServiceResolvesUserForEachReadOperation(t *testing.T) {
 	repository := &fakeRepository{}
 	var operations []authz.ReadOperation

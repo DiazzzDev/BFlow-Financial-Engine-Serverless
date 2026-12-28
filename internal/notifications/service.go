@@ -10,6 +10,9 @@ import (
 type Repository interface {
 	ListNotifications(context.Context, string) ([]Notification, error)
 	UnreadCount(context.Context, string) (int64, error)
+	MarkRead(context.Context, string, string) error
+	RegisterDevice(context.Context, string, string, string) error
+	UnregisterDevice(context.Context, string, string) error
 }
 
 type UserResolver func(context.Context, string, authz.ReadOperation) (string, error)
@@ -17,6 +20,9 @@ type UserResolver func(context.Context, string, authz.ReadOperation) (string, er
 type Service interface {
 	List(context.Context, string) ([]Notification, error)
 	UnreadCount(context.Context, string) (int64, error)
+	MarkRead(context.Context, string, string) error
+	RegisterDevice(context.Context, string, string, string) error
+	UnregisterDevice(context.Context, string, string) error
 }
 
 type service struct {
@@ -42,6 +48,30 @@ func (service *service) UnreadCount(ctx context.Context, subject string) (int64,
 		return 0, err
 	}
 	return service.repository.UnreadCount(ctx, userID)
+}
+
+func (service *service) MarkRead(ctx context.Context, subject, notificationID string) error {
+	userID, err := service.resolve(ctx, subject, authz.NotificationsList)
+	if err != nil {
+		return err
+	}
+	return service.repository.MarkRead(ctx, userID, notificationID)
+}
+
+func (service *service) RegisterDevice(ctx context.Context, subject, token, platform string) error {
+	userID, err := service.resolve(ctx, subject, authz.NotificationsList)
+	if err != nil {
+		return err
+	}
+	return service.repository.RegisterDevice(ctx, userID, token, platform)
+}
+
+func (service *service) UnregisterDevice(ctx context.Context, subject, token string) error {
+	userID, err := service.resolve(ctx, subject, authz.NotificationsList)
+	if err != nil {
+		return err
+	}
+	return service.repository.UnregisterDevice(ctx, userID, token)
 }
 
 func (service *service) resolve(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {

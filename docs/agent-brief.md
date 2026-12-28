@@ -8,7 +8,7 @@ Migrar TODO el producto del monolito ECS a Go/serverless, verificar en produccio
 1. Sin cambios de comportamiento salvo los listados en "Decisiones tomadas". Un bug encontrado se anota en docs/refactor-findings.md; se corrige solo si está autorizado aquí.
 2. Todo cambio de comportamiento autorizado va en su propio commit, separado del refactor.
 3. Sin dependencias nuevas salvo SDKs AWS para SES, S3, Textract, SQS/SNS y Cognito admin. Cada uso requiere un ADR corto que nombre modulo y operacion. Para FCM prefiere stdlib con OAuth2/crypto; si no basta, usa el modulo minimo y justificalo en el mismo ADR. No agregues otras dependencias.
-4. Commits pequeños, uno por paso, solo en verde: gofmt -l vacío, go vet ./..., go test -count=1 ./... y paridad cuando aplique.
+4. Commits pequeños, uno por paso, solo en verde: gofmt -l vacío, go vet ./... y go test -count=1 ./...; la paridad se ejecuta localmente cuando aplique, fuera del gate CI de calidad interna.
 5. Mueve y parte el código existente conservando su lógica; no reescribas desde cero.
 6. No toques el monolito. No borres archivos que no sean tuyos (.github/modernize se ignora).
 7. Convenciones: identificadores en inglés, slog, errores con %w, error siempre último retorno.
@@ -77,16 +77,16 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q15. Limpieza idempotency; schedule disabled. Otras limpiezas pasan al inventario Q19.
 - [x] Q16. Worker recurrente probado en DB aislada; schedule disabled. Q20 añade su correo SES de fallo; schedule permanece disabled.
 - [x] Q17. Cutover plan historico; reemplazar por politica total en Q28.
-- [x] Q18. `platform/apigw` comparte handlers v1/v2; Terraform duplica rutas implementadas; transfer v2 `/api/v2/transfers` y alias v1 con errata; mapa OpenAPI `frontend-api` de 102 operaciones; ADR de cookie Path y tres Cognito audiences por nombres de variables. Stage/AWS NO VERIFICADO.
-- [x] Q19. `docs/alcance4-inventario.md`: 62 operaciones pendientes y 12 jobs pendientes, con tablas, efectos, esfuerzo/riesgo y orden recomendado auditados en Java.
+- [x] Q18. `platform/apigw` comparte handlers v1/v2; Terraform duplica rutas implementadas; transfer v2 `/api/v2/transfers` y alias v1 con errata; ADR de cookie Path y tres Cognito audiences por nombres de variables. El mapa actual tiene 101 operaciones: 68 implementadas y 33 pendientes. Stage/AWS NO VERIFICADO.
+- [x] Q19. `docs/alcance4-inventario.md`: snapshot original de 62 operaciones y 12 jobs pendientes, con tablas, efectos, esfuerzo/riesgo y orden recomendado auditados en Java. Ese conteo era el corte de Q19, no el estado actual.
 - [x] Q20. Puertos/adapters/fakes SES (plantillas), FCM, S3 presigned y Cognito admin; retrofit de avisos en gastos normales, cambios/quick-expense y gasto recurrente. Paridad aislada de error SES 1/1; SES/FCM/S3/Cognito reales **NO VERIFICADO**. Income/quick-income y CRUD de budgets no tienen esos avisos en el monolito. DETENERSE y reportar.
-- [ ] Q21. Lecturas pendientes sin efectos externos; paridad ejecutada.
-- [ ] Q22. Usuarios/perfil, legal, invitaciones con SES; paridad ejecutada.
-- [ ] Q23. Suscripciones, Polar/Wompi y renovacion; transiciones de tabla, event idempotency y paridad. DETENERSE y reportar.
-- [ ] Q24. Archivos e imports.
-- [ ] Q25. Gmail OAuth/sync y pipeline recibos/OCR; antes de codigo confirmar cifrado compatible de tokens Gmail.
-- [ ] Q26. Borrado de cuentas, endpoint/job y Cognito admin; ultimo, DB aislada/fakes, lista de tablas y comparacion.
-- [ ] Q27. `tools/compare` solo lectura: dos URLs y token por env; GET del mapa v2; comparar v1/v2; sin cuerpos/PII; DB aislada.
+- [ ] Q21. Parcial: `GET /api/v2/legal/{documentType}` está implementado; el mapa mantiene 16 GET pendientes, incluidos planes, recurrencia, transferencias, usuarios, Gmail y descargas. Falta implementar y ejecutar paridad.
+- [ ] Q22. Parcial: auth-session tiene 4/5 operaciones implementadas; users tiene 2 implementadas y 5 pendientes (incluye los dos endpoints de borrado/cancelación reservados para Q26); Legal 1/1, Contact 1/1 e invitaciones wallet 11/11 implementadas según el mapa. Falta cerrar las rutas pendientes y aportar evidencia de paridad; SES/FCM reales NO VERIFICADO.
+- [ ] Q23. Pendiente: las 5 operaciones de suscripción siguen pendientes; webhook Polar figura implementado. Wompi está retirado de alcance. Faltan transiciones, jobs de renovación y paridad. DETENERSE y reportar.
+- [ ] Q24. Parcial: 2/3 operaciones Storage implementadas; descarga y `POST /api/v2/import/csv` pendientes.
+- [ ] Q25. Parcial: flujo HTTP de recibos 4/5 implementado y los dos workers OCR implementados en `6f0c925`; endpoint de upload pendiente. Las 6 operaciones Gmail y sus jobs siguen pendientes; confirmar compatibilidad de cifrado Gmail antes de implementarlas.
+- [ ] Q26. Pendiente: `DELETE /api/v2/users/me` y `POST /api/v2/users/me/deletion/cancel` siguen pendientes en el mapa, igual que hard-delete de cuenta y limpieza asociada. Último, DB aislada/fakes, lista de tablas y comparación.
+- [ ] Q27. `tools/compare` solo lectura aún no existe: dos URLs y token por env; GET del mapa v2; comparar v1/v2; sin cuerpos/PII; DB aislada.
 - [ ] Q28. Cutover total: regla Cloudflare `/api/v2/*`, flags con reversa, alias v1 a Lambda antes de apagar ECS, verificacion y apagado. DETENERSE.
 - [ ] Q6b (DIFERIDO). Polar: payload/resolver/transitions/repository/service <=150; Process <=60.
 - [ ] Q7 (DIFERIDO). golangci, check-go-size, archtest y cobertura.
@@ -99,3 +99,13 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 Un chequeo en rojo que no resuelvas en dos intentos; una divergencia no autorizada; una accion que necesite credenciales o toque algo real; las paradas explicitas Q20, Q23 y Q28; y antes de agotar contexto (commit en verde o WIP-NOTES.md).
 ## Reporte en cada parada
 Salida literal de `gofmt -l .`, `go vet ./...` y `go test -count=1 ./...`; paridad ejecutada vs linea base; tabla antes/despues (lineas de produccion, archivo mas grande, funcion mas larga, lineas de test); decisiones de comportamiento y commits; NO VERIFICADO. Para Q20/Q23/Q28 agrega cuantas operaciones y jobs quedan por estado implementada/pendiente.
+
+## Corte de cobertura comprobado (2026-12-28)
+
+`docs/v2-endpoint-map.json` lista 101 operaciones lógicas, sin contar cada alias v1/v2 por separado: 68 implementadas y 33 pendientes. Las dos rutas de eliminación/cancelación de cuenta están marcadas pendientes porque Q26 las mantiene dentro de la migración total. Por método, quedan 16 GET, 1 PUT, 3 DELETE, 8 POST y 5 PATCH pendientes.
+
+El inventario registra 14 jobs: 4 implementados (limpieza de idempotencia, worker recurrente y workers OCR de solicitud/resultado) y 10 pendientes. El commit `6f0c925` completa el código de OCR y sus mappings de infraestructura; su ejecución en AWS no está verificada. Schedule recurrente e idempotency siguen DISABLED. Implementación en el mapa no implica paridad ni entrega externa verificada.
+
+En `git log`, `6f0c925` es HEAD; los hitos anteriores relevantes son Q20 `5da0f52`, Q19 `0051404` y Q18 `ace95d8`. No hay commits Q21/Q22. Los estados implementados de auth/session, users, legal/contact e invitaciones aparecen en el mapa y su código está presente en el árbol de trabajo, pero varias de esas rutas/paquetes están sin commitear; por eso Q21/Q22 siguen abiertos y no se declara paridad.
+
+Los identificadores H0–H7 y M1–M7 no tienen definición ni estado asignable en este repo. La cola vigente usa Q1–Q28 y el mapa enumera operaciones HTTP; falta la fuente que relacione H/M con entregables concretos.

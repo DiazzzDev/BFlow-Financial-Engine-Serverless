@@ -19,18 +19,23 @@ output "read_api_base_url" {
 }
 
 output "read_api_lambda_names" {
-  description = "Names of the six read-domain Lambda functions."
+  description = "Names of the seven read and user API Lambda functions."
   value       = { for domain, function in aws_lambda_function.read_api : domain => function.function_name }
 }
 
 output "read_api_authorizer_id" {
-  description = "Native Cognito JWT authorizer ID for the HTTP API."
-  value       = aws_apigatewayv2_authorizer.cognito.id
+  description = "Cognito cookie-or-bearer Lambda authorizer ID for the HTTP API."
+  value       = aws_apigatewayv2_authorizer.cookie_or_bearer.id
 }
 
 output "write_api_lambda_names" {
   description = "Names of the six write-domain Lambda functions."
   value       = { for domain, function in aws_lambda_function.write_api : domain => function.function_name }
+}
+
+output "public_api_lambda_names" {
+  description = "Names of the legal and contact API Lambda functions."
+  value       = { for domain, function in aws_lambda_function.public_api : domain => function.function_name }
 }
 
 output "maintenance_lambda_name" {

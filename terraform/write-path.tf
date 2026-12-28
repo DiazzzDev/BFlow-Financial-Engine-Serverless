@@ -42,26 +42,35 @@ locals {
     Resource = [var.ses_from_identity_arn]
   }
   write_routes_v1 = {
-    "POST /api/v1/categories"                              = "categories"
-    "POST /api/v1/budgets"                                 = "budgets"
-    "PATCH /api/v1/budgets/{id}"                           = "budgets"
-    "DELETE /api/v1/budgets/{id}"                          = "budgets"
-    "POST /api/v1/wallets"                                 = "wallets"
-    "PATCH /api/v1/wallets/{id}"                           = "wallets"
-    "PUT /api/v1/wallets/{id}/opening-balance"             = "wallets"
-    "PUT /api/v1/wallets/{id}/default"                     = "wallets"
-    "DELETE /api/v1/wallets/{id}"                          = "wallets"
-    "DELETE /api/v1/wallets/{walletId}/members/{memberId}" = "wallets"
-    "DELETE /api/v1/wallets/{walletId}/members/me"         = "wallets"
-    "POST /api/v1/incomes"                                 = "incomes"
-    "POST /api/v1/incomes/quick"                           = "incomes"
-    "PUT /api/v1/incomes/{id}"                             = "incomes"
-    "DELETE /api/v1/incomes/{id}"                          = "incomes"
-    "POST /api/v1/expenses"                                = "expenses"
-    "POST /api/v1/expenses/quick"                          = "expenses"
-    "PUT /api/v1/expenses/{id}"                            = "expenses"
-    "DELETE /api/v1/expenses/{id}"                         = "expenses"
-    "POST /api/v1/tranfers"                                = "transfers"
+    "POST /api/v1/categories"                                   = "categories"
+    "POST /api/v1/budgets"                                      = "budgets"
+    "PATCH /api/v1/budgets/{id}"                                = "budgets"
+    "DELETE /api/v1/budgets/{id}"                               = "budgets"
+    "POST /api/v1/wallets"                                      = "wallets"
+    "PATCH /api/v1/wallets/{id}"                                = "wallets"
+    "PUT /api/v1/wallets/{id}/opening-balance"                  = "wallets"
+    "PUT /api/v1/wallets/{id}/default"                          = "wallets"
+    "DELETE /api/v1/wallets/{id}"                               = "wallets"
+    "DELETE /api/v1/wallets/{walletId}/members/{memberId}"      = "wallets"
+    "DELETE /api/v1/wallets/{walletId}/members/me"              = "wallets"
+    "GET /api/v1/wallets/{walletId}/collaborators/search"       = "wallets"
+    "POST /api/v1/wallets/{walletId}/invitations"               = "wallets"
+    "GET /api/v1/wallets/{walletId}/invitations/sent"           = "wallets"
+    "GET /api/v1/wallets/invitations"                           = "wallets"
+    "POST /api/v1/wallets/invitations/{token}/accept"           = "wallets"
+    "POST /api/v1/wallets/invitations/{token}/reject"           = "wallets"
+    "POST /api/v1/wallets/invitations/id/{invitationId}/accept" = "wallets"
+    "POST /api/v1/wallets/invitations/id/{invitationId}/reject" = "wallets"
+    "DELETE /api/v1/wallets/invitations/{invitationId}"         = "wallets"
+    "POST /api/v1/incomes"                                      = "incomes"
+    "POST /api/v1/incomes/quick"                                = "incomes"
+    "PUT /api/v1/incomes/{id}"                                  = "incomes"
+    "DELETE /api/v1/incomes/{id}"                               = "incomes"
+    "POST /api/v1/expenses"                                     = "expenses"
+    "POST /api/v1/expenses/quick"                               = "expenses"
+    "PUT /api/v1/expenses/{id}"                                 = "expenses"
+    "DELETE /api/v1/expenses/{id}"                              = "expenses"
+    "POST /api/v1/tranfers"                                     = "transfers"
   }
   write_routes_v2 = {
     for route, domain in local.write_routes_v1 : (
@@ -70,7 +79,7 @@ locals {
   }
   write_routes = merge(local.write_routes_v1, local.write_routes_v2)
   write_route_paths = {
-    for route in keys(local.write_routes) : route => replace(replace(replace(split(" ", route)[1], "{id}", "*"), "{walletId}", "*"), "{memberId}", "*")
+    for route in keys(local.write_routes) : route => replace(replace(replace(replace(replace(split(" ", route)[1], "{id}", "*"), "{walletId}", "*"), "{memberId}", "*"), "{token}", "*"), "{invitationId}", "*")
   }
 }
 
@@ -131,7 +140,9 @@ resource "aws_iam_role_policy" "write_api" {
         }
       ],
       [for statement in local.notification_runtime_statements : statement if each.key == "expenses"],
+      [for statement in local.notification_runtime_statements : statement if each.key == "wallets"],
       [for statement in [local.budget_email_statement] : statement if each.key == "expenses"],
+      [for statement in [local.budget_email_statement] : statement if each.key == "wallets"],
     )
   })
 }
@@ -154,12 +165,13 @@ resource "aws_lambda_function" "write_api" {
       DATABASE_URL_PARAMETER_NAME = var.write_database_url_parameter_names[each.key]
       DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)
       LOG_LEVEL                   = "INFO"
-      }, each.key == "expenses" ? {
-      AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
+      }, contains(["expenses", "wallets"], each.key) ? {
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME = var.ses_from_email_parameter_name
+      APP_FRONTEND_URL                  = var.email_frontend_url
+      APP_EMAIL_LOGO_URL                = var.email_logo_url
+      SUPPORT_EMAIL                     = var.support_email
+      } : {}, each.key == "expenses" ? {
       FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
-      APP_FRONTEND_URL                        = var.email_frontend_url
-      APP_EMAIL_LOGO_URL                      = var.email_logo_url
-      SUPPORT_EMAIL                           = var.support_email
     } : {})
   }
 
@@ -184,8 +196,8 @@ resource "aws_apigatewayv2_route" "write_api" {
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.write_api[each.value].id}"
 
-  authorization_type = "JWT"
-  authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
+  authorization_type = "CUSTOM"
+  authorizer_id      = aws_apigatewayv2_authorizer.cookie_or_bearer.id
 }
 
 resource "aws_lambda_permission" "write_api" {

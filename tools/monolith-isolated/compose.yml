@@ -260,7 +260,7 @@ services:
       - isolated
 
   parity-test:
-    image: golang:1.24
+    image: golang:1.26
     profiles: ["parity"]
     working_dir: /serverless
     volumes:
@@ -296,7 +296,7 @@ services:
       - isolated
 
   go-module-loader:
-    image: golang:1.24
+    image: golang:1.26
     profiles: ["parity"]
     working_dir: /serverless
     volumes:

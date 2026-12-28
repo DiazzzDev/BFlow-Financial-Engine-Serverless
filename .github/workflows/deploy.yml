@@ -1,0 +1,145 @@
+name: Deploy infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment to plan and deploy
+        required: true
+        type: choice
+        options: [staging, production]
+      change:
+        description: Release, issue, or change identifier
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bflow-infra-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: true
+      - name: Build Lambda packages
+        run: bash scripts/build-lambdas.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lambda-packages
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  plan:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}-plan
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lambda-packages
+          path: dist
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+          terraform_wrapper: false
+      - name: Require state handoff and deployment settings
+        env:
+          TF_STATE_READY: ${{ vars.TF_STATE_READY }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PLAN_ROLE: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          TF_VARS_HCL: ${{ secrets.TF_VARS_HCL }}
+        run: |
+          set -eu
+          test "$TF_STATE_READY" = true || { echo "TF_STATE_READY must be true after state bootstrap/import review."; exit 1; }
+          test -n "$TF_STATE_BUCKET" && test -n "$AWS_REGION" && test -n "$PLAN_ROLE" || { echo "Configure state bucket, region, and plan role in this environment."; exit 1; }
+          test -n "$TF_VARS_HCL" || { echo "Configure TF_VARS_HCL in this environment."; exit 1; }
+      - name: Configure read-only AWS role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Create saved infrastructure plan
+        working-directory: terraform
+        env:
+          TARGET: ${{ inputs.target }}
+          CHANGE: ${{ inputs.change }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          TF_VARS_HCL: ${{ secrets.TF_VARS_HCL }}
+        run: |
+          set -eu
+          printf '%s\n' "$TF_VARS_HCL" > ci.auto.tfvars
+          terraform init -reconfigure \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=bflow-serverless/$TARGET.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+          terraform plan -input=false -out=tfplan
+          terraform show -no-color tfplan > plan.txt
+          {
+            echo "### Infrastructure plan: $TARGET"
+            echo "Change: $CHANGE"
+            echo '```'
+            cat plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan-${{ inputs.target }}
+          path: terraform/tfplan
+          if-no-files-found: error
+          retention-days: 1
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan-${{ inputs.target }}
+          path: terraform
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+          terraform_wrapper: false
+      - name: Configure deployment AWS role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Apply the reviewed saved plan
+        working-directory: terraform
+        env:
+          TARGET: ${{ inputs.target }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set -eu
+          terraform init -reconfigure \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=bflow-serverless/$TARGET.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+          terraform apply -input=false tfplan

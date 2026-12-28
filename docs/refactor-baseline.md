@@ -63,7 +63,7 @@ archives, seguir el mismo procedimiento de build. En Windows, ejecutar las
 métricas con el contenedor Go que ya usa el repositorio:
 
 ```powershell
-docker run --rm -v "${PWD}:/src" -w /src golang:1.24 bash scripts/metrics.sh
+docker run --rm -v "${PWD}:/src" -w /src golang:1.26 bash scripts/metrics.sh
 ```
 
 ## Verificación de la línea base

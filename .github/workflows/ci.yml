@@ -3,74 +3,19 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: bflow_test
-          POSTGRES_USER: bflow_test
-          POSTGRES_PASSWORD: local-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U bflow_test -d bflow_test"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 20
-    env:
-      TEST_DATABASE_URL: postgres://bflow_test:local-only@localhost:5432/bflow_test?sslmode=disable
-      AWS_REGION: us-east-1
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Checkout monolith source for isolated parity tests
-        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: actions/checkout@v4
-        with:
-          repository: diazzzdev/BFlow-Backend
-          ref: main
-          path: BFlow-Backend
-          token: ${{ secrets.MONOLITH_REPO_TOKEN || github.token }}
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.24.x"
-          cache-dependency-path: go.sum
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "1.11.4"
-      - name: Configure AWS credentials with GitHub OIDC
-        if: ${{ vars.AWS_ROLE_ARN != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      - name: Check formatting
-        run: test -z "$(gofmt -l $(find . -name '*.go' -not -path './.terraform/*'))"
-      - name: Vet
-        run: go vet ./...
-      - name: Test
-        run: go test ./...
-      - name: Generate ephemeral parity signing key
-        run: node tools/monolith-isolated/generate-test-jwks.js
-      - name: Compare read handlers with isolated monolith
-        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-        run: docker compose -f tools/monolith-isolated/compose.yml -p bflow-ci-parity --profile parity run --rm parity-test
-      - name: Remove isolated parity containers
-        if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        run: docker compose -f tools/monolith-isolated/compose.yml -p bflow-ci-parity down --volumes --remove-orphans
-      - name: Validate Terraform
-        working-directory: terraform
-        run: |
-          terraform init -backend=false
-          terraform validate
+  go:
+    uses: ./.github/workflows/go-quality.yml
+  infrastructure:
+    uses: ./.github/workflows/infra-ci.yml
+  security:
+    uses: ./.github/workflows/security.yml

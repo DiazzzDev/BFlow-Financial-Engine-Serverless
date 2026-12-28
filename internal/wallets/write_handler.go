@@ -43,14 +43,24 @@ func (handler *WriteHandler) routes() map[string]apigw.Route {
 	walletID := apigw.ValidateWalletUUID("id", "wallet id must be a UUID")
 	memberWalletID := apigw.ValidateWalletUUID("walletId", "wallet id must be a UUID")
 	memberID := apigw.ValidatePathUUID("memberId", "member id must be a UUID")
+	invitationID := apigw.ValidatePathUUID("invitationId", "invitation id must be a UUID")
 	return map[string]apigw.Route{
-		"POST /api/v1/wallets":                                 {Middleware: []apigw.Middleware{resolve}, MessageKey: "wallet.created", StatusCode: http.StatusCreated, Handle: handler.create, MapError: walletError("create wallet"), After: handler.recordAudit},
-		"PATCH /api/v1/wallets/{id}":                           {Middleware: []apigw.Middleware{resolve, walletID}, MessageKey: "wallet.updated", StatusCode: http.StatusCreated, Handle: handler.update, MapError: walletError("update wallet"), After: handler.recordAudit},
-		"PUT /api/v1/wallets/{id}/opening-balance":             {Middleware: []apigw.Middleware{resolve, walletID}, MessageKey: "wallet.openingBalance.updated", Handle: handler.setOpeningBalance, MapError: walletError("update wallet opening balance"), After: handler.recordAudit},
-		"PUT /api/v1/wallets/{id}/default":                     {Middleware: []apigw.Middleware{resolve, walletID}, NoContent: true, Handle: handler.setDefault, MapError: walletError("set default wallet"), After: handler.recordAudit},
-		"DELETE /api/v1/wallets/{id}":                          {Middleware: []apigw.Middleware{resolve, walletID}, NoContent: true, Handle: handler.delete, MapError: walletError("delete wallet"), After: handler.recordAudit},
-		"DELETE /api/v1/wallets/{walletId}/members/{memberId}": {Middleware: []apigw.Middleware{resolve, memberWalletID, memberID}, MessageKey: "wallet.member.removed", Handle: handler.removeMember, MapError: walletError("remove wallet member"), After: handler.recordAudit},
-		"DELETE /api/v1/wallets/{walletId}/members/me":         {Middleware: []apigw.Middleware{resolve, memberWalletID}, MessageKey: "wallet.left", Handle: handler.leaveWallet, MapError: walletError("leave wallet"), After: handler.recordAudit},
+		"POST /api/v1/wallets":                                      {Middleware: []apigw.Middleware{resolve}, MessageKey: "wallet.created", StatusCode: http.StatusCreated, Handle: handler.create, MapError: walletError("create wallet"), After: handler.recordAudit},
+		"PATCH /api/v1/wallets/{id}":                                {Middleware: []apigw.Middleware{resolve, walletID}, MessageKey: "wallet.updated", StatusCode: http.StatusCreated, Handle: handler.update, MapError: walletError("update wallet"), After: handler.recordAudit},
+		"PUT /api/v1/wallets/{id}/opening-balance":                  {Middleware: []apigw.Middleware{resolve, walletID}, MessageKey: "wallet.openingBalance.updated", Handle: handler.setOpeningBalance, MapError: walletError("update wallet opening balance"), After: handler.recordAudit},
+		"PUT /api/v1/wallets/{id}/default":                          {Middleware: []apigw.Middleware{resolve, walletID}, NoContent: true, Handle: handler.setDefault, MapError: walletError("set default wallet"), After: handler.recordAudit},
+		"DELETE /api/v1/wallets/{id}":                               {Middleware: []apigw.Middleware{resolve, walletID}, NoContent: true, Handle: handler.delete, MapError: walletError("delete wallet"), After: handler.recordAudit},
+		"DELETE /api/v1/wallets/{walletId}/members/{memberId}":      {Middleware: []apigw.Middleware{resolve, memberWalletID, memberID}, MessageKey: "wallet.member.removed", Handle: handler.removeMember, MapError: walletError("remove wallet member"), After: handler.recordAudit},
+		"DELETE /api/v1/wallets/{walletId}/members/me":              {Middleware: []apigw.Middleware{resolve, memberWalletID}, MessageKey: "wallet.left", Handle: handler.leaveWallet, MapError: walletError("leave wallet"), After: handler.recordAudit},
+		"GET /api/v1/wallets/{walletId}/collaborators/search":       {Middleware: []apigw.Middleware{resolve, memberWalletID}, MessageKey: "wallet.collaborators.retrieved", Handle: handler.searchCollaborators, MapError: walletError("search wallet collaborators")},
+		"POST /api/v1/wallets/{walletId}/invitations":               {Middleware: []apigw.Middleware{resolve, memberWalletID}, MessageKey: "wallet.invitation.sent", StatusCode: http.StatusCreated, Handle: handler.invite, MapError: walletError("invite wallet member"), After: handler.recordAudit},
+		"GET /api/v1/wallets/{walletId}/invitations/sent":           {Middleware: []apigw.Middleware{resolve, memberWalletID}, MessageKey: "wallet.invitations.sent.retrieved", Handle: handler.sentInvitations, MapError: walletError("list sent invitations")},
+		"GET /api/v1/wallets/invitations":                           {Middleware: []apigw.Middleware{resolve}, MessageKey: "wallet.invitations.retrieved", Handle: handler.pendingInvitations, MapError: walletError("list pending invitations")},
+		"POST /api/v1/wallets/invitations/{token}/accept":           {Middleware: []apigw.Middleware{resolve}, MessageKey: "wallet.invitation.accepted", Handle: handler.acceptByToken, MapError: walletError("accept wallet invitation"), After: handler.recordAudit},
+		"POST /api/v1/wallets/invitations/{token}/reject":           {Middleware: []apigw.Middleware{resolve}, MessageKey: "wallet.invitation.rejected", NoContent: true, Handle: handler.rejectByToken, MapError: walletError("reject wallet invitation"), After: handler.recordAudit},
+		"POST /api/v1/wallets/invitations/id/{invitationId}/accept": {Middleware: []apigw.Middleware{resolve, invitationID}, MessageKey: "wallet.invitation.accepted", Handle: handler.acceptByID, MapError: walletError("accept wallet invitation"), After: handler.recordAudit},
+		"POST /api/v1/wallets/invitations/id/{invitationId}/reject": {Middleware: []apigw.Middleware{resolve, invitationID}, MessageKey: "wallet.invitation.rejected", NoContent: true, Handle: handler.rejectByID, MapError: walletError("reject wallet invitation"), After: handler.recordAudit},
+		"DELETE /api/v1/wallets/invitations/{invitationId}":         {Middleware: []apigw.Middleware{resolve, invitationID}, MessageKey: "wallet.invitation.canceled", NoContent: true, Handle: handler.cancelInvitation, MapError: walletError("cancel wallet invitation"), After: handler.recordAudit},
 	}
 }
 
@@ -195,6 +205,42 @@ func (handler *WriteHandler) removeMember(ctx context.Context, request apigw.Req
 func (handler *WriteHandler) leaveWallet(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
 	err := handler.service.RemoveMember(ctx, identity.UserID, identity.WalletID, "", true)
 	return nil, mapWalletMemberError(err, request.Headers)
+}
+
+func (handler *WriteHandler) searchCollaborators(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.SearchCollaborators(ctx, identity.UserID, identity.WalletID, request.Query.Get("query"))
+}
+func (handler *WriteHandler) invite(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	var body struct {
+		InvitedEmail string `json:"invitedEmail"`
+	}
+	if err := decodeWalletBody(request, &body); err != nil {
+		return nil, err
+	}
+	return handler.service.Invite(ctx, identity.UserID, identity.WalletID, body.InvitedEmail)
+}
+func (handler *WriteHandler) pendingInvitations(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.PendingInvitations(ctx, identity.UserID)
+}
+func (handler *WriteHandler) sentInvitations(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.SentInvitations(ctx, identity.UserID, identity.WalletID)
+}
+func (handler *WriteHandler) acceptByToken(ctx context.Context, r apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.RespondInvitation(ctx, identity.UserID, r.PathParameters["token"], "token", true)
+}
+func (handler *WriteHandler) rejectByToken(ctx context.Context, r apigw.Request, identity apigw.Identity) (any, error) {
+	_, err := handler.service.RespondInvitation(ctx, identity.UserID, r.PathParameters["token"], "token", false)
+	return nil, err
+}
+func (handler *WriteHandler) acceptByID(ctx context.Context, r apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.RespondInvitation(ctx, identity.UserID, r.PathParameters["invitationId"], "id", true)
+}
+func (handler *WriteHandler) rejectByID(ctx context.Context, r apigw.Request, identity apigw.Identity) (any, error) {
+	_, err := handler.service.RespondInvitation(ctx, identity.UserID, r.PathParameters["invitationId"], "id", false)
+	return nil, err
+}
+func (handler *WriteHandler) cancelInvitation(ctx context.Context, r apigw.Request, identity apigw.Identity) (any, error) {
+	return nil, handler.service.CancelInvitation(ctx, identity.UserID, r.PathParameters["invitationId"])
 }
 
 type walletCreateBody struct {

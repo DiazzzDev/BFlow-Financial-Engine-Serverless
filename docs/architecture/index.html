@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Diagrama interactivo de la arquitectura BFlow serverless, su estado de implementación y el plan de convivencia con ECS.">
+  <title>Arquitectura serverless · BFlow</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101419;--panel:#171d23;--panel2:#202830;--text:#edf2f5;--muted:#aab4bd;--line:#3a454e;--green:#0c6957;--green2:#17a889;--amber:#7a5111;--amber2:#e3ae4b;--blue:#294f68;--shadow:0 18px 48px #0005}
+    [data-theme="light"]{color-scheme:light;--bg:#f3f6f8;--panel:#fff;--panel2:#edf2f4;--text:#19242b;--muted:#58666f;--line:#cbd5da;--green:#d8f3e9;--green2:#087b60;--amber:#fff1d6;--amber2:#a86a00;--blue:#dceefa;--shadow:0 14px 42px #23334218}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}a{color:var(--green2)}.wrap{max-width:1240px;margin:auto;padding:30px 24px 54px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:22px}.eyebrow{text-transform:uppercase;letter-spacing:.12em;color:var(--green2);font-size:12px;font-weight:800}h1{font-size:clamp(28px,5vw,44px);line-height:1.08;letter-spacing:-.035em;margin:8px 0}h2{font-size:21px;margin:0 0 8px}p{margin:8px 0;color:var(--muted)}.controls{display:flex;gap:8px}.controls button{font:inherit;font-weight:700;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}.controls button:hover,.controls button:focus-visible{outline:2px solid var(--green2);outline-offset:2px}.hero{max-width:760px}.notice{margin:22px 0;padding:13px 16px;border:1px solid var(--amber2);border-radius:12px;background:var(--amber);color:var(--text)}.notice strong{color:var(--amber2)}.canvas{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:12px;overflow-x:auto}.canvas svg{width:100%;height:auto;display:block}.box{fill:var(--panel2);stroke:var(--line);stroke-width:1.4}.live{fill:var(--green);stroke:var(--green2)}[data-theme="light"] .live{fill:var(--green)}.planned{fill:var(--amber);stroke:var(--amber2);stroke-dasharray:7 5}.existing{fill:var(--panel2);stroke:var(--line)}.lane{fill:var(--panel);stroke:var(--line);stroke-dasharray:8 6}.wire{fill:none;stroke:var(--muted);stroke-width:2;marker-end:url(#arrow)}.wire-live{stroke:var(--green2)}.wire-planned{stroke:var(--amber2);stroke-dasharray:7 5}.t{fill:var(--text);font-size:16px;font-weight:750}.s{fill:var(--muted);font-size:12px}.tiny{fill:var(--muted);font-size:11px}.node{cursor:help}.node:focus{outline:none}.node:focus .box,.node:hover .box{stroke:var(--green2);stroke-width:3}.legend{display:flex;flex-wrap:wrap;gap:18px;padding:12px 8px 4px;color:var(--muted);font-size:13px}.key{display:inline-flex;align-items:center;gap:8px}.swatch{width:14px;height:14px;border-radius:4px;background:var(--green);border:1px solid var(--green2)}.swatch.plan{background:var(--amber);border-color:var(--amber2)}.swatch.old{background:var(--panel2);border-color:var(--line)}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.card ul{margin:10px 0 0;padding-left:20px;color:var(--muted)}li+li{margin-top:6px}.status{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:750;background:var(--green);color:var(--text);border:1px solid var(--green2)}.status.plan{background:var(--amber);border-color:var(--amber2)}.table-wrap{overflow:auto;margin-top:18px;border:1px solid var(--line);border-radius:14px}.table-wrap h2{padding:16px 16px 0}table{border-collapse:collapse;width:100%;min-width:690px}th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}td{color:var(--text)}tr:last-child td{border-bottom:0}.foot{display:flex;justify-content:space-between;gap:20px;margin-top:18px;font-size:13px}.tooltip{position:fixed;z-index:2;max-width:330px;background:#080b0e;color:#fff;padding:10px 12px;border-radius:9px;box-shadow:var(--shadow);font-size:13px;pointer-events:none;display:none}.tooltip.show{display:block}@media(max-width:760px){.wrap{padding:22px 12px 40px}.top{display:block}.controls{margin-top:14px}.canvas{padding:4px}.canvas svg{min-width:850px}.grid{grid-template-columns:1fr}.foot{display:block}.t{font-size:18px}.s{font-size:14px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="hero">
+      <div class="eyebrow" data-es="BFlow · plataforma" data-en="BFlow · platform">BFlow · plataforma</div>
+      <h1 data-es="Arquitectura serverless" data-en="Serverless architecture">Arquitectura serverless</h1>
+      <p data-es="Estado del repositorio y objetivo de migración. Las cajas verdes existen en el código; las ámbar son pendientes o no están verificadas en AWS." data-en="Repository status and migration target. Green boxes exist in code; amber boxes are pending or not verified in AWS.">Estado del repositorio y objetivo de migración. Las cajas verdes existen en el código; las ámbar son pendientes o no están verificadas en AWS.</p>
+    </div>
+    <nav class="controls" aria-label="Display settings">
+      <button id="lang" type="button" aria-label="Switch to English">English</button>
+      <button id="theme" type="button" aria-label="Switch theme">Tema claro</button>
+    </nav>
+  </header>
+  <div class="notice"><strong data-es="Convivencia durante la migración" data-en="Migration coexistence">Convivencia durante la migración</strong><span data-es=" · ECS sigue atendiendo lo que aún no tiene paridad. Supabase es la base compartida y Flyway sigue ejecutándose desde el monolito." data-en=" · ECS still serves functionality without parity. Supabase is shared and Flyway remains owned by the monolith."> · ECS sigue atendiendo lo que aún no tiene paridad. Supabase es la base compartida y Flyway sigue ejecutándose desde el monolito.</span></div>
+
+  <section class="canvas" aria-label="Diagrama de arquitectura">
+    <svg viewBox="0 0 1120 720" role="img" aria-labelledby="diagram-title diagram-desc">
+      <title id="diagram-title" data-es="Arquitectura serverless de BFlow" data-en="BFlow serverless architecture">Arquitectura serverless de BFlow</title>
+      <desc id="diagram-desc" data-es="Clientes pasan por API Gateway a Lambdas Go; el webhook Polar usa Function URL. Las funciones usan Supabase compartido. ECS permanece durante el corte." data-en="Clients reach Go Lambdas through API Gateway; the Polar webhook uses a Function URL. Functions share Supabase. ECS remains during cutover.">Clientes pasan por API Gateway a Lambdas Go; el webhook Polar usa Function URL. Las funciones usan Supabase compartido. ECS permanece durante el corte.</desc>
+      <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="context-stroke"/></marker></defs>
+      <!-- Clients and entry points -->
+      <g class="node" tabindex="0" data-tip-es="Web React y bflow-mcp usan Cognito y la API HTTP. El cliente MCP está en la audiencia JWT configurada." data-tip-en="React web and bflow-mcp use Cognito and the HTTP API. The MCP client is included in the configured JWT audiences.">
+        <rect class="box" x="70" y="28" width="270" height="62" rx="12"/><text class="t" x="205" y="54" text-anchor="middle">Web app React</text><text class="s" x="205" y="74" text-anchor="middle">Cognito · HTTPS</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="Cliente MCP de BFlow; entra por el mismo API Gateway con su audiencia Cognito." data-tip-en="BFlow MCP client; enters through the same API Gateway with its Cognito audience.">
+        <rect class="box" x="425" y="28" width="270" height="62" rx="12"/><text class="t" x="560" y="54" text-anchor="middle">bflow-mcp</text><text class="s" x="560" y="74" text-anchor="middle">Cognito · HTTPS</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="La Function URL pública implementada recibe Polar. Wompi todavía no está implementado en serverless." data-tip-en="The implemented public Function URL receives Polar. Wompi is not implemented in serverless yet.">
+        <rect class="box" x="780" y="28" width="270" height="62" rx="12"/><text class="t" x="915" y="54" text-anchor="middle">Polar · Wompi</text><text class="s" x="915" y="74" text-anchor="middle">Polar listo · Wompi pendiente</text>
+      </g>
+      <path class="wire" d="M205 90V120M560 90V120"/><path class="wire" d="M915 90V120"/>
+      <g class="node" tabindex="0" data-tip-es="API Gateway HTTP API tiene authorizer JWT Cognito para rutas privadas y rutas públicas selectas como Legal. Throttling configurado como propuesta; falta validarlo en stage." data-tip-en="API Gateway HTTP API uses Cognito JWT for private routes and selected public routes such as Legal. Throttling is a proposal pending stage validation.">
+        <rect class="existing" x="160" y="120" width="520" height="74" rx="13"/><text class="t" x="420" y="151" text-anchor="middle">API Gateway HTTP API</text><text class="s" x="420" y="174" text-anchor="middle">Cognito JWT · rutas públicas y privadas · throttling por validar</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="Function URL pública para el webhook Polar. Firma y deduplicación Polar implementadas; Wompi pendiente." data-tip-en="Public Function URL for Polar webhook. Polar signature checks and deduplication implemented; Wompi pending.">
+        <rect class="live" x="780" y="120" width="270" height="74" rx="13"/><text class="t" x="915" y="151" text-anchor="middle">Function URL · Polar</text><text class="s" x="915" y="174" text-anchor="middle">Webhook firmado · Wompi falta</text>
+      </g>
+      <path class="wire" d="M420 194V218"/><path class="wire wire-live" d="M915 194V218"/>
+
+      <!-- Lambda lanes -->
+      <rect class="lane" x="40" y="218" width="1040" height="312" rx="18"/>
+      <text class="t" x="62" y="247" data-es="Lambdas Go · separadas por dominio" data-en="Go Lambdas · split by domain">Lambdas Go · separadas por dominio</text>
+      <text class="tiny" x="62" y="268" data-es="El color indica código existente; no implica despliegue en producción." data-en="Color indicates code exists; it does not imply production deployment.">El color indica código existente; no implica despliegue en producción.</text>
+      <g class="node" tabindex="0" data-tip-es="Alcance 2: 20 rutas GET de dashboard, wallets, budgets, categorías, transacciones e historial, notificaciones. Hay comparación local documentada para 20 rutas." data-tip-en="Scope 2: 20 GET routes across dashboard, wallets, budgets, categories, transactions/history, and notifications. Local comparison is documented for 20 routes.">
+        <rect class="live" x="62" y="286" width="300" height="92" rx="12"/><text class="t" x="212" y="316" text-anchor="middle">Lecturas · Alcance 2</text><text class="s" x="212" y="339" text-anchor="middle">Dashboard · Wallets · Budgets</text><text class="s" x="212" y="359" text-anchor="middle">Categorías · Transacciones · Notificaciones</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="Alcance 3 parcial: categories, budgets, wallets, incomes, expenses y transfers-write. Invitaciones y varias operaciones siguen pendientes." data-tip-en="Partial Scope 3: categories, budgets, wallets, incomes, expenses, and transfers-write. Invitations and several operations remain pending.">
+        <rect class="live" x="390" y="286" width="300" height="92" rx="12"/><text class="t" x="540" y="316" text-anchor="middle">Escrituras · Alcance 3</text><text class="s" x="540" y="339" text-anchor="middle">Wallets · Incomes · Expenses</text><text class="s" x="540" y="359" text-anchor="middle">Budgets · Categorías · Transfers parcial</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="GET /legal es público y copia los 6 documentos ES/EN. POST /contact requiere JWT y envía correo por SES. Añadido en este alcance." data-tip-en="GET /legal is public and packages all 6 ES/EN documents. POST /contact requires JWT and sends through SES. Added in this scope.">
+        <rect class="live" x="718" y="286" width="330" height="92" rx="12"/><text class="t" x="883" y="316" text-anchor="middle">Legal · Contacto</text><text class="s" x="883" y="339" text-anchor="middle">Legal público · 3 tipos × 2 idiomas</text><text class="s" x="883" y="359" text-anchor="middle">Contacto autenticado · SES</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="SQS/SNS/Textract, recibos y Gmail todavía no tienen workers serverless equivalentes implementados." data-tip-en="SQS/SNS/Textract, receipts, and Gmail do not yet have equivalent serverless workers implemented.">
+        <rect class="planned" x="62" y="404" width="300" height="92" rx="12"/><text class="t" x="212" y="434" text-anchor="middle">Workers SQS · Alcance 4</text><text class="s" x="212" y="457" text-anchor="middle">Recibos · OCR · Gmail</text><text class="s" x="212" y="477" text-anchor="middle">Pendiente · no enrutar todavía</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="Worker recurring y scheduler EventBridge existen; recurrencias y limpieza idempotente están probadas localmente. Schedules deshabilitadas hasta el corte." data-tip-en="Recurring worker and EventBridge Scheduler exist; recurring transactions and idempotency cleanup are locally tested. Schedules stay disabled until cutover.">
+        <rect class="live" x="390" y="404" width="300" height="92" rx="12"/><text class="t" x="540" y="434" text-anchor="middle">Workers programados</text><text class="s" x="540" y="457" text-anchor="middle">Recurrencias · limpieza idempotencia</text><text class="s" x="540" y="477" text-anchor="middle">Schedules deshabilitadas</text>
+      </g>
+      <g class="node" tabindex="0" data-tip-es="Auth, usuarios, invitaciones, pagos/Wompi, archivos, Gmail, OCR y otros jobs aún dependen del monolito u otro destino por decidir." data-tip-en="Auth, users, invitations, payments/Wompi, files, Gmail, OCR, and other jobs still depend on the monolith or another destination to be decided.">
+        <rect class="planned" x="718" y="404" width="330" height="92" rx="12"/><text class="t" x="883" y="434" text-anchor="middle">Módulos restantes · Alcance 5</text><text class="s" x="883" y="457" text-anchor="middle">Auth · usuarios · pagos · archivos</text><text class="s" x="883" y="477" text-anchor="middle">Gmail · OCR · notificaciones faltantes</text>
+      </g>
+
+      <!-- Shared and legacy services -->
+      <path class="wire wire-live" d="M212 530V555M540 530V555M883 530V555"/>
+      <g class="node" tabindex="0" data-tip-es="Misma base PostgreSQL compartida por Go y ECS. Go no ejecuta migraciones; Flyway sigue siendo responsabilidad del monolito mientras convivan." data-tip-en="Same PostgreSQL database shared by Go and ECS. Go does not run migrations; Flyway remains owned by the monolith during coexistence.">
+        <rect class="existing" x="105" y="555" width="910" height="68" rx="13"/><text class="t" x="560" y="583" text-anchor="middle">Supabase PostgreSQL · base compartida</text><text class="s" x="560" y="605" text-anchor="middle">El monolito conserva Flyway · Go no altera el esquema</text>
+      </g>
+      <path class="wire wire-live" d="M1050 157H1080V589H1017"/>
+      <g class="node" tabindex="0" data-tip-es="ECS sigue activo hasta que las rutas y jobs restantes tengan destino verificado, paridad y un plan de reversa probado." data-tip-en="ECS stays active until remaining routes and jobs have a verified destination, parity, and a tested rollback plan.">
+        <rect class="planned" x="70" y="649" width="420" height="50" rx="11"/><text class="t" x="280" y="680" text-anchor="middle">Monolito ECS · hasta completar el corte</text>
+      </g>
+      <path class="wire" d="M280 649V625"/>
+      <g class="node" tabindex="0" data-tip-es="Despliegues y Terraform están preparados en el repositorio. La validación de CI no hace apply ni despliega a AWS." data-tip-en="Deployment configuration and Terraform live in the repository. CI validation does not apply Terraform or deploy to AWS.">
+        <rect class="existing" x="545" y="649" width="470" height="50" rx="11"/><text class="t" x="780" y="680" text-anchor="middle">GitHub Actions · CI / Terraform validate</text>
+      </g>
+    </svg>
+    <div class="legend" aria-label="Legend">
+      <span class="key"><i class="swatch"></i><span data-es="Código implementado (stage por verificar)" data-en="Implemented code (stage pending verification)">Código implementado (stage por verificar)</span></span>
+      <span class="key"><i class="swatch plan"></i><span data-es="Pendiente / objetivo de migración" data-en="Pending / migration target">Pendiente / objetivo de migración</span></span>
+      <span class="key"><i class="swatch old"></i><span data-es="Existente o compartido" data-en="Existing or shared">Existente o compartido</span></span>
+    </div>
+  </section>
+
+  <section class="grid">
+    <article class="card"><h2 data-es="Cómo leer el alcance" data-en="How to read the scopes">Cómo leer el alcance</h2><ul>
+      <li data-es="Alcance 2: las rutas GET tienen harness local; aún faltan verificaciones reales de conexión, authorizer, throttling y rendimiento en stage." data-en="Scope 2: GET routes have a local parity harness; real connection, authorizer, throttling, and performance checks in stage remain.">Alcance 2: las rutas GET tienen harness local; aún faltan verificaciones reales de conexión, authorizer, throttling y rendimiento en stage.</li>
+      <li data-es="Alcance 3: existen handlers de escritura, pero el inventario incluye rutas parciales y módulos sin migrar." data-en="Scope 3: write handlers exist, but the inventory includes partial routes and unmigrated modules.">Alcance 3: existen handlers de escritura, pero el inventario incluye rutas parciales y módulos sin migrar.</li>
+      <li data-es="Recurrencias y limpieza idempotente existen; las schedules están apagadas para evitar doble ejecución con ECS." data-en="Recurring jobs and idempotency cleanup exist; schedules are disabled to prevent duplicate execution with ECS.">Recurrencias y limpieza idempotente existen; las schedules están apagadas para evitar doble ejecución con ECS.</li>
+    </ul></article>
+    <article class="card"><h2 data-es="Puerta de salida" data-en="Cutover gate">Puerta de salida</h2><p data-es="No apagar ECS mientras queden endpoints, webhooks o jobs sin un destino comprobado. El diagrama separa código existente de la arquitectura objetivo para mostrar esa convivencia." data-en="Do not stop ECS while endpoints, webhooks, or jobs lack a verified destination. The diagram separates existing code from the target architecture to show coexistence.">No apagar ECS mientras queden endpoints, webhooks o jobs sin un destino comprobado. El diagrama separa código existente de la arquitectura objetivo para mostrar esa convivencia.</p><p><a href="../cutover-plan.md">Plan de cutover</a> · <a href="../inventory.md">Inventario de módulos</a></p></article>
+  </section>
+  <section class="table-wrap"><h2 data-es="Recursos y estado" data-en="Resources and status">Recursos y estado</h2><table><thead><tr><th data-es="Componente" data-en="Component">Componente</th><th data-es="Estado visible en el repo" data-en="Repository status">Estado visible en el repo</th><th data-es="Nota" data-en="Note">Nota</th></tr></thead><tbody>
+    <tr><td>API Gateway + Cognito</td><td><span class="status">IaC</span></td><td data-es="Rutas declaradas; validar en stage." data-en="Routes declared; verify in stage.">Rutas declaradas; validar en stage.</td></tr>
+    <tr><td>Legal + Contacto</td><td><span class="status">Go + Terraform</span></td><td data-es="Documentos locales; email con SES. Falta validar servicio y remitente real." data-en="Local documents; SES email. Validate real service and sender.">Documentos locales; email con SES. Falta validar servicio y remitente real.</td></tr>
+    <tr><td>Polar webhook</td><td><span class="status">Go + IaC</span></td><td data-es="Function URL existente; Wompi pendiente." data-en="Function URL exists; Wompi pending.">Function URL existente; Wompi pendiente.</td></tr>
+    <tr><td>Workers SQS/SNS · OCR/Gmail</td><td><span class="status plan">Pendiente</span></td><td data-es="El repo aún no implementa estos workers equivalentes." data-en="Equivalent workers are not implemented in this repository yet.">El repo aún no implementa estos workers equivalentes.</td></tr>
+    <tr><td>Supabase + Flyway</td><td><span class="status">Compartido</span></td><td data-es="Flyway sigue bajo el monolito durante convivencia." data-en="Flyway remains with the monolith during coexistence.">Flyway sigue bajo el monolito durante convivencia.</td></tr>
+    <tr><td>GitHub Pages</td><td><span class="status plan">Preparado</span></td><td data-es="Página y workflow incluidos; publicar requiere habilitar Pages en el repo." data-en="Page and workflow included; publishing requires enabling Pages in repository settings.">Página y workflow incluidos; publicar requiere habilitar Pages en el repo.</td></tr>
+  </tbody></table></section>
+  <footer class="foot"><span data-es="Diagrama basado en el código y Terraform de bflow-serverless." data-en="Diagram based on bflow-serverless code and Terraform.">Diagrama basado en el código y Terraform de bflow-serverless.</span><a href="https://www.bflow-studio.com/">BFlow Studio</a></footer>
+</main>
+<div class="tooltip" id="tooltip" role="tooltip"></div>
+<script>
+  const root=document.documentElement, langButton=document.querySelector('#lang'), themeButton=document.querySelector('#theme'), tip=document.querySelector('#tooltip');let language='es';
+  function setLanguage(next){language=next;root.lang=next;document.querySelectorAll('[data-es][data-en]').forEach(el=>{if(el.tagName==='TITLE'||el.tagName==='DESC')el.textContent=el.dataset[next];else el.textContent=el.dataset[next]});document.querySelectorAll('[data-tip-es]').forEach(el=>el.setAttribute('aria-label',el.dataset['tip'+next[0].toUpperCase()+next.slice(1)]));langButton.textContent=next==='es'?'English':'Español';langButton.setAttribute('aria-label',next==='es'?'Switch to English':'Cambiar a español');themeButton.textContent=root.dataset.theme==='dark'?(next==='es'?'Tema claro':'Light theme'):(next==='es'?'Tema oscuro':'Dark theme')}
+  langButton.addEventListener('click',()=>setLanguage(language==='es'?'en':'es'));themeButton.addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';setLanguage(language)});
+  function showTip(el,event){tip.textContent=el.dataset['tip'+language[0].toUpperCase()+language.slice(1)];tip.classList.add('show');let x=event.clientX||event.touches?.[0]?.clientX||20,y=event.clientY||event.touches?.[0]?.clientY||20;tip.style.left=Math.min(x+14,innerWidth-345)+'px';tip.style.top=Math.min(y+14,innerHeight-100)+'px'}
+  document.querySelectorAll('[data-tip-es]').forEach(el=>{el.addEventListener('mouseenter',e=>showTip(el,e));el.addEventListener('mousemove',e=>showTip(el,e));el.addEventListener('mouseleave',()=>tip.classList.remove('show'));el.addEventListener('focus',e=>showTip(el,e));el.addEventListener('blur',()=>tip.classList.remove('show'))});setLanguage('es');
+</script>
+</body>
+</html>

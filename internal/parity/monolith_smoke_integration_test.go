@@ -1,3 +1,5 @@
+//go:build integration
+
 package parity
 
 import (
@@ -12,6 +14,9 @@ import (
 func TestLocalMonolithAcceptsSyntheticAccessToken(t *testing.T) {
 	baseURL := strings.TrimRight(os.Getenv("MONOLITH_BASE_URL"), "/")
 	if baseURL == "" {
+		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
+			t.Fatal("MONOLITH_BASE_URL is required when REQUIRE_INTEGRATION=1")
+		}
 		t.Skip("set MONOLITH_BASE_URL to run the isolated monolith smoke test")
 	}
 

@@ -1,0 +1,182 @@
+name: Database migrations
+
+on:
+  pull_request:
+    paths:
+      - "db/migrations/**"
+      - "scripts/check-migration-grants.py"
+      - "scripts/test_check_migration_grants.py"
+      - ".github/workflows/database-migrations.yml"
+  push:
+    branches: [main]
+    paths:
+      - "db/migrations/**"
+      - "scripts/check-migration-grants.py"
+      - "scripts/test_check_migration_grants.py"
+      - ".github/workflows/database-migrations.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      change:
+        description: Change or release identifier
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bflow-database-${{ github.event.inputs.target || 'validation' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: bflow_migrations
+          POSTGRES_USER: flyway_test
+          POSTGRES_PASSWORD: local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flyway_test -d bflow_migrations"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test runtime grant checker
+        run: python3 -m unittest scripts/test_check_migration_grants.py
+      - name: Check runtime grants on new tables
+        run: python3 scripts/check-migration-grants.py
+      - name: Migrate an empty PostgreSQL database
+        run: >-
+          docker run --rm --network host
+          --volume "$GITHUB_WORKSPACE/db/migrations:/flyway/sql:ro"
+          --env FLYWAY_URL
+          --env FLYWAY_USER
+          --env FLYWAY_PASSWORD
+          redgate/flyway:11.8.2
+          -locations=filesystem:/flyway/sql
+          -schemas=public
+          -defaultSchema=public
+          -table=flyway_schema_history
+          -baselineOnMigrate=false
+          -outOfOrder=false
+          -validateOnMigrate=true
+          -validateMigrationNaming=true
+          -cleanDisabled=true
+          -connectRetries=10
+          "-initSql=SET lock_timeout='5s'; SET statement_timeout='10min'"
+          migrate
+        env:
+          FLYWAY_URL: jdbc:postgresql://localhost:5432/bflow_migrations?sslmode=disable
+          FLYWAY_USER: flyway_test
+          FLYWAY_PASSWORD: local-only
+      - name: Confirm migration is repeatable from history
+        run: >-
+          docker run --rm --network host
+          --volume "$GITHUB_WORKSPACE/db/migrations:/flyway/sql:ro"
+          --env FLYWAY_URL
+          --env FLYWAY_USER
+          --env FLYWAY_PASSWORD
+          redgate/flyway:11.8.2
+          -locations=filesystem:/flyway/sql
+          -schemas=public
+          -defaultSchema=public
+          -table=flyway_schema_history
+          -baselineOnMigrate=false
+          -outOfOrder=false
+          -validateOnMigrate=true
+          -validateMigrationNaming=true
+          -cleanDisabled=true
+          migrate
+        env:
+          FLYWAY_URL: jdbc:postgresql://localhost:5432/bflow_migrations?sslmode=disable
+          FLYWAY_USER: flyway_test
+          FLYWAY_PASSWORD: local-only
+
+  migrate:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record requested migration
+        env:
+          TARGET: ${{ inputs.target }}
+          CHANGE: ${{ inputs.change }}
+        run: |
+          {
+            echo "### Database migration request"
+            echo "- Environment: $TARGET"
+            echo "- Change: $CHANGE"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Require completed ownership handoff
+        env:
+          MONOLITH_FLYWAY_DISABLED: ${{ vars.MONOLITH_FLYWAY_DISABLED }}
+          FLYWAY_USER: ${{ secrets.FLYWAY_USER }}
+          FLYWAY_URL: ${{ secrets.FLYWAY_URL }}
+          FLYWAY_PASSWORD: ${{ secrets.FLYWAY_PASSWORD }}
+        run: |
+          set -eu
+          if [ "$MONOLITH_FLYWAY_DISABLED" != "true" ]; then
+            echo "Set the environment variable MONOLITH_FLYWAY_DISABLED=true only after the monolith Flyway startup migration is disabled."
+            exit 1
+          fi
+          if [ -z "$FLYWAY_URL" ] || [ -z "$FLYWAY_USER" ] || [ -z "$FLYWAY_PASSWORD" ]; then
+            echo "FLYWAY_URL, FLYWAY_USER, and FLYWAY_PASSWORD must be configured as environment secrets."
+            exit 1
+          fi
+          case "$FLYWAY_URL" in
+            *sslmode=require*) ;;
+            *)
+              echo "FLYWAY_URL must require TLS."
+              exit 1
+              ;;
+          esac
+          if [ "$FLYWAY_USER" = "bflow_go_ro" ] || [ "$FLYWAY_USER" = "bflow_go_rw" ]; then
+            echo "The migration account must be separate from Lambda runtime roles."
+            exit 1
+          fi
+          case "$FLYWAY_URL" in
+            *:6543/*)
+              echo "Transaction-mode pooler URLs are not allowed for Flyway. Configure direct IPv6 or the Supabase session pooler on port 5432."
+              exit 1
+              ;;
+          esac
+      - name: Apply Flyway migrations
+        env:
+          FLYWAY_URL: ${{ secrets.FLYWAY_URL }}
+          FLYWAY_USER: ${{ secrets.FLYWAY_USER }}
+          FLYWAY_PASSWORD: ${{ secrets.FLYWAY_PASSWORD }}
+        run: >-
+          docker run --rm
+          --volume "$GITHUB_WORKSPACE/db/migrations:/flyway/sql:ro"
+          --env FLYWAY_URL
+          --env FLYWAY_USER
+          --env FLYWAY_PASSWORD
+          redgate/flyway:11.8.2
+          -locations=filesystem:/flyway/sql
+          -schemas=public
+          -defaultSchema=public
+          -table=flyway_schema_history
+          -baselineOnMigrate=false
+          -outOfOrder=false
+          -validateOnMigrate=true
+          -validateMigrationNaming=true
+          -cleanDisabled=true
+          -connectRetries=10
+          "-initSql=SET lock_timeout='5s'; SET statement_timeout='10min'"
+          migrate

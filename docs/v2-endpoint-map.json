@@ -1,1253 +1,1111 @@
 {
-    "source":  "tools/monolith-isolated/out/frontend-api.json (OpenAPI group frontend-api)",
-    "operations":  [
-                       {
-                           "group":  "Wallets",
-                           "method":  "PUT",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}/opening-balance",
-                           "routeV1":  "/api/v1/wallets/{id}/opening-balance",
-                           "suggestedFlag":  "apiV2PutWalletsByIdOpeningBalance"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "PUT",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}/default",
-                           "routeV1":  "/api/v1/wallets/{id}/default",
-                           "suggestedFlag":  "apiV2PutWalletsByIdDefault"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/{id}",
-                           "routeV1":  "/api/v1/recurring/{id}",
-                           "suggestedFlag":  "apiV2GetRecurringById"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "PUT",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/{id}",
-                           "routeV1":  "/api/v1/recurring/{id}",
-                           "suggestedFlag":  "apiV2PutRecurringById"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/{id}",
-                           "routeV1":  "/api/v1/recurring/{id}",
-                           "suggestedFlag":  "apiV2DeleteRecurringById"
-                       },
-                       {
-                           "group":  "Income",
-                           "method":  "PUT",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/incomes/{id}",
-                           "routeV1":  "/api/v1/incomes/{id}",
-                           "suggestedFlag":  "apiV2PutIncomesById"
-                       },
-                       {
-                           "group":  "Income",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/incomes/{id}",
-                           "routeV1":  "/api/v1/incomes/{id}",
-                           "suggestedFlag":  "apiV2DeleteIncomesById"
-                       },
-                       {
-                           "group":  "Expenses",
-                           "method":  "PUT",
-                           "externalEffects":  [
-                                                   "SES",
-                                                   "FCM"
-                                               ],
-                           "externalEffectDelivery":  "NO VERIFICADO",
-                           "status":  "implementada",
-                           "triggersNotifications":  true,
-                           "routeV2":  "/api/v2/expenses/{id}",
-                           "routeV1":  "/api/v1/expenses/{id}",
-                           "suggestedFlag":  "apiV2PutExpensesById"
-                       },
-                       {
-                           "group":  "Expenses",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-                                                   "SES",
-                                                   "FCM"
-                                               ],
-                           "externalEffectDelivery":  "NO VERIFICADO",
-                           "status":  "implementada",
-                           "triggersNotifications":  true,
-                           "routeV2":  "/api/v2/expenses/{id}",
-                           "routeV1":  "/api/v1/expenses/{id}",
-                           "suggestedFlag":  "apiV2DeleteExpensesById"
-                       },
-                       {
-                           "group":  "Wompi Webhooks",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Wompi"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/webhooks/wompi",
-                           "routeV1":  "/api/v1/webhooks/wompi",
-                           "suggestedFlag":  "apiV2PostWebhooksWompi"
-                       },
-                       {
-                           "group":  "polar-webhook-controller",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Polar"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/webhooks/polar",
-                           "routeV1":  "/api/v1/webhooks/polar",
-                           "suggestedFlag":  "apiV2PostWebhooksPolar"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets",
-                           "routeV1":  "/api/v1/wallets",
-                           "suggestedFlag":  "apiV2GetWallets"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets",
-                           "routeV1":  "/api/v1/wallets",
-                           "suggestedFlag":  "apiV2PostWallets"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "SES",
-                                                   "FCM"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  true,
-                           "routeV2":  "/api/v2/wallets/{walletId}/invitations",
-                           "routeV1":  "/api/v1/wallets/{walletId}/invitations",
-                           "suggestedFlag":  "apiV2PostWalletsByWalletIdInvitations"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/invitations/{token}/reject",
-                           "routeV1":  "/api/v1/wallets/invitations/{token}/reject",
-                           "suggestedFlag":  "apiV2PostWalletsInvitationsByTokenReject"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/invitations/{token}/accept",
-                           "routeV1":  "/api/v1/wallets/invitations/{token}/accept",
-                           "suggestedFlag":  "apiV2PostWalletsInvitationsByTokenAccept"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/invitations/id/{invitationId}/reject",
-                           "routeV1":  "/api/v1/wallets/invitations/id/{invitationId}/reject",
-                           "suggestedFlag":  "apiV2PostWalletsInvitationsIdByInvitationIdReject"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/invitations/id/{invitationId}/accept",
-                           "routeV1":  "/api/v1/wallets/invitations/id/{invitationId}/accept",
-                           "suggestedFlag":  "apiV2PostWalletsInvitationsIdByInvitationIdAccept"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Cognito"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/me/deletion/cancel",
-                           "routeV1":  "/api/v1/users/me/deletion/cancel",
-                           "suggestedFlag":  "apiV2PostUsersMeDeletionCancel"
-                       },
-                       {
-                           "group":  "Transfers",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/transfers",
-                           "routeV1":  "/api/v1/tranfers",
-                           "suggestedFlag":  "apiV2GetTransfers"
-                       },
-                       {
-                           "group":  "Transfers",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/transfers",
-                           "routeV1":  "/api/v1/tranfers",
-                           "suggestedFlag":  "apiV2PostTransfers"
-                       },
-                       {
-                           "group":  "Subscriptions",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Wompi"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/subscriptions/portal",
-                           "routeV1":  "/api/v1/subscriptions/portal",
-                           "suggestedFlag":  "apiV2PostSubscriptionsPortal"
-                       },
-                       {
-                           "group":  "Subscriptions",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Wompi"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/subscriptions/checkout",
-                           "routeV1":  "/api/v1/subscriptions/checkout",
-                           "suggestedFlag":  "apiV2PostSubscriptionsCheckout"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring",
-                           "routeV1":  "/api/v1/recurring",
-                           "suggestedFlag":  "apiV2GetRecurring"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring",
-                           "routeV1":  "/api/v1/recurring",
-                           "suggestedFlag":  "apiV2PostRecurring"
-                       },
-                       {
-                           "group":  "Receipts",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "S3",
-                                                   "SQS",
-                                                   "SNS",
-                                                   "Textract"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/receipts",
-                           "routeV1":  "/api/v1/receipts",
-                           "suggestedFlag":  "apiV2PostReceipts"
-                       },
-                       {
-                           "group":  "Receipts",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "S3",
-                                                   "SQS",
-                                                   "SNS",
-                                                   "Textract"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/receipts/{id}/confirm",
-                           "routeV1":  "/api/v1/receipts/{id}/confirm",
-                           "suggestedFlag":  "apiV2PostReceiptsByIdConfirm"
-                       },
-                       {
-                           "group":  "Receipts",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "S3",
-                                                   "SQS",
-                                                   "SNS",
-                                                   "Textract"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/receipts/upload",
-                           "routeV1":  "/api/v1/receipts/upload",
-                           "suggestedFlag":  "apiV2PostReceiptsUpload"
-                       },
-                       {
-                           "group":  "Notifications",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "FCM"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/notifications/devices",
-                           "routeV1":  "/api/v1/notifications/devices",
-                           "suggestedFlag":  "apiV2PostNotificationsDevices"
-                       },
-                       {
-                           "group":  "Notifications",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-                                                   "FCM"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/notifications/devices",
-                           "routeV1":  "/api/v1/notifications/devices",
-                           "suggestedFlag":  "apiV2DeleteNotificationsDevices"
-                       },
-                       {
-                           "group":  "Gmail Integration",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Gmail"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/integrations/gmail/sync",
-                           "routeV1":  "/api/v1/integrations/gmail/sync",
-                           "suggestedFlag":  "apiV2PostIntegrationsGmailSync"
-                       },
-                       {
-                           "group":  "Income",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/incomes",
-                           "routeV1":  "/api/v1/incomes",
-                           "suggestedFlag":  "apiV2PostIncomes"
-                       },
-                       {
-                           "group":  "quick-income-controller",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/incomes/quick",
-                           "routeV1":  "/api/v1/incomes/quick",
-                           "suggestedFlag":  "apiV2PostIncomesQuick"
-                       },
-                       {
-                           "group":  "Transaction Import",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/import/csv",
-                           "routeV1":  "/api/v1/import/csv",
-                           "suggestedFlag":  "apiV2PostImportCsv"
-                       },
-                       {
-                           "group":  "Storage",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "S3"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/files/{id}/complete",
-                           "routeV1":  "/api/v1/files/{id}/complete",
-                           "suggestedFlag":  "apiV2PostFilesByIdComplete"
-                       },
-                       {
-                           "group":  "Storage",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "S3"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/files/presigned-upload",
-                           "routeV1":  "/api/v1/files/presigned-upload",
-                           "suggestedFlag":  "apiV2PostFilesPresignedUpload"
-                       },
-                       {
-                           "group":  "Expenses",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "SES",
-                                                   "FCM"
-                                               ],
-                           "externalEffectDelivery":  "NO VERIFICADO",
-                           "status":  "implementada",
-                           "triggersNotifications":  true,
-                           "routeV2":  "/api/v2/expenses",
-                           "routeV1":  "/api/v1/expenses",
-                           "suggestedFlag":  "apiV2PostExpenses"
-                       },
-                       {
-                           "group":  "Quick Expenses",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "SES",
-                                                   "FCM"
-                                               ],
-                           "externalEffectDelivery":  "NO VERIFICADO",
-                           "status":  "implementada",
-                           "triggersNotifications":  true,
-                           "routeV2":  "/api/v2/expenses/quick",
-                           "routeV1":  "/api/v1/expenses/quick",
-                           "suggestedFlag":  "apiV2PostExpensesQuick"
-                       },
-                       {
-                           "group":  "contact-controller",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "SES"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/contact",
-                           "routeV1":  "/api/v1/contact",
-                           "suggestedFlag":  "apiV2PostContact"
-                       },
-                       {
-                           "group":  "Categories",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/categories",
-                           "routeV1":  "/api/v1/categories",
-                           "suggestedFlag":  "apiV2GetCategories"
-                       },
-                       {
-                           "group":  "Categories",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/categories",
-                           "routeV1":  "/api/v1/categories",
-                           "suggestedFlag":  "apiV2PostCategories"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets",
-                           "routeV1":  "/api/v1/budgets",
-                           "suggestedFlag":  "apiV2GetBudgets"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "POST",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets",
-                           "routeV1":  "/api/v1/budgets",
-                           "suggestedFlag":  "apiV2PostBudgets"
-                       },
-                       {
-                           "group":  "Authentication",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Cognito"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/auth/sync",
-                           "routeV1":  "/api/v1/auth/sync",
-                           "suggestedFlag":  "apiV2PostAuthSync"
-                       },
-                       {
-                           "group":  "Authentication",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Cognito"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/auth/session",
-                           "routeV1":  "/api/v1/auth/session",
-                           "suggestedFlag":  "apiV2PostAuthSession"
-                       },
-                       {
-                           "group":  "Authentication",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Cognito"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/auth/session/restore",
-                           "routeV1":  "/api/v1/auth/session/restore",
-                           "suggestedFlag":  "apiV2PostAuthSessionRestore"
-                       },
-                       {
-                           "group":  "Authentication",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Cognito"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/auth/session/logout",
-                           "routeV1":  "/api/v1/auth/session/logout",
-                           "suggestedFlag":  "apiV2PostAuthSessionLogout"
-                       },
-                       {
-                           "group":  "Authentication",
-                           "method":  "POST",
-                           "externalEffects":  [
-                                                   "Cognito"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/auth/password",
-                           "routeV1":  "/api/v1/auth/password",
-                           "suggestedFlag":  "apiV2PostAuthPassword"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}",
-                           "routeV1":  "/api/v1/wallets/{id}",
-                           "suggestedFlag":  "apiV2GetWalletsById"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}",
-                           "routeV1":  "/api/v1/wallets/{id}",
-                           "suggestedFlag":  "apiV2DeleteWalletsById"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}",
-                           "routeV1":  "/api/v1/wallets/{id}",
-                           "suggestedFlag":  "apiV2PatchWalletsById"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/me",
-                           "routeV1":  "/api/v1/users/me",
-                           "suggestedFlag":  "apiV2GetUsersMe"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/me",
-                           "routeV1":  "/api/v1/users/me",
-                           "suggestedFlag":  "apiV2DeleteUsersMe"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/me",
-                           "routeV1":  "/api/v1/users/me",
-                           "suggestedFlag":  "apiV2PatchUsersMe"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-                                                   "S3"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/me/picture",
-                           "routeV1":  "/api/v1/users/me/picture",
-                           "suggestedFlag":  "apiV2PatchUsersMePicture"
-                       },
-                       {
-                           "group":  "Subscriptions",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-                                                   "Wompi"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/subscriptions/{id}/cancel",
-                           "routeV1":  "/api/v1/subscriptions/{id}/cancel",
-                           "suggestedFlag":  "apiV2PatchSubscriptionsByIdCancel"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/{id}/end-date",
-                           "routeV1":  "/api/v1/recurring/{id}/end-date",
-                           "suggestedFlag":  "apiV2PatchRecurringByIdEndDate"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/{id}/deactivate",
-                           "routeV1":  "/api/v1/recurring/{id}/deactivate",
-                           "suggestedFlag":  "apiV2PatchRecurringByIdDeactivate"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/{id}/activate",
-                           "routeV1":  "/api/v1/recurring/{id}/activate",
-                           "suggestedFlag":  "apiV2PatchRecurringByIdActivate"
-                       },
-                       {
-                           "group":  "Notifications",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/notifications/{id}/read",
-                           "routeV1":  "/api/v1/notifications/{id}/read",
-                           "suggestedFlag":  "apiV2PatchNotificationsByIdRead"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets/{id}",
-                           "routeV1":  "/api/v1/budgets/{id}",
-                           "suggestedFlag":  "apiV2DeleteBudgetsById"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "PATCH",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets/{id}",
-                           "routeV1":  "/api/v1/budgets/{id}",
-                           "suggestedFlag":  "apiV2PatchBudgetsById"
-                       },
-                       {
-                           "group":  "Financial History",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{walletId}/transactions",
-                           "routeV1":  "/api/v1/wallets/{walletId}/transactions",
-                           "suggestedFlag":  "apiV2GetWalletsByWalletIdTransactions"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{walletId}/invitations/sent",
-                           "routeV1":  "/api/v1/wallets/{walletId}/invitations/sent",
-                           "suggestedFlag":  "apiV2GetWalletsByWalletIdInvitationsSent"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{walletId}/collaborators/search",
-                           "routeV1":  "/api/v1/wallets/{walletId}/collaborators/search",
-                           "suggestedFlag":  "apiV2GetWalletsByWalletIdCollaboratorsSearch"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}/members",
-                           "routeV1":  "/api/v1/wallets/{id}/members",
-                           "suggestedFlag":  "apiV2GetWalletsByIdMembers"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}/info",
-                           "routeV1":  "/api/v1/wallets/{id}/info",
-                           "suggestedFlag":  "apiV2GetWalletsByIdInfo"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}/incomes",
-                           "routeV1":  "/api/v1/wallets/{id}/incomes",
-                           "suggestedFlag":  "apiV2GetWalletsByIdIncomes"
-                       },
-                       {
-                           "group":  "Wallets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{id}/expenses",
-                           "routeV1":  "/api/v1/wallets/{id}/expenses",
-                           "suggestedFlag":  "apiV2GetWalletsByIdExpenses"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/invitations",
-                           "routeV1":  "/api/v1/wallets/invitations",
-                           "suggestedFlag":  "apiV2GetWalletsInvitations"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "S3"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/{userId}/picture",
-                           "routeV1":  "/api/v1/users/{userId}/picture",
-                           "suggestedFlag":  "apiV2GetUsersByUserIdPicture"
-                       },
-                       {
-                           "group":  "Users",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/users/me/export",
-                           "routeV1":  "/api/v1/users/me/export",
-                           "suggestedFlag":  "apiV2GetUsersMeExport"
-                       },
-                       {
-                           "group":  "Financial History",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/transactions",
-                           "routeV1":  "/api/v1/transactions",
-                           "suggestedFlag":  "apiV2GetTransactions"
-                       },
-                       {
-                           "group":  "Transfers",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/transfers/{id}",
-                           "routeV1":  "/api/v1/tranfers/{id}",
-                           "suggestedFlag":  "apiV2GetTransfersById"
-                       },
-                       {
-                           "group":  "Transfers",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/transfers/wallet/{walletId}",
-                           "routeV1":  "/api/v1/tranfers/wallet/{walletId}",
-                           "suggestedFlag":  "apiV2GetTransfersWalletByWalletId"
-                       },
-                       {
-                           "group":  "Subscriptions",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "Wompi"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/subscriptions",
-                           "routeV1":  "/api/v1/subscriptions",
-                           "suggestedFlag":  "apiV2GetSubscriptions"
-                       },
-                       {
-                           "group":  "Subscriptions",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "Wompi"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/subscriptions/current",
-                           "routeV1":  "/api/v1/subscriptions/current",
-                           "suggestedFlag":  "apiV2GetSubscriptionsCurrent"
-                       },
-                       {
-                           "group":  "Recurring Movements",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/recurring/wallet/{walletId}",
-                           "routeV1":  "/api/v1/recurring/wallet/{walletId}",
-                           "suggestedFlag":  "apiV2GetRecurringWalletByWalletId"
-                       },
-                       {
-                           "group":  "Receipts",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "S3",
-                                                   "SQS",
-                                                   "SNS",
-                                                   "Textract"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/receipts/{id}",
-                           "routeV1":  "/api/v1/receipts/{id}",
-                           "suggestedFlag":  "apiV2GetReceiptsById"
-                       },
-                       {
-                           "group":  "Receipts",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-                                                   "S3",
-                                                   "SQS",
-                                                   "SNS",
-                                                   "Textract"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/receipts/{id}",
-                           "routeV1":  "/api/v1/receipts/{id}",
-                           "suggestedFlag":  "apiV2DeleteReceiptsById"
-                       },
-                       {
-                           "group":  "Plans",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/plans",
-                           "routeV1":  "/api/v1/plans",
-                           "suggestedFlag":  "apiV2GetPlans"
-                       },
-                       {
-                           "group":  "Plans",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/plans/{id}",
-                           "routeV1":  "/api/v1/plans/{id}",
-                           "suggestedFlag":  "apiV2GetPlansById"
-                       },
-                       {
-                           "group":  "Notifications",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/notifications",
-                           "routeV1":  "/api/v1/notifications",
-                           "suggestedFlag":  "apiV2GetNotifications"
-                       },
-                       {
-                           "group":  "Notifications",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/notifications/unread-count",
-                           "routeV1":  "/api/v1/notifications/unread-count",
-                           "suggestedFlag":  "apiV2GetNotificationsUnreadCount"
-                       },
-                       {
-                           "group":  "Legal",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/legal/{documentType}",
-                           "routeV1":  "/api/v1/legal/{documentType}",
-                           "suggestedFlag":  "apiV2GetLegalByDocumentType"
-                       },
-                       {
-                           "group":  "Gmail Integration",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "Gmail"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/integrations/gmail/status",
-                           "routeV1":  "/api/v1/integrations/gmail/status",
-                           "suggestedFlag":  "apiV2GetIntegrationsGmailStatus"
-                       },
-                       {
-                           "group":  "Gmail Integration",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "Gmail"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/integrations/gmail/imports",
-                           "routeV1":  "/api/v1/integrations/gmail/imports",
-                           "suggestedFlag":  "apiV2GetIntegrationsGmailImports"
-                       },
-                       {
-                           "group":  "Gmail Integration",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "Gmail"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/integrations/gmail/connect",
-                           "routeV1":  "/api/v1/integrations/gmail/connect",
-                           "suggestedFlag":  "apiV2GetIntegrationsGmailConnect"
-                       },
-                       {
-                           "group":  "Gmail Integration",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "Gmail"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/integrations/gmail/callback",
-                           "routeV1":  "/api/v1/integrations/gmail/callback",
-                           "suggestedFlag":  "apiV2GetIntegrationsGmailCallback"
-                       },
-                       {
-                           "group":  "Storage",
-                           "method":  "GET",
-                           "externalEffects":  [
-                                                   "S3"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/files/{id}/download",
-                           "routeV1":  "/api/v1/files/{id}/download",
-                           "suggestedFlag":  "apiV2GetFilesByIdDownload"
-                       },
-                       {
-                           "group":  "Dashboard",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/dashboard/recent-activity",
-                           "routeV1":  "/api/v1/dashboard/recent-activity",
-                           "suggestedFlag":  "apiV2GetDashboardRecentActivity"
-                       },
-                       {
-                           "group":  "Dashboard",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/dashboard/budgets-health",
-                           "routeV1":  "/api/v1/dashboard/budgets-health",
-                           "suggestedFlag":  "apiV2GetDashboardBudgetsHealth"
-                       },
-                       {
-                           "group":  "Dashboard",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/dashboard/balance",
-                           "routeV1":  "/api/v1/dashboard/balance",
-                           "suggestedFlag":  "apiV2GetDashboardBalance"
-                       },
-                       {
-                           "group":  "Dashboard",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/dashboard/averages",
-                           "routeV1":  "/api/v1/dashboard/averages",
-                           "suggestedFlag":  "apiV2GetDashboardAverages"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets/{id}/status",
-                           "routeV1":  "/api/v1/budgets/{id}/status",
-                           "suggestedFlag":  "apiV2GetBudgetsByIdStatus"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets/{id}/detail",
-                           "routeV1":  "/api/v1/budgets/{id}/detail",
-                           "suggestedFlag":  "apiV2GetBudgetsByIdDetail"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets/wallet/{walletId}",
-                           "routeV1":  "/api/v1/budgets/wallet/{walletId}",
-                           "suggestedFlag":  "apiV2GetBudgetsWalletByWalletId"
-                       },
-                       {
-                           "group":  "Budgets",
-                           "method":  "GET",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/budgets/wallet/{walletId}/summary",
-                           "routeV1":  "/api/v1/budgets/wallet/{walletId}/summary",
-                           "suggestedFlag":  "apiV2GetBudgetsWalletByWalletIdSummary"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{walletId}/members/{memberId}",
-                           "routeV1":  "/api/v1/wallets/{walletId}/members/{memberId}",
-                           "suggestedFlag":  "apiV2DeleteWalletsByWalletIdMembersByMemberId"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "implementada",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/{walletId}/members/me",
-                           "routeV1":  "/api/v1/wallets/{walletId}/members/me",
-                           "suggestedFlag":  "apiV2DeleteWalletsByWalletIdMembersMe"
-                       },
-                       {
-                           "group":  "Wallet Invitations",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/wallets/invitations/{invitationId}",
-                           "routeV1":  "/api/v1/wallets/invitations/{invitationId}",
-                           "suggestedFlag":  "apiV2DeleteWalletsInvitationsByInvitationId"
-                       },
-                       {
-                           "group":  "Gmail Integration",
-                           "method":  "DELETE",
-                           "externalEffects":  [
-                                                   "Gmail"
-                                               ],
-                           "status":  "pendiente",
-                           "triggersNotifications":  false,
-                           "routeV2":  "/api/v2/integrations/gmail",
-                           "routeV1":  "/api/v1/integrations/gmail",
-                           "suggestedFlag":  "apiV2DeleteIntegrationsGmail"
-                       }
-                   ]
+  "source": "tools/monolith-isolated/out/frontend-api.json (OpenAPI group frontend-api)",
+  "operations": [
+    {
+      "group": "Wallets",
+      "method": "PUT",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}/opening-balance",
+      "routeV1": "/api/v1/wallets/{id}/opening-balance",
+      "suggestedFlag": "apiV2PutWalletsByIdOpeningBalance"
+    },
+    {
+      "group": "Wallets",
+      "method": "PUT",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}/default",
+      "routeV1": "/api/v1/wallets/{id}/default",
+      "suggestedFlag": "apiV2PutWalletsByIdDefault"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/{id}",
+      "routeV1": "/api/v1/recurring/{id}",
+      "suggestedFlag": "apiV2GetRecurringById"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "PUT",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/{id}",
+      "routeV1": "/api/v1/recurring/{id}",
+      "suggestedFlag": "apiV2PutRecurringById"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/{id}",
+      "routeV1": "/api/v1/recurring/{id}",
+      "suggestedFlag": "apiV2DeleteRecurringById"
+    },
+    {
+      "group": "Income",
+      "method": "PUT",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/incomes/{id}",
+      "routeV1": "/api/v1/incomes/{id}",
+      "suggestedFlag": "apiV2PutIncomesById"
+    },
+    {
+      "group": "Income",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/incomes/{id}",
+      "routeV1": "/api/v1/incomes/{id}",
+      "suggestedFlag": "apiV2DeleteIncomesById"
+    },
+    {
+      "group": "Expenses",
+      "method": "PUT",
+      "externalEffects": [
+        "SES",
+        "FCM"
+      ],
+      "externalEffectDelivery": "NO VERIFICADO",
+      "status": "implementada",
+      "triggersNotifications": true,
+      "routeV2": "/api/v2/expenses/{id}",
+      "routeV1": "/api/v1/expenses/{id}",
+      "suggestedFlag": "apiV2PutExpensesById"
+    },
+    {
+      "group": "Expenses",
+      "method": "DELETE",
+      "externalEffects": [
+        "SES",
+        "FCM"
+      ],
+      "externalEffectDelivery": "NO VERIFICADO",
+      "status": "implementada",
+      "triggersNotifications": true,
+      "routeV2": "/api/v2/expenses/{id}",
+      "routeV1": "/api/v1/expenses/{id}",
+      "suggestedFlag": "apiV2DeleteExpensesById"
+    },
+    {
+      "group": "polar-webhook-controller",
+      "method": "POST",
+      "externalEffects": [
+        "Polar"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/webhooks/polar",
+      "routeV1": "/api/v1/webhooks/polar",
+      "suggestedFlag": "apiV2PostWebhooksPolar"
+    },
+    {
+      "group": "Wallets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets",
+      "routeV1": "/api/v1/wallets",
+      "suggestedFlag": "apiV2GetWallets"
+    },
+    {
+      "group": "Wallets",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets",
+      "routeV1": "/api/v1/wallets",
+      "suggestedFlag": "apiV2PostWallets"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "POST",
+      "externalEffects": [
+        "SES",
+        "FCM"
+      ],
+      "status": "implementada",
+      "triggersNotifications": true,
+      "routeV2": "/api/v2/wallets/{walletId}/invitations",
+      "routeV1": "/api/v1/wallets/{walletId}/invitations",
+      "suggestedFlag": "apiV2PostWalletsByWalletIdInvitations"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/invitations/{token}/reject",
+      "routeV1": "/api/v1/wallets/invitations/{token}/reject",
+      "suggestedFlag": "apiV2PostWalletsInvitationsByTokenReject"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/invitations/{token}/accept",
+      "routeV1": "/api/v1/wallets/invitations/{token}/accept",
+      "suggestedFlag": "apiV2PostWalletsInvitationsByTokenAccept"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/invitations/id/{invitationId}/reject",
+      "routeV1": "/api/v1/wallets/invitations/id/{invitationId}/reject",
+      "suggestedFlag": "apiV2PostWalletsInvitationsIdByInvitationIdReject"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/invitations/id/{invitationId}/accept",
+      "routeV1": "/api/v1/wallets/invitations/id/{invitationId}/accept",
+      "suggestedFlag": "apiV2PostWalletsInvitationsIdByInvitationIdAccept"
+    },
+    {
+      "group": "Users",
+      "method": "POST",
+      "externalEffects": [
+        "Cognito"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/me/deletion/cancel",
+      "routeV1": "/api/v1/users/me/deletion/cancel",
+      "suggestedFlag": "apiV2PostUsersMeDeletionCancel"
+    },
+    {
+      "group": "Transfers",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/transfers",
+      "routeV1": "/api/v1/tranfers",
+      "suggestedFlag": "apiV2GetTransfers"
+    },
+    {
+      "group": "Transfers",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/transfers",
+      "routeV1": "/api/v1/tranfers",
+      "suggestedFlag": "apiV2PostTransfers"
+    },
+    {
+      "group": "Subscriptions",
+      "method": "POST",
+      "externalEffects": [
+        "Wompi"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/subscriptions/portal",
+      "routeV1": "/api/v1/subscriptions/portal",
+      "suggestedFlag": "apiV2PostSubscriptionsPortal"
+    },
+    {
+      "group": "Subscriptions",
+      "method": "POST",
+      "externalEffects": [
+        "Wompi"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/subscriptions/checkout",
+      "routeV1": "/api/v1/subscriptions/checkout",
+      "suggestedFlag": "apiV2PostSubscriptionsCheckout"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring",
+      "routeV1": "/api/v1/recurring",
+      "suggestedFlag": "apiV2GetRecurring"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring",
+      "routeV1": "/api/v1/recurring",
+      "suggestedFlag": "apiV2PostRecurring"
+    },
+    {
+      "group": "Receipts",
+      "method": "POST",
+      "externalEffects": [
+        "S3",
+        "SQS",
+        "SNS",
+        "Textract"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/receipts",
+      "routeV1": "/api/v1/receipts",
+      "suggestedFlag": "apiV2PostReceipts"
+    },
+    {
+      "group": "Receipts",
+      "method": "POST",
+      "externalEffects": [
+        "S3",
+        "SQS",
+        "SNS",
+        "Textract"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/receipts/{id}/confirm",
+      "routeV1": "/api/v1/receipts/{id}/confirm",
+      "suggestedFlag": "apiV2PostReceiptsByIdConfirm"
+    },
+    {
+      "group": "Receipts",
+      "method": "POST",
+      "externalEffects": [
+        "S3",
+        "SQS",
+        "SNS",
+        "Textract"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/receipts/upload",
+      "routeV1": "/api/v1/receipts/upload",
+      "suggestedFlag": "apiV2PostReceiptsUpload"
+    },
+    {
+      "group": "Notifications",
+      "method": "POST",
+      "externalEffects": [
+        "FCM"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/notifications/devices",
+      "routeV1": "/api/v1/notifications/devices",
+      "suggestedFlag": "apiV2PostNotificationsDevices"
+    },
+    {
+      "group": "Notifications",
+      "method": "DELETE",
+      "externalEffects": [
+        "FCM"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/notifications/devices",
+      "routeV1": "/api/v1/notifications/devices",
+      "suggestedFlag": "apiV2DeleteNotificationsDevices"
+    },
+    {
+      "group": "Gmail Integration",
+      "method": "POST",
+      "externalEffects": [
+        "Gmail"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/integrations/gmail/sync",
+      "routeV1": "/api/v1/integrations/gmail/sync",
+      "suggestedFlag": "apiV2PostIntegrationsGmailSync"
+    },
+    {
+      "group": "Income",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/incomes",
+      "routeV1": "/api/v1/incomes",
+      "suggestedFlag": "apiV2PostIncomes"
+    },
+    {
+      "group": "quick-income-controller",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/incomes/quick",
+      "routeV1": "/api/v1/incomes/quick",
+      "suggestedFlag": "apiV2PostIncomesQuick"
+    },
+    {
+      "group": "Transaction Import",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/import/csv",
+      "routeV1": "/api/v1/import/csv",
+      "suggestedFlag": "apiV2PostImportCsv"
+    },
+    {
+      "group": "Storage",
+      "method": "POST",
+      "externalEffects": [
+        "S3"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/files/{id}/complete",
+      "routeV1": "/api/v1/files/{id}/complete",
+      "suggestedFlag": "apiV2PostFilesByIdComplete"
+    },
+    {
+      "group": "Storage",
+      "method": "POST",
+      "externalEffects": [
+        "S3"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/files/presigned-upload",
+      "routeV1": "/api/v1/files/presigned-upload",
+      "suggestedFlag": "apiV2PostFilesPresignedUpload"
+    },
+    {
+      "group": "Expenses",
+      "method": "POST",
+      "externalEffects": [
+        "SES",
+        "FCM"
+      ],
+      "externalEffectDelivery": "NO VERIFICADO",
+      "status": "implementada",
+      "triggersNotifications": true,
+      "routeV2": "/api/v2/expenses",
+      "routeV1": "/api/v1/expenses",
+      "suggestedFlag": "apiV2PostExpenses"
+    },
+    {
+      "group": "Quick Expenses",
+      "method": "POST",
+      "externalEffects": [
+        "SES",
+        "FCM"
+      ],
+      "externalEffectDelivery": "NO VERIFICADO",
+      "status": "implementada",
+      "triggersNotifications": true,
+      "routeV2": "/api/v2/expenses/quick",
+      "routeV1": "/api/v1/expenses/quick",
+      "suggestedFlag": "apiV2PostExpensesQuick"
+    },
+    {
+      "group": "contact-controller",
+      "method": "POST",
+      "externalEffects": [
+        "SES"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/contact",
+      "routeV1": "/api/v1/contact",
+      "suggestedFlag": "apiV2PostContact"
+    },
+    {
+      "group": "Categories",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/categories",
+      "routeV1": "/api/v1/categories",
+      "suggestedFlag": "apiV2GetCategories"
+    },
+    {
+      "group": "Categories",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/categories",
+      "routeV1": "/api/v1/categories",
+      "suggestedFlag": "apiV2PostCategories"
+    },
+    {
+      "group": "Budgets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets",
+      "routeV1": "/api/v1/budgets",
+      "suggestedFlag": "apiV2GetBudgets"
+    },
+    {
+      "group": "Budgets",
+      "method": "POST",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets",
+      "routeV1": "/api/v1/budgets",
+      "suggestedFlag": "apiV2PostBudgets"
+    },
+    {
+      "group": "Authentication",
+      "method": "POST",
+      "externalEffects": [
+        "Cognito"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/auth/sync",
+      "routeV1": "/api/v1/auth/sync",
+      "suggestedFlag": "apiV2PostAuthSync"
+    },
+    {
+      "group": "Authentication",
+      "method": "POST",
+      "externalEffects": [
+        "Cognito"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/auth/session",
+      "routeV1": "/api/v1/auth/session",
+      "suggestedFlag": "apiV2PostAuthSession"
+    },
+    {
+      "group": "Authentication",
+      "method": "POST",
+      "externalEffects": [
+        "Cognito"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/auth/session/restore",
+      "routeV1": "/api/v1/auth/session/restore",
+      "suggestedFlag": "apiV2PostAuthSessionRestore"
+    },
+    {
+      "group": "Authentication",
+      "method": "POST",
+      "externalEffects": [
+        "Cognito"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/auth/session/logout",
+      "routeV1": "/api/v1/auth/session/logout",
+      "suggestedFlag": "apiV2PostAuthSessionLogout"
+    },
+    {
+      "group": "Authentication",
+      "method": "POST",
+      "externalEffects": [
+        "Cognito"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/auth/password",
+      "routeV1": "/api/v1/auth/password",
+      "suggestedFlag": "apiV2PostAuthPassword"
+    },
+    {
+      "group": "Wallets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}",
+      "routeV1": "/api/v1/wallets/{id}",
+      "suggestedFlag": "apiV2GetWalletsById"
+    },
+    {
+      "group": "Wallets",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}",
+      "routeV1": "/api/v1/wallets/{id}",
+      "suggestedFlag": "apiV2DeleteWalletsById"
+    },
+    {
+      "group": "Wallets",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}",
+      "routeV1": "/api/v1/wallets/{id}",
+      "suggestedFlag": "apiV2PatchWalletsById"
+    },
+    {
+      "group": "Users",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/me",
+      "routeV1": "/api/v1/users/me",
+      "suggestedFlag": "apiV2GetUsersMe"
+    },
+    {
+      "group": "Users",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/me",
+      "routeV1": "/api/v1/users/me",
+      "suggestedFlag": "apiV2DeleteUsersMe"
+    },
+    {
+      "group": "Users",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/me",
+      "routeV1": "/api/v1/users/me",
+      "suggestedFlag": "apiV2PatchUsersMe"
+    },
+    {
+      "group": "Users",
+      "method": "PATCH",
+      "externalEffects": [
+        "S3"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/me/picture",
+      "routeV1": "/api/v1/users/me/picture",
+      "suggestedFlag": "apiV2PatchUsersMePicture"
+    },
+    {
+      "group": "Subscriptions",
+      "method": "PATCH",
+      "externalEffects": [
+        "Wompi"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/subscriptions/{id}/cancel",
+      "routeV1": "/api/v1/subscriptions/{id}/cancel",
+      "suggestedFlag": "apiV2PatchSubscriptionsByIdCancel"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/{id}/end-date",
+      "routeV1": "/api/v1/recurring/{id}/end-date",
+      "suggestedFlag": "apiV2PatchRecurringByIdEndDate"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/{id}/deactivate",
+      "routeV1": "/api/v1/recurring/{id}/deactivate",
+      "suggestedFlag": "apiV2PatchRecurringByIdDeactivate"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/{id}/activate",
+      "routeV1": "/api/v1/recurring/{id}/activate",
+      "suggestedFlag": "apiV2PatchRecurringByIdActivate"
+    },
+    {
+      "group": "Notifications",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/notifications/{id}/read",
+      "routeV1": "/api/v1/notifications/{id}/read",
+      "suggestedFlag": "apiV2PatchNotificationsByIdRead"
+    },
+    {
+      "group": "Budgets",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets/{id}",
+      "routeV1": "/api/v1/budgets/{id}",
+      "suggestedFlag": "apiV2DeleteBudgetsById"
+    },
+    {
+      "group": "Budgets",
+      "method": "PATCH",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets/{id}",
+      "routeV1": "/api/v1/budgets/{id}",
+      "suggestedFlag": "apiV2PatchBudgetsById"
+    },
+    {
+      "group": "Financial History",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{walletId}/transactions",
+      "routeV1": "/api/v1/wallets/{walletId}/transactions",
+      "suggestedFlag": "apiV2GetWalletsByWalletIdTransactions"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{walletId}/invitations/sent",
+      "routeV1": "/api/v1/wallets/{walletId}/invitations/sent",
+      "suggestedFlag": "apiV2GetWalletsByWalletIdInvitationsSent"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{walletId}/collaborators/search",
+      "routeV1": "/api/v1/wallets/{walletId}/collaborators/search",
+      "suggestedFlag": "apiV2GetWalletsByWalletIdCollaboratorsSearch"
+    },
+    {
+      "group": "Wallets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}/members",
+      "routeV1": "/api/v1/wallets/{id}/members",
+      "suggestedFlag": "apiV2GetWalletsByIdMembers"
+    },
+    {
+      "group": "Wallets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}/info",
+      "routeV1": "/api/v1/wallets/{id}/info",
+      "suggestedFlag": "apiV2GetWalletsByIdInfo"
+    },
+    {
+      "group": "Wallets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}/incomes",
+      "routeV1": "/api/v1/wallets/{id}/incomes",
+      "suggestedFlag": "apiV2GetWalletsByIdIncomes"
+    },
+    {
+      "group": "Wallets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{id}/expenses",
+      "routeV1": "/api/v1/wallets/{id}/expenses",
+      "suggestedFlag": "apiV2GetWalletsByIdExpenses"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/invitations",
+      "routeV1": "/api/v1/wallets/invitations",
+      "suggestedFlag": "apiV2GetWalletsInvitations"
+    },
+    {
+      "group": "Users",
+      "method": "GET",
+      "externalEffects": [
+        "S3"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/{userId}/picture",
+      "routeV1": "/api/v1/users/{userId}/picture",
+      "suggestedFlag": "apiV2GetUsersByUserIdPicture"
+    },
+    {
+      "group": "Users",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/users/me/export",
+      "routeV1": "/api/v1/users/me/export",
+      "suggestedFlag": "apiV2GetUsersMeExport"
+    },
+    {
+      "group": "Financial History",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/transactions",
+      "routeV1": "/api/v1/transactions",
+      "suggestedFlag": "apiV2GetTransactions"
+    },
+    {
+      "group": "Transfers",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/transfers/{id}",
+      "routeV1": "/api/v1/tranfers/{id}",
+      "suggestedFlag": "apiV2GetTransfersById"
+    },
+    {
+      "group": "Transfers",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/transfers/wallet/{walletId}",
+      "routeV1": "/api/v1/tranfers/wallet/{walletId}",
+      "suggestedFlag": "apiV2GetTransfersWalletByWalletId"
+    },
+    {
+      "group": "Subscriptions",
+      "method": "GET",
+      "externalEffects": [
+        "Wompi"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/subscriptions",
+      "routeV1": "/api/v1/subscriptions",
+      "suggestedFlag": "apiV2GetSubscriptions"
+    },
+    {
+      "group": "Subscriptions",
+      "method": "GET",
+      "externalEffects": [
+        "Wompi"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/subscriptions/current",
+      "routeV1": "/api/v1/subscriptions/current",
+      "suggestedFlag": "apiV2GetSubscriptionsCurrent"
+    },
+    {
+      "group": "Recurring Movements",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/recurring/wallet/{walletId}",
+      "routeV1": "/api/v1/recurring/wallet/{walletId}",
+      "suggestedFlag": "apiV2GetRecurringWalletByWalletId"
+    },
+    {
+      "group": "Receipts",
+      "method": "GET",
+      "externalEffects": [
+        "S3",
+        "SQS",
+        "SNS",
+        "Textract"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/receipts/{id}",
+      "routeV1": "/api/v1/receipts/{id}",
+      "suggestedFlag": "apiV2GetReceiptsById"
+    },
+    {
+      "group": "Receipts",
+      "method": "DELETE",
+      "externalEffects": [
+        "S3",
+        "SQS",
+        "SNS",
+        "Textract"
+      ],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/receipts/{id}",
+      "routeV1": "/api/v1/receipts/{id}",
+      "suggestedFlag": "apiV2DeleteReceiptsById"
+    },
+    {
+      "group": "Plans",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/plans",
+      "routeV1": "/api/v1/plans",
+      "suggestedFlag": "apiV2GetPlans"
+    },
+    {
+      "group": "Plans",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/plans/{id}",
+      "routeV1": "/api/v1/plans/{id}",
+      "suggestedFlag": "apiV2GetPlansById"
+    },
+    {
+      "group": "Notifications",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/notifications",
+      "routeV1": "/api/v1/notifications",
+      "suggestedFlag": "apiV2GetNotifications"
+    },
+    {
+      "group": "Notifications",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/notifications/unread-count",
+      "routeV1": "/api/v1/notifications/unread-count",
+      "suggestedFlag": "apiV2GetNotificationsUnreadCount"
+    },
+    {
+      "group": "Legal",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/legal/{documentType}",
+      "routeV1": "/api/v1/legal/{documentType}",
+      "suggestedFlag": "apiV2GetLegalByDocumentType"
+    },
+    {
+      "group": "Gmail Integration",
+      "method": "GET",
+      "externalEffects": [
+        "Gmail"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/integrations/gmail/status",
+      "routeV1": "/api/v1/integrations/gmail/status",
+      "suggestedFlag": "apiV2GetIntegrationsGmailStatus"
+    },
+    {
+      "group": "Gmail Integration",
+      "method": "GET",
+      "externalEffects": [
+        "Gmail"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/integrations/gmail/imports",
+      "routeV1": "/api/v1/integrations/gmail/imports",
+      "suggestedFlag": "apiV2GetIntegrationsGmailImports"
+    },
+    {
+      "group": "Gmail Integration",
+      "method": "GET",
+      "externalEffects": [
+        "Gmail"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/integrations/gmail/connect",
+      "routeV1": "/api/v1/integrations/gmail/connect",
+      "suggestedFlag": "apiV2GetIntegrationsGmailConnect"
+    },
+    {
+      "group": "Gmail Integration",
+      "method": "GET",
+      "externalEffects": [
+        "Gmail"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/integrations/gmail/callback",
+      "routeV1": "/api/v1/integrations/gmail/callback",
+      "suggestedFlag": "apiV2GetIntegrationsGmailCallback"
+    },
+    {
+      "group": "Storage",
+      "method": "GET",
+      "externalEffects": [
+        "S3"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/files/{id}/download",
+      "routeV1": "/api/v1/files/{id}/download",
+      "suggestedFlag": "apiV2GetFilesByIdDownload"
+    },
+    {
+      "group": "Dashboard",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/dashboard/recent-activity",
+      "routeV1": "/api/v1/dashboard/recent-activity",
+      "suggestedFlag": "apiV2GetDashboardRecentActivity"
+    },
+    {
+      "group": "Dashboard",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/dashboard/budgets-health",
+      "routeV1": "/api/v1/dashboard/budgets-health",
+      "suggestedFlag": "apiV2GetDashboardBudgetsHealth"
+    },
+    {
+      "group": "Dashboard",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/dashboard/balance",
+      "routeV1": "/api/v1/dashboard/balance",
+      "suggestedFlag": "apiV2GetDashboardBalance"
+    },
+    {
+      "group": "Dashboard",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/dashboard/averages",
+      "routeV1": "/api/v1/dashboard/averages",
+      "suggestedFlag": "apiV2GetDashboardAverages"
+    },
+    {
+      "group": "Budgets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets/{id}/status",
+      "routeV1": "/api/v1/budgets/{id}/status",
+      "suggestedFlag": "apiV2GetBudgetsByIdStatus"
+    },
+    {
+      "group": "Budgets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets/{id}/detail",
+      "routeV1": "/api/v1/budgets/{id}/detail",
+      "suggestedFlag": "apiV2GetBudgetsByIdDetail"
+    },
+    {
+      "group": "Budgets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets/wallet/{walletId}",
+      "routeV1": "/api/v1/budgets/wallet/{walletId}",
+      "suggestedFlag": "apiV2GetBudgetsWalletByWalletId"
+    },
+    {
+      "group": "Budgets",
+      "method": "GET",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/budgets/wallet/{walletId}/summary",
+      "routeV1": "/api/v1/budgets/wallet/{walletId}/summary",
+      "suggestedFlag": "apiV2GetBudgetsWalletByWalletIdSummary"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{walletId}/members/{memberId}",
+      "routeV1": "/api/v1/wallets/{walletId}/members/{memberId}",
+      "suggestedFlag": "apiV2DeleteWalletsByWalletIdMembersByMemberId"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/{walletId}/members/me",
+      "routeV1": "/api/v1/wallets/{walletId}/members/me",
+      "suggestedFlag": "apiV2DeleteWalletsByWalletIdMembersMe"
+    },
+    {
+      "group": "Wallet Invitations",
+      "method": "DELETE",
+      "externalEffects": [],
+      "status": "implementada",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/wallets/invitations/{invitationId}",
+      "routeV1": "/api/v1/wallets/invitations/{invitationId}",
+      "suggestedFlag": "apiV2DeleteWalletsInvitationsByInvitationId"
+    },
+    {
+      "group": "Gmail Integration",
+      "method": "DELETE",
+      "externalEffects": [
+        "Gmail"
+      ],
+      "status": "pendiente",
+      "triggersNotifications": false,
+      "routeV2": "/api/v2/integrations/gmail",
+      "routeV1": "/api/v1/integrations/gmail",
+      "suggestedFlag": "apiV2DeleteIntegrationsGmail"
+    }
+  ]
 }

@@ -76,15 +76,25 @@ var messages = map[string]map[string]string{
 		"en": "Unread count retrieved.",
 		"es": "Conteo de no leídas obtenido.",
 	},
+	"notification.markedRead":          {"en": "Notification marked as read.", "es": "Notificación marcada como leída."},
+	"notification.device.registered":   {"en": "Notification device registered.", "es": "Dispositivo de notificaciones registrado."},
+	"notification.device.unregistered": {"en": "Notification device unregistered.", "es": "Dispositivo de notificaciones eliminado."},
 	"wallet.list.retrieved": {
 		"en": "Wallets retrieved successfully.",
 		"es": "Billeteras obtenidas.",
 	},
-	"wallet.created":                {"en": "Wallet created successfully.", "es": "Billetera creada."},
-	"wallet.updated":                {"en": "Wallet modified successfully.", "es": "Billetera modificada."},
-	"wallet.openingBalance.updated": {"en": "Opening balance updated.", "es": "Saldo inicial actualizado."},
-	"wallet.member.removed":         {"en": "Member removed successfully.", "es": "Miembro eliminado."},
-	"wallet.left":                   {"en": "You have left the wallet.", "es": "Has abandonado la billetera."},
+	"wallet.created":                    {"en": "Wallet created successfully.", "es": "Billetera creada."},
+	"wallet.updated":                    {"en": "Wallet modified successfully.", "es": "Billetera modificada."},
+	"wallet.openingBalance.updated":     {"en": "Opening balance updated.", "es": "Saldo inicial actualizado."},
+	"wallet.member.removed":             {"en": "Member removed successfully.", "es": "Miembro eliminado."},
+	"wallet.collaborators.retrieved":    {"en": "Collaborators retrieved.", "es": "Colaboradores obtenidos."},
+	"wallet.invitation.sent":            {"en": "Wallet invitation sent.", "es": "Invitación de billetera enviada."},
+	"wallet.invitation.accepted":        {"en": "Wallet invitation accepted.", "es": "Invitación de billetera aceptada."},
+	"wallet.invitation.rejected":        {"en": "Wallet invitation rejected.", "es": "Invitación de billetera rechazada."},
+	"wallet.invitation.canceled":        {"en": "Wallet invitation canceled.", "es": "Invitación de billetera cancelada."},
+	"wallet.invitations.retrieved":      {"en": "Wallet invitations retrieved.", "es": "Invitaciones de billetera obtenidas."},
+	"wallet.invitations.sent.retrieved": {"en": "Sent wallet invitations retrieved.", "es": "Invitaciones enviadas obtenidas."},
+	"wallet.left":                       {"en": "You have left the wallet.", "es": "Has abandonado la billetera."},
 	"wallet.retrieved": {
 		"en": "Wallet retrieved successfully.",
 		"es": "Billetera obtenida.",
@@ -192,6 +202,18 @@ var messages = map[string]map[string]string{
 	"user.accountNotActive": {
 		"en": "User account is not active.",
 		"es": "La cuenta del usuario no está activa.",
+	},
+	"auth.sync": {
+		"en": "Authentication synchronized successfully.",
+		"es": "Autenticación sincronizada exitosamente.",
+	},
+	"user.profile.retrieved": {
+		"en": "User profile retrieved successfully.",
+		"es": "Perfil de usuario obtenido exitosamente.",
+	},
+	"user.profile.updated": {
+		"en": "User profile updated successfully.",
+		"es": "Perfil de usuario actualizado exitosamente.",
 	},
 }
 

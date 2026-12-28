@@ -1,3 +1,5 @@
+//go:build integration
+
 package maintenance
 
 import (
@@ -13,6 +15,9 @@ import (
 func TestPurgeExpiredKeysWithLimitedRole(t *testing.T) {
 	appURL, adminURL := os.Getenv("PARITY_WRITE_DATABASE_URL"), os.Getenv("PARITY_WRITE_ADMIN_DATABASE_URL")
 	if appURL == "" || adminURL == "" {
+		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
+			t.Fatal("PARITY_WRITE_DATABASE_URL and PARITY_WRITE_ADMIN_DATABASE_URL are required when REQUIRE_INTEGRATION=1")
+		}
 		t.Skip("set isolated app and admin database URLs")
 	}
 	ctx := context.Background()

@@ -1,0 +1,61 @@
+name: Go quality
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: true
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+      - name: Unit tests
+        run: go test -count=1 ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Source file size limits
+        run: bash scripts/check-go-size.sh
+      - name: Lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: Vulnerability scan
+        run: govulncheck ./...
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: bflow_test
+          POSTGRES_USER: bflow_test
+          POSTGRES_PASSWORD: local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bflow_test -d bflow_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      REQUIRE_INTEGRATION: "1"
+      TEST_DATABASE_URL: postgres://bflow_test:local-only@localhost:5432/bflow_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: true
+      - name: PostgreSQL integration tests
+        run: go test -tags=integration -count=1 ./internal/authz ./internal/polar

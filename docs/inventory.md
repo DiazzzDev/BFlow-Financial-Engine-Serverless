@@ -59,3 +59,7 @@ Los horarios provienen de `@Scheduled` y los workers SQS/SNS observados en el c�
 - Transferencias requieren además transacción de DB y bloqueo pesimista de wallets en orden determinista de UUID (ADR-0003 local); una clave idempotente no sustituye el bloqueo.
 - Go no cambia tablas ni ejecuta migraciones. Ver [ADR-0002](adr/0002-acceso-a-supabase-desde-lambda.md) para cuestiones del pooler que siguen sin verificar.
 
+
+Wompi ya no forma parte del alcance de réplica; su webhook se excluye del inventario objetivo. Polar permanece sujeto a paridad y verificación.
+
+Wallet Invitations: handlers implementados en serverless para 11/11 operaciones HTTP inventariadas; confirmar paridad de efectos SES/FCM antes de cutover.

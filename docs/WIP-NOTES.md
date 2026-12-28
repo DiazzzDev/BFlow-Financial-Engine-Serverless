@@ -52,7 +52,7 @@ The isolated PostgreSQL suite ran with `bflow_go_rw`, not the admin connection f
 Added `docs/cutover-plan.md` with owner/agent responsibilities, preflight gates, the requested sequence (disable migrated monolith schedulers and ECS, enable the two AWS schedules, route remaining supported endpoints, verify, reverse), per-route rollback, and explicit NO VERIFICADO items. It blocks total ECS shutdown until endpoints and scheduled jobs outside Alcance 3 have a verified destination or an owner-approved retirement decision. Q6b and Q7 remain deferred. No production systems were touched.
 ## Q18 complete: versioned routes and endpoint source map
 
-`docs/v2-endpoint-map.json` contains all 102 operations from the isolated `frontend-api` OpenAPI artifact: 40 currently implemented and 62 pending. Flags are derived from method/path; v2 transfer paths canonicalize to `/api/v2/transfers`, while the v1 alias remains `/api/v1/tranfers`. `platform/apigw.Normalize` keeps the incoming path but resolves `/api/v2/*` to the shared v1 RouteKey; tests cover category aliases, the transfer exception, and cookie prefix selection. Terraform expands implemented read/write routes to v2 using the same Lambda integrations. The JWT authorizer uses web, mobile, and bflow-mcp client IDs as separate variables. ADR-0009 records the cookie Path contract; the Go session endpoint itself remains pending Q22.
+The Q18 snapshot had 102 operations. The reconciled `docs/v2-endpoint-map.json` now lists 101 logical operations: 68 implemented and 33 pending. Flags are derived from method/path; v2 transfer paths canonicalize to `/api/v2/transfers`, while the v1 alias remains `/api/v1/tranfers`. `platform/apigw.Normalize` keeps the incoming path but resolves `/api/v2/*` to the shared v1 RouteKey; tests cover category aliases, the transfer exception, and cookie prefix selection. Terraform expands implemented read/write routes to v2 using the same Lambda integrations. The JWT authorizer uses web, mobile, and bflow-mcp client IDs as separate variables. ADR-0009 records the cookie Path contract. Auth-session has 4/5 operations implemented; `/api/v2/auth/password` remains pending.
 
 Checks: `gofmt -l .` empty; `go vet ./...` passed; `go test -p 1 -count=1 ./...` passed in Compose; Terraform 1.11.4 `fmt` and `validate` passed. Isolated parity remained at 32/32 read and 46/46 write cases; the suite required restarting only the local monolith containers because their in-memory rate limiter had been consumed by an earlier run. No production systems were accessed.
 
@@ -82,7 +82,7 @@ redirection unsupported by its declared shell; it was not part of the OCR
 changes. No cloud calls were made.
 ## Q19 complete: pending operation and job inventory
 
-Added `docs/alcance4-inventario.md` from the 102-operation `frontend-api` OpenAPI map, Java controllers/services/entities/repositories, the full `@Scheduled` search, and all SQS pollers. It lists the 62 pending API operations individually, with table names, external calls, S/M/L effort, risk, and source classes. It records 14 jobs/pollers: 2 already implemented and 12 pending. The recommended execution order follows Q21 through Q28, with Gmail token compatibility before coding and hard deletion last. No production or external service was accessed.
+Added `docs/alcance4-inventario.md` from the `frontend-api` OpenAPI map, Java controllers/services/entities/repositories, the full `@Scheduled` search, and all SQS pollers. At the Q19 snapshot it listed 62 pending API operations and 14 jobs/pollers (2 implemented, 12 pending). The current map is 101 operations (68 implemented, 33 pending); the current job inventory is 14 (4 implemented, 10 pending) after receipt OCR. The page labels the detailed HTTP rows as a Q19 snapshot and points to the endpoint map for current status. No production or external service was accessed.
 
 ## Q20 complete: external effect ports and write retrofit
 
@@ -106,3 +106,11 @@ cleared it and the second full run passed. Unit tests for effects, transactions
 and recurring passed. Terraform 1.11.4 `fmt` and `validate` passed. No AWS plan,
 apply, production connection or real SES/FCM/S3/Cognito call was made; all live
 provider delivery remains **NO VERIFICADO**.
+
+## Reformat and coverage reconciliation (2026-12-28)
+
+Reformatted `internal/session/handler.go`, `internal/wallets/invitations_repository.go`, and `internal/platform/effects/wallet_invitation_email.go`: no compressed Go statements remain, each file is under 300 lines, and no line exceeds 120 characters. Semicolons remain only in cookie syntax and cookie parsing. The endpoint map now counts account deletion and cancellation as pending under Q26, consistent with the total-migration decision. Current totals: 101 operations (68 implemented, 33 pending) and 14 jobs (4 implemented, 10 pending).
+
+H0-H7 and M1-M7 are not defined in `docs/agent-brief.md`, `docs/WIP-NOTES.md`, or the other repository documentation; the tracked plan uses Q1-Q28. Their implementation status cannot be mapped without the source list or a definition of those IDs.
+
+With Docker access enabled, `docker compose --profile test run --rm test` passes, `gofmt -l .` is empty, `go vet ./...` passes, and `bash scripts/check-go-size.sh` exits 0 (five files exceed the warning threshold but stay below 300 lines). The first test run exposed the invitation mailer method-name mismatch; the service and adapter now agree on `Send`, and the full suite passed again. `terraform fmt -check -recursive`, backend-disabled `terraform validate`, the Linux/ARM64 build of all 24 Lambda ZIPs, and all five migration-grant unit cases plus the grant checker pass. The generated `dist` and Terraform `.terraform` directories were removed after validation. The six requested noise paths were removed after their checks. GolangCI lint and govulncheck remain for GitHub CI.

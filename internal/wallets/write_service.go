@@ -2,6 +2,7 @@ package wallets
 
 import (
 	"context"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"math/big"
 	"strings"
 
@@ -9,10 +10,17 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 )
 
-type walletWriteService struct{ repository WalletWriteRepository }
+type walletWriteService struct {
+	repository       WalletWriteRepository
+	invitationMailer *effects.WalletInvitationMailer
+}
 
-func NewWriteService(repository WalletWriteRepository) WalletWriteService {
-	return &walletWriteService{repository: repository}
+func NewWriteService(repository WalletWriteRepository, mailers ...*effects.WalletInvitationMailer) WalletWriteService {
+	service := &walletWriteService{repository: repository}
+	if len(mailers) > 0 {
+		service.invitationMailer = mailers[0]
+	}
+	return service
 }
 
 func (service *walletWriteService) ResolveUser(ctx context.Context, subject string) (string, error) {
@@ -68,6 +76,35 @@ func (service *walletWriteService) RemoveMember(ctx context.Context, userID, wal
 
 func (service *walletWriteService) RecordAudit(ctx context.Context, userID, method, path string, status int) error {
 	return service.repository.RecordAudit(ctx, userID, method, path, status)
+}
+
+func (service *walletWriteService) SearchCollaborators(ctx context.Context, uid, wid, q string) ([]Collaborator, error) {
+	return service.repository.SearchCollaborators(ctx, uid, wid, q)
+}
+func (service *walletWriteService) Invite(ctx context.Context, uid, wid, email string) (Invitation, error) {
+	item, err := service.repository.Invite(ctx, uid, wid, email)
+	if err != nil {
+		return item, err
+	}
+	if service.invitationMailer != nil {
+		err = service.invitationMailer.Send(ctx, item.InvitedEmail, item.InvitedByName, item.WalletName, item.Token, item.ExpiresAt, item.Language)
+	}
+	if err != nil {
+		return item, err
+	}
+	return item, nil
+}
+func (service *walletWriteService) PendingInvitations(ctx context.Context, uid string) ([]Invitation, error) {
+	return service.repository.PendingInvitations(ctx, uid)
+}
+func (service *walletWriteService) SentInvitations(ctx context.Context, uid, wid string) ([]Invitation, error) {
+	return service.repository.SentInvitations(ctx, uid, wid)
+}
+func (service *walletWriteService) RespondInvitation(ctx context.Context, uid, key string, byID string, accept bool) (Wallet, error) {
+	return service.repository.RespondInvitation(ctx, uid, key, byID, accept)
+}
+func (service *walletWriteService) CancelInvitation(ctx context.Context, uid, id string) error {
+	return service.repository.CancelInvitation(ctx, uid, id)
 }
 
 func validateWalletName(value string) error {

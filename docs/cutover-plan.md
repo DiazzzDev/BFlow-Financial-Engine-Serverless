@@ -14,13 +14,15 @@ y la integración de suscripciones. Usa [deploy-reads.md](deploy-reads.md) y
 [deploy-writes.md](deploy-writes.md) para comandos, nombres y pruebas. No
 incluyas valores de secretos en comandos guardados ni en tickets.
 
-Antes de detener ECS, el dueño resuelve cada endpoint fuera de la cobertura Go
-de [inventory.md](inventory.md): auth/usuarios, invitaciones, suscripciones y
-pagos, recibos/OCR, archivos, Gmail, imports, legal y cualquier otra ruta que
-siga atendiendo el monolito. Cada una debe tener otro destino verificado o una
-decisión explícita de retiro. Polar (Q6b) y las barreras automáticas de Q7
-siguen diferidas; el dueño debe completarlas o aceptar explícitamente ese
-riesgo antes de declarar listo el corte.
+Antes de detener ECS, el dueño resuelve los faltantes de
+[migration-independence.md](migration-independence.md), que reemplaza los
+conteos históricos de `inventory.md` como referencia de cobertura actual.
+Cada endpoint/job retenido debe tener un destino probado en stage, incluidas
+auth/usuarios, suscripciones, archivos, Gmail e imports. Legal, Contacto y OCR
+tienen código serverless, pero requieren verificación real de sus integraciones.
+Las pruebas de paridad son un proceso local separado y no forman parte de CI.
+No declarar listo el corte hasta completar las barreras automáticas de calidad
+y resolver las dependencias externas listadas en la matriz.
 
 El agente prepara el commit SHA, confirma `gofmt -l .`, `go vet ./...`,
 `go test -count=1 ./...`, la paridad local y `terraform validate`; entrega la
