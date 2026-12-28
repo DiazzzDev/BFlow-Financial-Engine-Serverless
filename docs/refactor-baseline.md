@@ -19,7 +19,7 @@ Top 15 production Go files by lines:
   150 ./internal/authz/read.go
   127 ./internal/readapi/paging.go
    96 ./internal/polar/handler.go
-   89 ./tools/parity/generate-test-jwks.go
+   89 ./tools/parity/generate-test-jwks.go (herramienta eliminada; dato histórico)
    72 ./internal/db/pool.go
    62 ./cmd/subscription-webhooks/main.go
    59 ./internal/parity/token.go
