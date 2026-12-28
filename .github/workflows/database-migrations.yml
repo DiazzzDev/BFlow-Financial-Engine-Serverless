@@ -53,7 +53,7 @@ jobs:
           --health-timeout 3s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test runtime grant checker
         run: python3 -m unittest scripts/test_check_migration_grants.py
       - name: Check runtime grants on new tables
@@ -65,7 +65,7 @@ jobs:
           --env FLYWAY_URL
           --env FLYWAY_USER
           --env FLYWAY_PASSWORD
-          redgate/flyway:11.8.2
+          redgate/flyway:13.15.0
           -locations=filesystem:/flyway/sql
           -schemas=public
           -defaultSchema=public
@@ -89,7 +89,7 @@ jobs:
           --env FLYWAY_URL
           --env FLYWAY_USER
           --env FLYWAY_PASSWORD
-          redgate/flyway:11.8.2
+          redgate/flyway:13.15.0
           -locations=filesystem:/flyway/sql
           -schemas=public
           -defaultSchema=public
@@ -112,7 +112,7 @@ jobs:
     environment:
       name: ${{ inputs.target }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Record requested migration
         env:
           TARGET: ${{ inputs.target }}
@@ -167,7 +167,7 @@ jobs:
           --env FLYWAY_URL
           --env FLYWAY_USER
           --env FLYWAY_PASSWORD
-          redgate/flyway:11.8.2
+          redgate/flyway:13.15.0
           -locations=filesystem:/flyway/sql
           -schemas=public
           -defaultSchema=public

@@ -1,50 +1,59 @@
+version: "2"
 run:
-  timeout: 5m
   tests: true
-
 linters:
-  disable-all: true
+  default: none
+  enable:
+    - depguard
+    - errcheck
+    - funlen
+    - gocognit
+    - gocyclo
+    - govet
+    - revive
+    - staticcheck
+  settings:
+    depguard:
+      rules:
+        handler-database-boundary:
+          files:
+            - '**/internal/**/handler*.go'
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: handlers must use service interfaces, not pgx
+        service-boundary:
+          files:
+            - '**/internal/**/service*.go'
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: services depend on consumer interfaces, not pgx
+            - pkg: github.com/aws/aws-lambda-go
+              desc: services must not depend on Lambda transport
+    funlen:
+      lines: 60
+      statements: 40
+      ignore-comments: true
+    gocognit:
+      min-complexity: 20
+    gocyclo:
+      min-complexity: 12
+    revive:
+      rules:
+        - name: error-return
+        - name: exported
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
   enable:
     - gofmt
     - goimports
-    - govet
-    - errcheck
-    - staticcheck
-    - funlen
-    - gocyclo
-    - gocognit
-    - revive
-    - depguard
-
-linters-settings:
-  funlen:
-    lines: 60
-    statements: 40
-    ignore-comments: true
-  gocyclo:
-    min-complexity: 12
-  gocognit:
-    min-complexity: 20
-  revive:
-    rules:
-      - name: error-return
-      - name: exported
-  depguard:
-    rules:
-      service-boundary:
-        files:
-          - "**/internal/**/service*.go"
-        deny:
-          - pkg: "github.com/jackc/pgx"
-            desc: "services depend on consumer interfaces, not pgx"
-          - pkg: "github.com/aws/aws-lambda-go"
-            desc: "services must not depend on Lambda transport"
-      handler-database-boundary:
-        files:
-          - "**/internal/**/handler*.go"
-        deny:
-          - pkg: "github.com/jackc/pgx"
-            desc: "handlers must use service interfaces, not pgx"
-
-issues:
-  exclude-use-default: false
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

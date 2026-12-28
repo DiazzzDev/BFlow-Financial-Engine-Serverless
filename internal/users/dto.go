@@ -1,8 +1,7 @@
 package users
 
-import "context"
-
 import (
+	"context"
 	"encoding/json"
 	"time"
 )

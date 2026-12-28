@@ -3,6 +3,7 @@ package receipts
 import (
 	"context"
 	"errors"
+
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 )
 

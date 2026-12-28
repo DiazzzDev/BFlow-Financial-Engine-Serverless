@@ -2,9 +2,10 @@ package wallets
 
 import (
 	"context"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"math/big"
 	"strings"
+
+	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"

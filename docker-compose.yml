@@ -31,7 +31,7 @@ services:
       retries: 20
 
   test:
-    image: golang:1.26
+    image: golang:1.27
     profiles: ["test"]
     working_dir: /src
     volumes:
