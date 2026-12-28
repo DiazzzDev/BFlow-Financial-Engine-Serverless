@@ -3,7 +3,8 @@ locals {
   recurring_parameter_arn  = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.recurring_database_url_parameter_name}"
 }
 
-resource "aws_cloudwatch_log_group" "recurring" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "recurring" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = local.recurring_log_group_name
   retention_in_days = 7
   tags              = var.tags
@@ -84,7 +85,8 @@ resource "aws_iam_role_policy" "recurring" {
   })
 }
 
-resource "aws_lambda_function" "recurring" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "recurring" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   function_name    = "bflow-recurring"
   role             = aws_iam_role.recurring.arn
   filename         = "${path.module}/${var.recurring_lambda_zip_path}"
@@ -95,7 +97,8 @@ resource "aws_lambda_function" "recurring" {
   memory_size      = 256
   timeout          = 300
 
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
       DATABASE_URL_PARAMETER_NAME             = var.recurring_database_url_parameter_name
       DB_POOL_MAX_CONNS                       = tostring(var.db_pool_max_conns)

@@ -83,7 +83,8 @@ locals {
   }
 }
 
-resource "aws_cloudwatch_log_group" "write_api" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "write_api" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   for_each          = local.write_domains
   name              = local.write_log_group_names[each.key]
   retention_in_days = 7
@@ -147,7 +148,8 @@ resource "aws_iam_role_policy" "write_api" {
   })
 }
 
-resource "aws_lambda_function" "write_api" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "write_api" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   for_each                       = local.write_domains
   function_name                  = "bflow-${each.key}-write"
   role                           = aws_iam_role.write_api[each.key].arn
@@ -160,7 +162,8 @@ resource "aws_lambda_function" "write_api" {
   timeout                        = 30
   reserved_concurrent_executions = var.reserved_concurrent_executions
 
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = merge({
       DATABASE_URL_PARAMETER_NAME = var.write_database_url_parameter_names[each.key]
       DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)

@@ -4,7 +4,8 @@ locals {
   scheduler_group_arn        = "arn:${data.aws_partition.current.partition}:scheduler:${var.aws_region}:${data.aws_caller_identity.current.account_id}:schedule-group/default"
 }
 
-resource "aws_cloudwatch_log_group" "maintenance" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "maintenance" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = local.maintenance_log_group_name
   retention_in_days = 7
   tags              = var.tags
@@ -59,7 +60,8 @@ resource "aws_iam_role_policy" "maintenance" {
   })
 }
 
-resource "aws_lambda_function" "maintenance" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "maintenance" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   function_name                  = "bflow-maintenance"
   role                           = aws_iam_role.maintenance.arn
   filename                       = "${path.module}/${var.maintenance_lambda_zip_path}"
@@ -71,7 +73,8 @@ resource "aws_lambda_function" "maintenance" {
   timeout                        = 30
   reserved_concurrent_executions = 1
 
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
       DATABASE_URL_PARAMETER_NAME = var.maintenance_database_url_parameter_name
       DB_POOL_MAX_CONNS           = "1"

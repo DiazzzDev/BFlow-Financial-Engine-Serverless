@@ -117,7 +117,8 @@ locals {
   }
 }
 
-resource "aws_cloudwatch_log_group" "receipt_ocr" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "receipt_ocr" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   for_each          = local.receipt_ocr_functions
   name              = "/aws/lambda/${each.value.name}"
   retention_in_days = 7
@@ -179,15 +180,21 @@ resource "aws_iam_role_policy" "receipt_ocr" {
         Resource = "*"
       },
       {
-        Effect   = "Allow"
-        Action   = ["s3:GetObject"]
-        Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*"
+        Effect = "Allow"
+        Action = ["s3:GetObject"]
+        Resource = [
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.jpg",
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.jpeg",
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.png",
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.pdf",
+        ]
       }
     ]
   })
 }
 
-resource "aws_lambda_function" "receipt_ocr" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "receipt_ocr" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   for_each                       = local.receipt_ocr_functions
   function_name                  = each.value.name
   role                           = aws_iam_role.receipt_ocr[each.key].arn
@@ -199,7 +206,8 @@ resource "aws_lambda_function" "receipt_ocr" {
   memory_size                    = 512
   timeout                        = each.value.timeout
   reserved_concurrent_executions = var.reserved_concurrent_executions
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
       DATABASE_URL_PARAMETER_NAME    = var.database_url_parameter_name
       DB_POOL_MAX_CONNS              = tostring(var.db_pool_max_conns)

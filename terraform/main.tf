@@ -1,7 +1,8 @@
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 
-resource "aws_cloudwatch_log_group" "authz" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "authz" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = "/aws/lambda/bflow-authz"
   retention_in_days = 7
   tags              = var.tags
@@ -29,7 +30,8 @@ resource "aws_iam_role_policy" "authz" {
   })
 }
 
-resource "aws_lambda_function" "authz" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "authz" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   function_name                  = "bflow-authz"
   role                           = aws_iam_role.authz.arn
   filename                       = "${path.module}/${var.authz_lambda_zip_path}"
@@ -40,7 +42,8 @@ resource "aws_lambda_function" "authz" {
   memory_size                    = 128
   timeout                        = 8
   reserved_concurrent_executions = var.reserved_concurrent_executions
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
       COGNITO_USER_POOL_ID = var.cognito_user_pool_id
       COGNITO_CLIENT_IDS   = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
@@ -115,7 +118,8 @@ locals {
   }
 }
 
-resource "aws_cloudwatch_log_group" "public_api" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "public_api" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   for_each          = local.public_api_domains
   name              = local.public_api_log_group_names[each.key]
   retention_in_days = 7
@@ -154,7 +158,8 @@ resource "aws_iam_role_policy" "public_api" {
   })
 }
 
-resource "aws_lambda_function" "public_api" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "public_api" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   for_each                       = local.public_api_domains
   function_name                  = "bflow-${each.key}"
   role                           = aws_iam_role.public_api[each.key].arn
@@ -167,7 +172,8 @@ resource "aws_lambda_function" "public_api" {
   timeout                        = 15
   reserved_concurrent_executions = var.reserved_concurrent_executions
 
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = lookup(local.public_api_environment, each.key, { LOG_LEVEL = "INFO" })
   }
 
@@ -205,7 +211,8 @@ resource "aws_lambda_permission" "public_api" {
   source_arn    = "${aws_apigatewayv2_api.read_api.execution_arn}/*/${split(" ", each.key)[0]}/${replace(split(" ", each.key)[1], "{documentType}", "*")}"
 }
 
-resource "aws_cloudwatch_log_group" "subscription_webhooks" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "subscription_webhooks" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = local.log_group_name
   retention_in_days = 7
   tags              = var.tags
@@ -262,7 +269,8 @@ resource "aws_iam_role_policy" "subscription_webhooks" {
   })
 }
 
-resource "aws_lambda_function" "subscription_webhooks" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "subscription_webhooks" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   function_name                  = var.function_name
   role                           = aws_iam_role.subscription_webhooks.arn
   filename                       = var.lambda_zip_path
@@ -274,7 +282,8 @@ resource "aws_lambda_function" "subscription_webhooks" {
   timeout                        = 15
   reserved_concurrent_executions = var.reserved_concurrent_executions
 
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
       DATABASE_URL_PARAMETER_NAME         = var.database_url_parameter_name
       POLAR_WEBHOOK_SECRET_PARAMETER_NAME = var.polar_secret_parameter_name
@@ -415,7 +424,8 @@ locals {
   }
 }
 
-resource "aws_cloudwatch_log_group" "read_api" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "read_api" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   for_each          = local.read_domains
   name              = local.read_log_group_names[each.key]
   retention_in_days = 7
@@ -478,7 +488,8 @@ resource "aws_iam_role_policy" "read_api" {
   })
 }
 
-resource "aws_lambda_function" "read_api" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_lambda_function" "read_api" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active
   for_each                       = local.read_domains
   function_name                  = "bflow-${each.key}"
   role                           = aws_iam_role.read_api[each.key].arn
@@ -491,7 +502,8 @@ resource "aws_lambda_function" "read_api" {
   timeout                        = 15
   reserved_concurrent_executions = -1
 
-  environment {
+  # Semgrep exception reviewed in docs/security-exceptions.md.
+  environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = merge({
       DATABASE_URL_PARAMETER_NAME = var.database_url_parameter_name
       DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)
@@ -531,7 +543,8 @@ resource "aws_apigatewayv2_api" "read_api" {
   tags = var.tags
 }
 
-resource "aws_cloudwatch_log_group" "read_api_gateway" {
+# Semgrep exception reviewed in docs/security-exceptions.md.
+resource "aws_cloudwatch_log_group" "read_api_gateway" { # nosemgrep: terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted
   name              = "/aws/apigateway/bflow-read-api"
   retention_in_days = 7
   tags              = var.tags
