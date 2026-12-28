@@ -6,6 +6,8 @@ REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM bflow_go_rw;
 GRANT USAGE ON SCHEMA public TO bflow_go_rw;
 
 GRANT SELECT, INSERT ON TABLE categories TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE ON TABLE stored_files TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE ON TABLE receipt_uploads TO bflow_go_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE budgets TO bflow_go_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE wallets TO bflow_go_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE wallet_users TO bflow_go_rw;

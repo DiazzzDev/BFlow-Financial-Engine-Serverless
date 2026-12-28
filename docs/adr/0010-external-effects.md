@@ -1,20 +1,23 @@
 # ADR-0010: external effect adapters
 
-Status: accepted for Q20.
+Status: accepted for Q20 and Q25 OCR.
 
 ## Decision
 
 Use narrow ports in `internal/platform/effects`, with fakes at adapter and domain
-tests. Q20 adds these AWS SDK modules and operations:
+tests. Q20 and Q25 add these AWS SDK modules and operations:
 
 | Go module | Operation used |
 | --- | --- |
 | `github.com/aws/aws-sdk-go-v2/service/sesv2` | `SendEmail` for budget alerts, group budget completion, and recurring failure templates |
 | `github.com/aws/aws-sdk-go-v2/service/s3` | `PresignPutObject` and `PresignGetObject` |
 | `github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider` | `AdminDeleteUser`, `AdminGetUser`, and `AdminSetUserPassword` |
+| `github.com/aws/aws-sdk-go-v2/service/textract` | `StartExpenseAnalysis` and paginated `GetExpenseAnalysis` |
+| `github.com/aws/aws-sdk-go-v2/service/sqs` | Publish OCR requests and consume request/result queues |
+| `github.com/aws/aws-sdk-go-v2/service/rekognition` | `DetectModerationLabels` on uploaded JPG/PNG receipts |
 
-Textract, SQS, and SNS SDK modules are permitted for their later slices but are
-not added by Q20. FCM uses the Go standard library: service-account JWT RS256,
+SNS forwards Textract completion notifications to the result SQS queue. FCM
+uses the Go standard library: service-account JWT RS256,
 the OAuth token exchange, and FCM HTTP v1 calls use `crypto`, `encoding`, and
 `net/http`. This avoids an additional Firebase or OAuth dependency.
 
@@ -31,3 +34,12 @@ The original localized monolith HTML templates are embedded for
 Cognito admin adapters have fake-client tests. SES/FCM live delivery, S3
 signatures against AWS, and Cognito admin calls are **NO VERIFICADO**; no real
 AWS account was contacted.
+
+Q25 OCR uses a presigned S3 upload, verifies object size/content type/signature,
+then moderates images with the monolith's blocked label families and 60 percent
+confidence threshold. The receipt request queue invokes Textract asynchronously;
+SNS forwards the result into a second SQS queue with partial batch failure
+handling and DLQs. Receipt confirmation calls the existing transaction write
+service inside the locked receipt transaction. These AWS permissions and event
+deliveries have only been validated statically; no AWS account, live S3 object,
+Rekognition, Textract job, SNS topic, or SQS queue was contacted (**NO VERIFICADO**).

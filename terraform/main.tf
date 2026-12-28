@@ -121,6 +121,8 @@ locals {
     "budgets",
     "categories",
     "notifications",
+    "files",
+    "receipts",
   ])
   read_log_group_names = {
     for domain in local.read_domains :
@@ -129,6 +131,12 @@ locals {
   read_parameter_arn  = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.database_url_parameter_name}"
   read_parameter_arns = [local.read_parameter_arn]
   read_routes = {
+    "POST /api/v1/files/presigned-upload"           = "files"
+    "POST /api/v1/files/{id}/complete"              = "files"
+    "POST /api/v1/receipts"                         = "receipts"
+    "GET /api/v1/receipts/{id}"                     = "receipts"
+    "POST /api/v1/receipts/{id}/confirm"            = "receipts"
+    "DELETE /api/v1/receipts/{id}"                  = "receipts"
     "GET /api/v1/dashboard/balance"                 = "dashboard"
     "GET /api/v1/dashboard/averages"                = "dashboard"
     "GET /api/v1/dashboard/recent-activity"         = "dashboard"
@@ -154,6 +162,54 @@ locals {
     for route, domain in local.read_routes : replace(route, "/api/v1/", "/api/v2/") => domain
   }
   all_read_routes = merge(local.read_routes, local.read_routes_v2)
+  read_files_statements = [
+    {
+      Sid      = "ReceiptStorageObjectAccess"
+      Effect   = "Allow"
+      Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+      Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*"
+    },
+    {
+      Sid      = "ModerateReceiptImages"
+      Effect   = "Allow"
+      Action   = ["rekognition:DetectModerationLabels"]
+      Resource = "*"
+    }
+  ]
+  read_receipt_statements = [
+    {
+      Sid      = "PublishReceiptOCRRequest"
+      Effect   = "Allow"
+      Action   = ["sqs:SendMessage"]
+      Resource = aws_sqs_queue.receipt_ocr_requests.arn
+    },
+    {
+      Sid      = "ReceiptStorageObjectDelete"
+      Effect   = "Allow"
+      Action   = ["s3:DeleteObject"]
+      Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*"
+    },
+    {
+      Sid      = "SendReceiptTransactionEmail"
+      Effect   = "Allow"
+      Action   = ["ses:SendEmail"]
+      Resource = [var.ses_from_identity_arn]
+    }
+  ]
+  read_domain_environment = {
+    users = {
+      COGNITO_USER_POOL_ID = var.cognito_user_pool_id
+      COGNITO_CLIENT_IDS   = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
+    }
+    files = { RECEIPT_STORAGE_BUCKET = var.receipt_storage_bucket }
+    receipts = {
+      RECEIPT_STORAGE_BUCKET         = var.receipt_storage_bucket
+      RECEIPT_OCR_REQUESTS_QUEUE_URL = aws_sqs_queue.receipt_ocr_requests.url
+      APP_FRONTEND_URL               = var.email_frontend_url
+      APP_EMAIL_LOGO_URL             = var.email_logo_url
+      SUPPORT_EMAIL                  = var.support_email
+    }
+  }
 }
 
 resource "aws_cloudwatch_log_group" "read_api" {
@@ -211,7 +267,10 @@ resource "aws_iam_role_policy" "read_api" {
             "kms:EncryptionContext:PARAMETER_ARN" = local.read_parameter_arns
           }
         }
-      }
+      },
+      [for statement in local.read_files_statements : statement if each.key == "files"],
+      [for statement in local.read_receipt_statements : statement if each.key == "receipts"],
+      [for statement in local.notification_runtime_statements : statement if each.key == "receipts"]
     ]
   })
 }
@@ -230,11 +289,11 @@ resource "aws_lambda_function" "read_api" {
   reserved_concurrent_executions = -1
 
   environment {
-    variables = {
+    variables = merge({
       DATABASE_URL_PARAMETER_NAME = var.database_url_parameter_name
       DB_POOL_MAX_CONNS           = tostring(var.db_pool_max_conns)
       LOG_LEVEL                   = "INFO"
-    }
+    }, lookup(local.read_domain_environment, each.key, {}))
   }
 
   depends_on = [aws_cloudwatch_log_group.read_api]

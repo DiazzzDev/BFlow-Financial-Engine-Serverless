@@ -1,0 +1,81 @@
+package effects
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
+)
+
+type S3ObjectClient interface {
+	HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error)
+	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+	DeleteObject(context.Context, *s3.DeleteObjectInput, ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
+}
+
+type ObjectMetadata struct {
+	ContentType string
+	SizeBytes   int64
+}
+
+type S3ObjectStorage struct {
+	client S3ObjectClient
+	bucket string
+}
+
+func NewS3ObjectStorage(client S3ObjectClient, bucket string) *S3ObjectStorage {
+	return &S3ObjectStorage{client: client, bucket: bucket}
+}
+
+func (storage *S3ObjectStorage) Head(ctx context.Context, key string) (ObjectMetadata, bool, error) {
+	output, err := storage.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key)})
+	if isMissingObject(err) {
+		return ObjectMetadata{}, false, nil
+	}
+	if err != nil {
+		return ObjectMetadata{}, false, fmt.Errorf("head S3 object: %w", err)
+	}
+	return ObjectMetadata{ContentType: aws.ToString(output.ContentType), SizeBytes: aws.ToInt64(output.ContentLength)}, true, nil
+}
+
+func (storage *S3ObjectStorage) Signature(ctx context.Context, key string) ([]byte, error) {
+	output, err := storage.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(storage.bucket), Key: aws.String(key), Range: aws.String("bytes=0-11"),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read S3 object signature: %w", err)
+	}
+	data, err := io.ReadAll(io.LimitReader(output.Body, 12))
+	if err != nil {
+		if closeErr := output.Body.Close(); closeErr != nil {
+			return nil, fmt.Errorf("read S3 object signature bytes: %w (close body: %v)", err, closeErr)
+		}
+		return nil, fmt.Errorf("read S3 object signature bytes: %w", err)
+	}
+	if err := output.Body.Close(); err != nil {
+		return nil, fmt.Errorf("close S3 object signature body: %w", err)
+	}
+	return data, nil
+}
+
+func (storage *S3ObjectStorage) Delete(ctx context.Context, key string) error {
+	if _, err := storage.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key)}); err != nil {
+		return fmt.Errorf("delete S3 object: %w", err)
+	}
+	return nil
+}
+
+func isMissingObject(err error) bool {
+	if err == nil {
+		return false
+	}
+	var apiError smithy.APIError
+	if errors.As(err, &apiError) {
+		return apiError.ErrorCode() == "NotFound" || apiError.ErrorCode() == "NoSuchKey"
+	}
+	return false
+}

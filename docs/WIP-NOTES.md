@@ -57,6 +57,29 @@ Added `docs/cutover-plan.md` with owner/agent responsibilities, preflight gates,
 Checks: `gofmt -l .` empty; `go vet ./...` passed; `go test -p 1 -count=1 ./...` passed in Compose; Terraform 1.11.4 `fmt` and `validate` passed. Isolated parity remained at 32/32 read and 46/46 write cases; the suite required restarting only the local monolith containers because their in-memory rate limiter had been consumed by an earlier run. No production systems were accessed.
 
 Stage Cognito client IDs, API Gateway routes, cookie behavior, and feature-flag integration are **NO VERIFICADO**.
+
+## Q25 OCR cycle implemented locally
+
+Added `files` and `receipts` API domains, presigned S3 upload from the dashboard,
+signature/size/content-type verification, Rekognition moderation for images,
+receipt registration, SQS request and result workers, asynchronous Textract
+expense analysis with pagination, SNS-to-SQS delivery, retry/DLQ Terraform,
+and confirmation through the transaction write service. The new files and
+receipts packages have unit tests. Runtime grants for both tables are included
+in `docs/sql/bflow_go_rw.sql`; live provider behavior remains **NO VERIFICADO**.
+
+The former multipart `POST /api/v1/receipts/upload` path is replaced in the
+frontend by `POST /api/v1/files/presigned-upload`, direct S3 PUT,
+`POST /api/v1/files/{id}/complete`, and `POST /api/v1/receipts`. This keeps the
+10 MiB upload outside the synchronous Lambda invocation payload. Other callers
+still using the old multipart route need to move to this flow before ECS is
+stopped. Terraform expects the existing private receipt bucket name through
+`receipt_storage_bucket` and manages that bucket's CORS configuration for the
+configured session origins. `go test -count=1 ./...`, `go vet ./...`, frontend
+typecheck/build, and Terraform 1.9.8 validation passed locally. The existing
+`scripts/check-go-size.sh` fails under the Compose `/bin/sh` because it uses a
+redirection unsupported by its declared shell; it was not part of the OCR
+changes. No cloud calls were made.
 ## Q19 complete: pending operation and job inventory
 
 Added `docs/alcance4-inventario.md` from the 102-operation `frontend-api` OpenAPI map, Java controllers/services/entities/repositories, the full `@Scheduled` search, and all SQS pollers. It lists the 62 pending API operations individually, with table names, external calls, S/M/L effort, risk, and source classes. It records 14 jobs/pollers: 2 already implemented and 12 pending. The recommended execution order follows Q21 through Q28, with Gmail token compatibility before coding and hard deletion last. No production or external service was accessed.

@@ -7,6 +7,15 @@ import (
 )
 
 var messages = map[string]map[string]string{
+	"file.presignedUpload.generated":            {"en": "File upload URL generated.", "es": "URL de carga generada."},
+	"file.upload.completed":                     {"en": "File upload completed.", "es": "Carga de archivo completada."},
+	"receipt.registered":                        {"en": "Receipt registered for processing.", "es": "Recibo registrado para procesamiento."},
+	"receipt.status.retrieved":                  {"en": "Receipt status retrieved.", "es": "Estado del recibo obtenido."},
+	"receipt.confirmed":                         {"en": "Receipt confirmed.", "es": "Recibo confirmado."},
+	"receipt.discarded":                         {"en": "Receipt discarded.", "es": "Recibo descartado."},
+	"legal.document.retrieved":                  {"en": "Legal document retrieved.", "es": "Documento legal obtenido."},
+	"legal.document.notFound":                   {"en": "Legal document not found.", "es": "Documento legal no encontrado."},
+	"legal.language.unsupported":                {"en": "Unsupported legal document language.", "es": "Idioma del documento legal no compatible."},
 	"income.created":                            {"en": "Income created successfully.", "es": "Ingreso creado."},
 	"income.updated":                            {"en": "Income updated successfully.", "es": "Ingreso actualizado."},
 	"expense.created":                           {"en": "Expense created successfully.", "es": "Gasto creado."},

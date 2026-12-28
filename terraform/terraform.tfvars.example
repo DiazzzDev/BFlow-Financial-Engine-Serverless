@@ -8,6 +8,7 @@ cognito_mcp_client_id          = "replace-with-bflow-mcp-client-id"
 read_api_stage_name            = "read"
 reserved_concurrent_executions = -1
 db_pool_max_conns              = 1
+receipt_storage_bucket         = "bflow-receipts-private"
 read_lambda_memory_size        = 256
 read_api_throttling_rate_limit = 0.555556
 read_api_throttling_burst_limit = 100

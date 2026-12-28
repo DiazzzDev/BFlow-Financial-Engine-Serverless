@@ -1,0 +1,49 @@
+package effects
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/rekognition"
+	"github.com/aws/aws-sdk-go-v2/service/rekognition/types"
+)
+
+type RekognitionClient interface {
+	DetectModerationLabels(context.Context, *rekognition.DetectModerationLabelsInput, ...func(*rekognition.Options)) (*rekognition.DetectModerationLabelsOutput, error)
+}
+
+type RekognitionModerator struct {
+	client RekognitionClient
+	bucket string
+}
+
+func NewRekognitionModerator(client RekognitionClient, bucket string) *RekognitionModerator {
+	return &RekognitionModerator{client: client, bucket: bucket}
+}
+
+func (moderator *RekognitionModerator) Moderate(ctx context.Context, key string) error {
+	output, err := moderator.client.DetectModerationLabels(ctx, &rekognition.DetectModerationLabelsInput{
+		Image:         &types.Image{S3Object: &types.S3Object{Bucket: aws.String(moderator.bucket), Name: aws.String(key)}},
+		MinConfidence: aws.Float32(60),
+	})
+	if err != nil {
+		return fmt.Errorf("scan receipt image moderation labels: %w", err)
+	}
+	for _, label := range output.ModerationLabels {
+		if blockedModerationLabel(aws.ToString(label.Name)) || blockedModerationLabel(aws.ToString(label.ParentName)) {
+			return fmt.Errorf("uploaded image did not pass moderation")
+		}
+	}
+	return nil
+}
+
+func blockedModerationLabel(value string) bool {
+	switch strings.ToLower(value) {
+	case "explicit nudity", "suggestive", "violence", "visually disturbing", "rude gestures":
+		return true
+	default:
+		return false
+	}
+}

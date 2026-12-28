@@ -1,0 +1,225 @@
+resource "aws_sqs_queue" "receipt_ocr_requests_dlq" {
+  name                      = "bflow-receipt-ocr-requests-dlq"
+  message_retention_seconds = 1209600
+  tags                      = var.tags
+}
+
+resource "aws_sqs_queue" "receipt_ocr_requests" {
+  name                       = "bflow-receipt-ocr-requests"
+  visibility_timeout_seconds = 180
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.receipt_ocr_requests_dlq.arn
+    maxReceiveCount     = 5
+  })
+  tags = var.tags
+}
+
+resource "aws_sqs_queue" "receipt_ocr_results_dlq" {
+  name                      = "bflow-receipt-ocr-results-dlq"
+  message_retention_seconds = 1209600
+  tags                      = var.tags
+}
+
+resource "aws_sqs_queue" "receipt_ocr_results" {
+  name                       = "bflow-receipt-ocr-results"
+  visibility_timeout_seconds = 360
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.receipt_ocr_results_dlq.arn
+    maxReceiveCount     = 5
+  })
+  tags = var.tags
+}
+
+resource "aws_sns_topic" "receipt_ocr_results" {
+  name = "bflow-receipt-ocr-results"
+  tags = var.tags
+}
+
+resource "aws_s3_bucket_cors_configuration" "receipt_uploads" {
+  bucket = var.receipt_storage_bucket
+  cors_rule {
+    allowed_headers = ["Content-Type"]
+    allowed_methods = ["PUT"]
+    allowed_origins = var.receipt_upload_allowed_origins
+    expose_headers  = ["ETag"]
+    max_age_seconds = 300
+  }
+}
+
+resource "aws_sqs_queue_policy" "receipt_ocr_results" {
+  queue_url = aws_sqs_queue.receipt_ocr_results.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowTextractTopic"
+      Effect    = "Allow"
+      Principal = { Service = "sns.amazonaws.com" }
+      Action    = "sqs:SendMessage"
+      Resource  = aws_sqs_queue.receipt_ocr_results.arn
+      Condition = { ArnEquals = { "aws:SourceArn" = aws_sns_topic.receipt_ocr_results.arn } }
+    }]
+  })
+}
+
+resource "aws_sns_topic_subscription" "receipt_ocr_results" {
+  topic_arn            = aws_sns_topic.receipt_ocr_results.arn
+  protocol             = "sqs"
+  endpoint             = aws_sqs_queue.receipt_ocr_results.arn
+  raw_message_delivery = false
+  depends_on           = [aws_sqs_queue_policy.receipt_ocr_results]
+}
+
+resource "aws_iam_role" "textract_notification" {
+  name = "bflow-receipt-textract-notification"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "textract.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy" "textract_notification" {
+  name = "publish-receipt-results"
+  role = aws_iam_role.textract_notification.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["sns:Publish"]
+      Resource = aws_sns_topic.receipt_ocr_results.arn
+    }]
+  })
+}
+
+locals {
+  receipt_ocr_functions = {
+    request = {
+      name       = "bflow-receipt-ocr-request"
+      zip_path   = var.receipt_ocr_request_lambda_zip_path
+      queue_arn  = aws_sqs_queue.receipt_ocr_requests.arn
+      queue_url  = aws_sqs_queue.receipt_ocr_requests.url
+      timeout    = 60
+      batch_size = 5
+    }
+    result = {
+      name       = "bflow-receipt-ocr-result"
+      zip_path   = var.receipt_ocr_result_lambda_zip_path
+      queue_arn  = aws_sqs_queue.receipt_ocr_results.arn
+      queue_url  = aws_sqs_queue.receipt_ocr_results.url
+      timeout    = 120
+      batch_size = 2
+    }
+  }
+}
+
+resource "aws_cloudwatch_log_group" "receipt_ocr" {
+  for_each          = local.receipt_ocr_functions
+  name              = "/aws/lambda/${each.value.name}"
+  retention_in_days = 7
+  tags              = var.tags
+}
+
+resource "aws_iam_role" "receipt_ocr" {
+  for_each = local.receipt_ocr_functions
+  name     = "${each.value.name}-execution"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy" "receipt_ocr" {
+  for_each = local.receipt_ocr_functions
+  name     = "${each.value.name}-runtime"
+  role     = aws_iam_role.receipt_ocr[each.key].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.receipt_ocr[each.key].arn}:*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = local.read_parameter_arns
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = "*"
+        Condition = {
+          StringEquals               = { "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}" }
+          "ForAnyValue:StringEquals" = { "kms:EncryptionContext:PARAMETER_ARN" = local.read_parameter_arns }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
+        Resource = each.value.queue_arn
+      },
+      each.key == "request" ? {
+        Effect   = "Allow"
+        Action   = ["textract:StartExpenseAnalysis"]
+        Resource = "*"
+        } : {
+        Effect   = "Allow"
+        Action   = ["textract:GetExpenseAnalysis"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*"
+      }
+    ]
+  })
+}
+
+resource "aws_lambda_function" "receipt_ocr" {
+  for_each                       = local.receipt_ocr_functions
+  function_name                  = each.value.name
+  role                           = aws_iam_role.receipt_ocr[each.key].arn
+  filename                       = "${path.module}/${each.value.zip_path}"
+  source_code_hash               = filebase64sha256("${path.module}/${each.value.zip_path}")
+  handler                        = "bootstrap"
+  runtime                        = "provided.al2023"
+  architectures                  = ["arm64"]
+  memory_size                    = 512
+  timeout                        = each.value.timeout
+  reserved_concurrent_executions = var.reserved_concurrent_executions
+  environment {
+    variables = {
+      DATABASE_URL_PARAMETER_NAME    = var.database_url_parameter_name
+      DB_POOL_MAX_CONNS              = tostring(var.db_pool_max_conns)
+      RECEIPT_STORAGE_BUCKET         = var.receipt_storage_bucket
+      RECEIPT_OCR_REQUESTS_QUEUE_URL = aws_sqs_queue.receipt_ocr_requests.url
+      RECEIPT_OCR_RESULTS_TOPIC_ARN  = aws_sns_topic.receipt_ocr_results.arn
+      TEXTRACT_NOTIFICATION_ROLE_ARN = aws_iam_role.textract_notification.arn
+      LOG_LEVEL                      = "INFO"
+    }
+  }
+  depends_on = [aws_cloudwatch_log_group.receipt_ocr]
+  tags       = var.tags
+}
+
+resource "aws_lambda_event_source_mapping" "receipt_ocr" {
+  for_each                           = local.receipt_ocr_functions
+  event_source_arn                   = each.value.queue_arn
+  function_name                      = aws_lambda_function.receipt_ocr[each.key].arn
+  batch_size                         = each.value.batch_size
+  function_response_types            = ["ReportBatchItemFailures"]
+  maximum_batching_window_in_seconds = 2
+  enabled                            = true
+}

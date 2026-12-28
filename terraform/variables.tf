@@ -70,18 +70,41 @@ variable "read_lambda_zip_paths" {
     budgets       = "../dist/budgets.zip"
     categories    = "../dist/categories.zip"
     notifications = "../dist/notifications.zip"
+    files         = "../dist/files.zip"
+    receipts      = "../dist/receipts.zip"
   }
 
   validation {
     condition = length(setsubtract(
       toset(keys(var.read_lambda_zip_paths)),
-      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications"])
+      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "files", "receipts"])
       )) == 0 && length(setsubtract(
-      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications"]),
+      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "files", "receipts"]),
       toset(keys(var.read_lambda_zip_paths))
     )) == 0
-    error_message = "read_lambda_zip_paths must provide exactly the six read API domain archives."
+    error_message = "read_lambda_zip_paths must provide exactly the read, file, and receipt API domain archives."
   }
+}
+
+variable "receipt_storage_bucket" {
+  description = "Existing private S3 bucket used for receipt uploads and Textract input."
+  type        = string
+}
+
+variable "receipt_upload_allowed_origins" {
+  description = "Browser origins allowed to PUT receipt files to the private S3 bucket."
+  type        = list(string)
+  default     = ["http://localhost:5173", "http://localhost:5174", "https://www.bflow-studio.com"]
+}
+
+variable "receipt_ocr_request_lambda_zip_path" {
+  type    = string
+  default = "../dist/receipt-ocr-request.zip"
+}
+
+variable "receipt_ocr_result_lambda_zip_path" {
+  type    = string
+  default = "../dist/receipt-ocr-result.zip"
 }
 
 variable "read_api_stage_name" {

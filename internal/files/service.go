@@ -1,0 +1,167 @@
+package files
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+)
+
+const maxUploadBytes = int64(10 << 20)
+
+var allowedTypes = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".pdf": "application/pdf"}
+
+type Service struct {
+	repository Repository
+	presigner  Presigner
+	storage    ObjectStore
+	moderator  Moderator
+	urlTTL     time.Duration
+	clock      func() time.Time
+}
+
+func NewService(repository Repository, presigner Presigner, storage ObjectStore, moderator Moderator, urlTTL time.Duration) *Service {
+	return &Service{repository: repository, presigner: presigner, storage: storage, moderator: moderator, urlTTL: urlTTL, clock: time.Now}
+}
+
+func (service *Service) ResolveUser(ctx context.Context, subject string) (string, error) {
+	userID, err := service.repository.ResolveActiveUser(ctx, subject)
+	if err != nil {
+		return "", fmt.Errorf("resolve file owner: %w", err)
+	}
+	return userID, nil
+}
+
+func (service *Service) Presign(ctx context.Context, userID string, input UploadInput) (UploadResponse, error) {
+	contentType, extension, err := validateUpload(input)
+	if err != nil {
+		return UploadResponse{}, err
+	}
+	fileID, err := newUUID()
+	if err != nil {
+		return UploadResponse{}, fmt.Errorf("generate stored file id: %w", err)
+	}
+	keyID, err := newUUID()
+	if err != nil {
+		return UploadResponse{}, fmt.Errorf("generate S3 object key: %w", err)
+	}
+	objectKey := "users/" + userID + "/" + keyID + extension
+	file := File{ID: fileID, UserID: userID, ObjectKey: objectKey, OriginalFilename: input.OriginalFilename,
+		ContentType: contentType, SizeBytes: input.SizeBytes, Status: "PENDING", CreatedAt: service.clock().UTC()}
+	if err := service.repository.CreatePending(ctx, file); err != nil {
+		return UploadResponse{}, fmt.Errorf("create pending stored file: %w", err)
+	}
+	url, err := service.presigner.PresignUpload(ctx, objectKey, contentType, service.urlTTL)
+	if err != nil {
+		return UploadResponse{}, fmt.Errorf("presign stored file upload: %w", err)
+	}
+	return UploadResponse{FileID: file.ID, UploadURL: url, ObjectKey: objectKey,
+		ExpiresAt: service.clock().UTC().Add(service.urlTTL), RequiredHeaders: map[string]string{"Content-Type": contentType}}, nil
+}
+
+func (service *Service) Complete(ctx context.Context, userID, fileID string) (Response, error) {
+	file, err := service.repository.FindForUser(ctx, userID, fileID)
+	if err != nil {
+		return Response{}, err
+	}
+	if file.Status == "UPLOADED" {
+		return response(file), nil
+	}
+	if file.Status != "PENDING" {
+		return Response{}, httpx.NewAPIError(409, "CONFLICT", "File upload is no longer pending.", nil)
+	}
+	metadata, found, err := service.storage.Head(ctx, file.ObjectKey)
+	if err != nil {
+		return Response{}, fmt.Errorf("verify uploaded file in S3: %w", err)
+	}
+	if !found {
+		_, markErr := service.repository.MarkStatus(ctx, file.ID, "FAILED")
+		if markErr != nil {
+			return Response{}, fmt.Errorf("mark missing file upload failed: %w", markErr)
+		}
+		return Response{}, httpx.NewAPIError(404, "RESOURCE_NOT_FOUND", "Uploaded file was not found in storage.", nil)
+	}
+	if metadata.SizeBytes != file.SizeBytes || metadata.ContentType != file.ContentType || metadata.SizeBytes <= 0 || metadata.SizeBytes > maxUploadBytes {
+		return service.rejectObject(ctx, file, "Uploaded file metadata does not match the request.")
+	}
+	signature, err := service.storage.Signature(ctx, file.ObjectKey)
+	if err != nil {
+		return Response{}, fmt.Errorf("read uploaded file signature: %w", err)
+	}
+	actualType := signatureType(signature)
+	if actualType == "" || actualType != file.ContentType {
+		return service.rejectObject(ctx, file, "Uploaded file content does not match its declared type.")
+	}
+	if actualType != "application/pdf" {
+		if err := service.moderator.Moderate(ctx, file.ObjectKey); err != nil {
+			return service.rejectObject(ctx, file, "Uploaded image did not pass moderation.")
+		}
+	}
+	updated, err := service.repository.MarkStatus(ctx, file.ID, "UPLOADED")
+	if err != nil {
+		return Response{}, fmt.Errorf("mark stored file uploaded: %w", err)
+	}
+	return response(updated), nil
+}
+
+func (service *Service) rejectObject(ctx context.Context, file File, message string) (Response, error) {
+	if _, err := service.repository.MarkStatus(ctx, file.ID, "FAILED"); err != nil {
+		return Response{}, fmt.Errorf("mark invalid stored file failed: %w", err)
+	}
+	if err := service.storage.Delete(ctx, file.ObjectKey); err != nil {
+		return Response{}, fmt.Errorf("delete rejected upload after %s: %w", message, err)
+	}
+	return Response{}, httpx.NewAPIError(400, "INVALID_FILE", message, nil)
+}
+
+func validateUpload(input UploadInput) (string, string, error) {
+	if strings.TrimSpace(input.OriginalFilename) == "" || strings.TrimSpace(input.ContentType) == "" || input.SizeBytes <= 0 || input.SizeBytes > maxUploadBytes {
+		return "", "", httpx.NewAPIError(400, "INVALID_FILE", "File name, supported content type and size from 1 byte to 10 MiB are required.", nil)
+	}
+	extension := strings.ToLower(filepath.Ext(input.OriginalFilename))
+	expectedType := allowedTypes[extension]
+	if expectedType == "" || !strings.EqualFold(expectedType, input.ContentType) || hasUnsafeFilename(input.OriginalFilename) {
+		return "", "", httpx.NewAPIError(400, "INVALID_FILE", "File extension and content type are not supported.", nil)
+	}
+	return expectedType, extension, nil
+}
+
+func hasUnsafeFilename(filename string) bool {
+	for _, character := range filename {
+		if unicode.IsControl(character) || character == '/' || character == '\\' {
+			return true
+		}
+	}
+	return false
+}
+
+func signatureType(signature []byte) string {
+	if len(signature) >= 8 && signature[0] == 0x89 && string(signature[1:4]) == "PNG" && signature[4] == 0x0d && signature[5] == 0x0a && signature[6] == 0x1a && signature[7] == 0x0a {
+		return "image/png"
+	}
+	if len(signature) >= 3 && signature[0] == 0xff && signature[1] == 0xd8 && signature[2] == 0xff {
+		return "image/jpeg"
+	}
+	if len(signature) >= 5 && string(signature[:5]) == "%PDF-" {
+		return "application/pdf"
+	}
+	return ""
+}
+
+func newUUID() (string, error) {
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		return "", err
+	}
+	value[6] = value[6]&0x0f | 0x40
+	value[8] = value[8]&0x3f | 0x80
+	encoded := make([]byte, 32)
+	hex.Encode(encoded, value[:])
+	return string(encoded[:8]) + "-" + string(encoded[8:12]) + "-" + string(encoded[12:16]) + "-" + string(encoded[16:20]) + "-" + string(encoded[20:]), nil
+}

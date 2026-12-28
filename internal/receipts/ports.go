@@ -1,0 +1,49 @@
+package receipts
+
+import (
+	"context"
+	"errors"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
+)
+
+var ErrReceiptNotFound = errors.New("receipt not found")
+
+type Repository interface {
+	ResolveActiveUser(context.Context, string) (string, error)
+	Register(context.Context, string, RegisterInput) (Receipt, error)
+	Get(context.Context, string, string) (Receipt, error)
+	Confirm(context.Context, string, string, func(idempotency.Transaction, Receipt) (Confirmation, error)) (Receipt, error)
+	Discard(context.Context, string, string, func(string) error) error
+	RecordAudit(context.Context, string, string, string, int) error
+	FindForRequest(context.Context, string) (Receipt, error)
+	MarkProcessing(context.Context, string, string) error
+	FindByTextractJob(context.Context, string) (Receipt, error)
+	MarkExtracted(context.Context, string, Extraction) error
+	MarkFailed(context.Context, string, string) error
+}
+
+type RequestPublisher interface {
+	Publish(context.Context, string) error
+}
+
+type ObjectCleaner interface {
+	Delete(context.Context, string) error
+}
+
+type TransactionCreator interface {
+	Create(context.Context, idempotency.Transaction, string, Receipt, ConfirmInput) (Confirmation, error)
+}
+
+type Textract interface {
+	StartExpenseAnalysis(context.Context, string, string) (string, error)
+	GetExpenseAnalysis(context.Context, string) ([]ExpenseField, error)
+}
+
+type OCRService struct {
+	repository Repository
+	textract   Textract
+}
+
+func NewOCRService(repository Repository, textract Textract) *OCRService {
+	return &OCRService{repository: repository, textract: textract}
+}
