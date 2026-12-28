@@ -1,5 +1,15 @@
 # Hallazgos y decisiones de Fase 0
 
+## Escape HTML en invitaciones de wallets
+
+El adaptador Go compila la plantilla de invitación con `html/template`. Los
+campos `inviterName` y `walletName` ocupan nodos de texto y se escapan como
+texto HTML; los tests verifican que valores con `<script>` y `<a href>` no se
+insertan como etiquetas. En el monolito esos dos valores se interpolan con
+`[[...]]` en la plantilla Thymeleaf, que también aplica escape HTML. La
+comprobación no encontró una diferencia de escape observable para estos
+campos.
+
 ## Divergencia autorizada Q13: transferencias keyed en la ruta con errata
 
 `ControllerTransfer.java:34` declara `POST /api/v1/tranfers`. En

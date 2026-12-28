@@ -3,9 +3,9 @@ package effects
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"os"
 	"strings"
-	"text/template"
 	"time"
 )
 
