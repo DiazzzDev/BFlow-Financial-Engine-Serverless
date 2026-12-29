@@ -19,6 +19,7 @@ GRANT SELECT, INSERT ON TABLE notifications TO bflow_go_rw;
 GRANT SELECT, UPDATE ON TABLE notification_device_tokens TO bflow_go_rw;
 GRANT INSERT ON TABLE audit_records TO bflow_go_rw;
 GRANT SELECT, INSERT, DELETE ON TABLE idempotency_keys TO bflow_go_rw;
+GRANT SELECT, INSERT, UPDATE ON TABLE shedlock TO bflow_go_rw;
 GRANT SELECT ON TABLE users TO bflow_go_rw;
 GRANT SELECT ON TABLE subscriptions TO bflow_go_rw;
 GRANT SELECT ON TABLE plans TO bflow_go_rw;

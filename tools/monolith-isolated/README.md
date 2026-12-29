@@ -17,6 +17,13 @@ test-only public key under `jwks/`; Go parity tests sign tokens with the
 matching ignored private key. AWS/Wompi values are dummy values, AWS metadata
 lookup is disabled, and SQS queue URLs point at an unused loopback port.
 
+The `joblock` profile verifies both directions of the Go/ShedLock contract on
+the disposable monolith database. Its Java probe calls the monolith's actual
+`SchedulingErrorConfiguration.lockProvider` bean method and
+`DefaultLockingTaskExecutor`. Go checks that a lock held by that provider
+blocks Go, and that a Go lock causes the ShedLock executor to skip its task.
+The probe is reachable only on the isolated Docker network.
+
 ## Start and export the contract
 
 Run these commands from the `bflow-serverless` repository root in PowerShell:
@@ -38,11 +45,18 @@ test shares the same private Docker network and database:
 docker compose -f tools/monolith-isolated/compose.yml -p bflow-scope2-isolated --profile parity run --rm parity-test
 ```
 
+Run the separate lock interoperability check with:
+
+```powershell
+docker compose -f tools/monolith-isolated/compose.yml -p bflow-scope2-joblock --profile joblock run --rm joblock-parity
+```
+
 Stop and remove the disposable DB and network when done. The named Maven and Go
 module caches are not database data:
 
 ```powershell
 docker compose -f tools/monolith-isolated/compose.yml -p bflow-scope2-isolated down
+docker compose -f tools/monolith-isolated/compose.yml -p bflow-scope2-joblock down
 ```
 
 Do not run the monolith's regular Compose file for this workflow. It loads

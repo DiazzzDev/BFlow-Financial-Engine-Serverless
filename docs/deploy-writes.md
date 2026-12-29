@@ -10,8 +10,9 @@ En Supabase, crea el rol de base de datos `bflow_go_rw` con `LOGIN`. Define su
 contraseña directamente en el gestor de secretos aprobado; no la copies al
 repositorio, Terraform, salida de terminal ni historial de comandos. Ejecuta
 `docs/sql/bflow_go_rw.sql` como administrador de la base de stage. El SQL
-revoca grants anteriores de ese rol en `public` y concede la matriz derivada
-de las sentencias de las rutas Go. No contiene DDL ni permisos de secuencia.
+revoca grants anteriores de ese rol en `public` y concede la matriz de rutas
+Go, mantenimiento, recurrencias y los permisos mínimos `SELECT, INSERT, UPDATE` para
+la tabla compartida `shedlock`. No contiene DDL ni permisos de secuencia.
 
 ```powershell
 $env:BFLOW_STAGE_ADMIN_URL = "<URL-de-admin-de-stage-cargada-desde-el-gestor-aprobado>"

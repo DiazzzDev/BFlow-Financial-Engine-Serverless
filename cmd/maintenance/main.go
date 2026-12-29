@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/diazzzdev/bflow-serverless/internal/maintenance"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/joblock"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/logging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/secrets"
@@ -40,7 +41,7 @@ func run() error {
 	}
 	defer pool.Close()
 	service := maintenance.NewService(maintenance.NewRepository(pool))
-	handler := maintenance.NewHandler(service, logging.New())
+	handler := maintenance.NewHandler(service, logging.New(), joblock.New(pool))
 	lambda.Start(handler.Handle)
 	return nil
 }

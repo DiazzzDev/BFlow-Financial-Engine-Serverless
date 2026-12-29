@@ -32,7 +32,8 @@ func NewHandler(ctx context.Context, pool *pgxpool.Pool, config aws.Config, emai
 	logger := logging.New()
 	service := recurring.NewServiceWithEffectsAndLimits(recurring.NewRepository(pool, pool), creator,
 		logger, notifier, failureMailer, limits)
-	return recurring.NewHandler(service).Handle, nil
+	worker := recurring.NewHandler(service).Handle
+	return withRecurringLock(pool, logger, worker), nil
 }
 
 type transactionCreator struct{ service transactions.WriteService }

@@ -39,7 +39,7 @@ La migración del worker recurrente limita cada invocación a 500 filas por defe
 ## Verificación
 
 - J2: `go test -count=1 -v ./internal/recurring` pasó dentro del contenedor aislado. Incluye más recurrencias que el tope, el siguiente tick, margen de deadline corto, logs estructurados y lectura de configuración.
-- J3: pendiente en este commit; se registrará aquí el resultado de la prueba bidireccional con la base desechable y el proveedor real del monolito.
+- J3: `go test -count=1 -v ./internal/platform/joblock` pasó con la base desechable del compose. Para `recurringTransactions` e `idempotencyCleanup`, Go tomó el lock y el `DefaultLockingTaskExecutor` del monolito omitió el callback; luego el `LockProvider` del monolito tomó el lock y Go no lo adquirió. El probe construye el provider mediante `SchedulingErrorConfiguration.lockProvider` del monolito compilado.
 - No se consultó ni modificó estado remoto de EventBridge; las schedules siguen `DISABLED` por defecto en Terraform.
 
 ## NO VERIFICADO
