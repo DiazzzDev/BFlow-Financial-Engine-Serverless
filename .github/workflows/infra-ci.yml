@@ -21,6 +21,8 @@ jobs:
       - name: Terraform format
         working-directory: terraform
         run: terraform fmt -check -recursive
+      - name: Build every Lambda artifact
+        run: bash scripts/build-lambdas.sh
       - name: Terraform validate
         working-directory: terraform
         run: |
@@ -30,8 +32,6 @@ jobs:
         run: python3 -m unittest scripts/test_check_migration_grants.py && python3 scripts/check-migration-grants.py
       - name: Test deployment input checks
         run: python3 -m unittest discover -s scripts -p 'test_check_*.py'
-      - name: Build every Lambda artifact
-        run: bash scripts/build-lambdas.sh
       - name: Verify Lambda archives and Terraform references
         run: |
           python3 - <<'PY'
