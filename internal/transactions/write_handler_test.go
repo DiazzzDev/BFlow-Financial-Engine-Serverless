@@ -53,6 +53,9 @@ func (*fakeWriteService) ResolveUser(context.Context, string) (string, error) { 
 func (*fakeWriteService) Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error) {
 	return WriteResponse{}, nil
 }
+func (*fakeWriteService) CreateImportedBatch(context.Context, idempotency.Transaction, string, []ImportedWriteInput) ([]WriteResponse, error) {
+	return nil, nil
+}
 func (service *fakeWriteService) CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error) {
 	service.quickCalls++
 	return WriteResponse{}, nil

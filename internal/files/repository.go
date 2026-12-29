@@ -47,10 +47,19 @@ func (repository *postgresRepository) CreatePending(ctx context.Context, file Fi
 	return nil
 }
 
+func (repository *postgresRepository) CreateUploaded(ctx context.Context, file File) (File, error) {
+	if err := repository.database.QueryRow(ctx, insertUploadedFileSQL, file.ID, file.UserID, file.ObjectKey,
+		file.OriginalFilename, file.ContentType, file.SizeBytes, file.CreatedAt).Scan(&file.CreatedAt); err != nil {
+		return File{}, fmt.Errorf("insert uploaded stored file: %w", err)
+	}
+	file.Status = "UPLOADED"
+	return file, nil
+}
+
 func (repository *postgresRepository) FindForUser(ctx context.Context, userID, fileID string) (File, error) {
 	file, err := scanFile(repository.database.QueryRow(ctx, selectStoredFileSQL, fileID, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return File{}, httpx.NewAPIError(404, "RESOURCE_NOT_FOUND", "File not found or access denied.", nil)
+		return File{}, ErrFileAccessDenied
 	}
 	if err != nil {
 		return File{}, fmt.Errorf("query stored file: %w", err)
@@ -82,6 +91,9 @@ const resolveFileUserSQL = `SELECT id::text,status FROM users WHERE cognito_sub=
 const insertStoredFileSQL = `
 	INSERT INTO stored_files(id,user_id,object_key,original_filename,content_type,size_bytes,status,created_at,updated_at)
 	VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,'PENDING',$7,$7)`
+const insertUploadedFileSQL = `
+	INSERT INTO stored_files(id,user_id,object_key,original_filename,content_type,size_bytes,status,created_at,updated_at)
+	VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,'UPLOADED',$7,$7) RETURNING created_at`
 const selectStoredFileSQL = `
 	SELECT id::text,user_id::text,object_key,original_filename,content_type,size_bytes,status,created_at
 	FROM stored_files WHERE id=$1::uuid AND user_id=$2::uuid`

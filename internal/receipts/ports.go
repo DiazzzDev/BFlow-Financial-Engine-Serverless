@@ -35,6 +35,24 @@ type TransactionCreator interface {
 	Create(context.Context, idempotency.Transaction, string, Receipt, ConfirmInput) (Confirmation, error)
 }
 
+// DirectFileInput carries an already-complete file to the storage adapter.
+type DirectFileInput struct {
+	OriginalFilename string
+	ContentType      string
+	Content          []byte
+}
+
+// UploadedFile contains the persisted metadata returned after a direct upload.
+type UploadedFile struct {
+	ID        string
+	ObjectKey string
+}
+
+// DirectFileUploader stores complete receipt files outside the receipt domain.
+type DirectFileUploader interface {
+	Upload(context.Context, string, DirectFileInput) (UploadedFile, error)
+}
+
 type Textract interface {
 	StartExpenseAnalysis(context.Context, string, string) (string, error)
 	GetExpenseAnalysis(context.Context, string) ([]ExpenseField, error)

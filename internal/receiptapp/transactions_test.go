@@ -33,6 +33,9 @@ func (writer *fakeWriter) Create(_ context.Context, _ idempotency.Transaction, _
 	writer.input, writer.kind = input, kind
 	return transactions.WriteResponse{ID: "transaction-id"}, nil
 }
+func (*fakeWriter) CreateImportedBatch(context.Context, idempotency.Transaction, string, []transactions.ImportedWriteInput) ([]transactions.WriteResponse, error) {
+	return nil, nil
+}
 func (*fakeWriter) CreateQuick(context.Context, idempotency.Transaction, string, transactions.QuickWriteInput, string) (transactions.WriteResponse, error) {
 	return transactions.WriteResponse{}, nil
 }

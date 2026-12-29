@@ -18,11 +18,12 @@ import (
 )
 
 type WriteHandler struct {
-	service  WriteService
-	idem     idempotency.Middleware
-	kind     string
-	dispatch apigw.Dispatcher
-	notifier effects.Notifier
+	service   WriteService
+	csvImport *CSVImportService
+	idem      idempotency.Middleware
+	kind      string
+	dispatch  apigw.Dispatcher
+	notifier  effects.Notifier
 }
 
 func NewWriteHandler(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger) *WriteHandler {
@@ -30,11 +31,26 @@ func NewWriteHandler(service WriteService, middleware idempotency.Middleware, ki
 }
 
 func NewWriteHandlerWithNotifier(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger, notifier effects.Notifier) *WriteHandler {
-	if kind != "income" && kind != "expense" {
+	return NewWriteHandlerWithCSVImport(WriteHandlerConfig{Service: service, Middleware: middleware, Kind: kind, Logger: logger, Notifier: notifier})
+}
+
+// WriteHandlerConfig contains the services and adapters used by a transaction write handler.
+type WriteHandlerConfig struct {
+	Service    WriteService
+	Middleware idempotency.Middleware
+	Kind       string
+	Logger     *slog.Logger
+	Notifier   effects.Notifier
+	CSVImport  *CSVImportService
+}
+
+// NewWriteHandlerWithCSVImport wires write routes and an optional CSV import route.
+func NewWriteHandlerWithCSVImport(config WriteHandlerConfig) *WriteHandler {
+	if config.Kind != "income" && config.Kind != "expense" {
 		panic("transaction write kind must be income or expense")
 	}
-	handler := &WriteHandler{service: service, idem: middleware, kind: kind, notifier: notifier}
-	handler.dispatch = apigw.Dispatcher{Domain: kind + "-write", Logger: logger, Routes: handler.routes()}
+	handler := &WriteHandler{service: config.Service, csvImport: config.CSVImport, idem: config.Middleware, kind: config.Kind, notifier: config.Notifier}
+	handler.dispatch = apigw.Dispatcher{Domain: config.Kind + "-write", Logger: config.Logger, Routes: handler.routes()}
 	return handler
 }
 
@@ -50,7 +66,7 @@ func (handler *WriteHandler) routes() map[string]apigw.Route {
 	resolve := apigw.ResolveUser(handler.kind+".write", func(ctx context.Context, subject, _ string) (string, error) {
 		return handler.service.ResolveUser(ctx, subject)
 	})
-	return map[string]apigw.Route{
+	routes := map[string]apigw.Route{
 		"POST " + base: {Middleware: []apigw.Middleware{resolve}, MessageKey: handler.kind + ".created", StatusCode: http.StatusCreated,
 			Handle: handler.create, MapError: handler.mapError, After: handler.audit(name)},
 		"POST " + base + "/quick": {Middleware: []apigw.Middleware{resolve},
@@ -60,6 +76,14 @@ func (handler *WriteHandler) routes() map[string]apigw.Route {
 		"DELETE " + base + "/{id}": {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "transaction id must be a UUID")}, NoContent: true,
 			Handle: handler.delete, MapError: handler.mapError, After: handler.audit(name)},
 	}
+	if handler.kind == "expense" && handler.csvImport != nil {
+		routes["POST /api/v1/import/csv"] = apigw.Route{Middleware: []apigw.Middleware{resolve}, MessageKey: "transactionImport.processed",
+			Handle: handler.importCSV, MapError: handler.mapError, After: func(ctx context.Context, _ apigw.Request, _ apigw.Identity, status int) error {
+				handler.dispatchNotifications(ctx, status)
+				return nil
+			}}
+	}
+	return routes
 }
 
 func (handler *WriteHandler) audit(resource string) apigw.AfterResponse {
@@ -167,6 +191,14 @@ func (handler *WriteHandler) update(ctx context.Context, request apigw.Request, 
 
 func (handler *WriteHandler) delete(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {
 	return nil, handler.service.Delete(ctx, identity.UserID, identity.PathID, handler.kind)
+}
+
+func (handler *WriteHandler) importCSV(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	walletID, content, err := decodeCSVUpload(request)
+	if err != nil {
+		return nil, err
+	}
+	return handler.csvImport.Import(ctx, identity.UserID, walletID, i18n.Language(request.Headers), content)
 }
 
 func (handler *WriteHandler) mapError(err error) error {

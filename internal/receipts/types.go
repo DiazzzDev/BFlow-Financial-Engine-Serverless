@@ -55,6 +55,14 @@ type RegisterInput struct {
 	WalletID string `json:"walletId"`
 }
 
+// DirectUploadInput is the multipart file and optional wallet from a receipt request.
+type DirectUploadInput struct {
+	Filename    string
+	ContentType string
+	Content     []byte
+	WalletID    string
+}
+
 type ConfirmInput struct {
 	Type        string      `json:"type"`
 	Title       string      `json:"title"`

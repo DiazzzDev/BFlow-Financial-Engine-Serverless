@@ -67,6 +67,7 @@ locals {
     "PUT /api/v1/incomes/{id}"                                  = "incomes"
     "DELETE /api/v1/incomes/{id}"                               = "incomes"
     "POST /api/v1/expenses"                                     = "expenses"
+    "POST /api/v1/import/csv"                                   = "expenses"
     "POST /api/v1/expenses/quick"                               = "expenses"
     "PUT /api/v1/expenses/{id}"                                 = "expenses"
     "DELETE /api/v1/expenses/{id}"                              = "expenses"

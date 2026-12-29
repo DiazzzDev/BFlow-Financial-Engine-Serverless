@@ -96,6 +96,8 @@ variable "read_lambda_zip_paths" {
     dashboard     = "../dist/dashboard.zip"
     wallets       = "../dist/wallets.zip"
     transactions  = "../dist/transactions.zip"
+    transfers     = "../dist/transfers.zip"
+    plans         = "../dist/plans.zip"
     budgets       = "../dist/budgets.zip"
     categories    = "../dist/categories.zip"
     notifications = "../dist/notifications.zip"
@@ -107,12 +109,12 @@ variable "read_lambda_zip_paths" {
   validation {
     condition = length(setsubtract(
       toset(keys(var.read_lambda_zip_paths)),
-      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "users", "files", "receipts"])
+      toset(["dashboard", "wallets", "transactions", "transfers", "plans", "budgets", "categories", "notifications", "users", "files", "receipts"])
       )) == 0 && length(setsubtract(
-      toset(["dashboard", "wallets", "transactions", "budgets", "categories", "notifications", "users", "files", "receipts"]),
+      toset(["dashboard", "wallets", "transactions", "transfers", "plans", "budgets", "categories", "notifications", "users", "files", "receipts"]),
       toset(keys(var.read_lambda_zip_paths))
     )) == 0
-    error_message = "read_lambda_zip_paths must provide exactly the read, user, file, and receipt API domain archives."
+    error_message = "read_lambda_zip_paths must provide exactly the read, user, plan, transfer, file, and receipt API domain archives."
   }
 }
 

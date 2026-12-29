@@ -50,7 +50,11 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("configure post-commit notification delivery: %w", err)
 	}
-	handler := transactions.NewWriteHandlerWithNotifier(service, idempotency.Middleware{Pool: pool}, "expense", logging.New(), notifier)
+	csvImport := transactions.NewCSVImportService(transactions.NewCSVImportRepository(pool), transactions.NewCSVImportBatchExecutor(pool, service))
+	handler := transactions.NewWriteHandlerWithCSVImport(transactions.WriteHandlerConfig{
+		Service: service, Middleware: idempotency.Middleware{Pool: pool}, Kind: "expense",
+		Logger: logging.New(), Notifier: notifier, CSVImport: csvImport,
+	})
 	lambda.Start(handler.Handle)
 	return nil
 }

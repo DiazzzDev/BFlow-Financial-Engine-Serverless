@@ -19,15 +19,38 @@ INSERT INTO users (
      'SUSPENDED', false, now(), now()),
     ('00000000-0000-4000-8000-000000000105', 'parity-pending@example.test',
      'Parity Pending Deletion', 'USER', 'NONE', 'ES', true, 'parity-pending',
-     'PENDING_DELETION', false, now(), now())
+     'PENDING_DELETION', false, now(), now()),
+    ('00000000-0000-4000-8000-000000000106', 'parity-csv-owner@example.test',
+     'Parity CSV Owner', 'USER', 'NONE', 'EN', true, 'parity-csv-owner', 'ACTIVE',
+     false, now(), now())
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO plans (
+    id, code, name, price, billing_period, max_wallets, max_budgets,
+    max_recurring_transactions, max_shared_wallets, max_wallet_members,
+    dashboard_customization, can_create_shared_wallets, export_enabled,
+    active, created_at, updated_at
+) VALUES (
+    '00000000-0000-4000-8000-000000001101', 'PARITY_PLAN', 'Parity Plan',
+    123.45, 'MONTHLY', 3, 8, 4, 2, 5, true, true, false, true, now(), now()
+) ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
+SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, 8, true
+FROM features WHERE code = 'BUDGETS'
+ON CONFLICT (plan_id, feature_id) DO NOTHING;
+INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
+SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, NULL, true
+FROM features WHERE code = 'EXPORT'
+ON CONFLICT (plan_id, feature_id) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role) VALUES
     ('00000000-0000-4000-8000-000000000101', 'ROLE_USER'),
     ('00000000-0000-4000-8000-000000000102', 'ROLE_USER'),
     ('00000000-0000-4000-8000-000000000103', 'ROLE_USER'),
     ('00000000-0000-4000-8000-000000000104', 'ROLE_USER'),
-    ('00000000-0000-4000-8000-000000000105', 'ROLE_USER')
+    ('00000000-0000-4000-8000-000000000105', 'ROLE_USER'),
+    ('00000000-0000-4000-8000-000000000106', 'ROLE_USER')
 ON CONFLICT (user_id, role) DO NOTHING;
 
 INSERT INTO wallets (
@@ -39,8 +62,14 @@ INSERT INTO wallets (
      now(), now(), 0),
     ('00000000-0000-4000-8000-000000000202', 'Parity Outsider Wallet',
      'Synthetic wallet not shared with the requester', 'USD', 200.00, 200.00,
+     now(), now(), 0),
+    ('00000000-0000-4000-8000-000000000209', 'Parity CSV Import Wallet',
+     'Synthetic wallet reserved for CSV write parity', 'USD', 1000.00, 1000.00,
      now(), now(), 0)
 ON CONFLICT (id) DO NOTHING;
+
+DELETE FROM wallet_users
+WHERE wallet_id = '00000000-0000-4000-8000-000000000209';
 
 INSERT INTO wallet_users (id, wallet_id, user_id, role, created_at, is_default)
 VALUES
@@ -52,8 +81,21 @@ VALUES
      '00000000-0000-4000-8000-000000000102', 'MEMBER', now(), false),
     ('00000000-0000-4000-8000-000000000213',
      '00000000-0000-4000-8000-000000000202',
-     '00000000-0000-4000-8000-000000000103', 'OWNER', now(), true)
+     '00000000-0000-4000-8000-000000000103', 'OWNER', now(), true),
+    ('00000000-0000-4000-8000-000000000214',
+     '00000000-0000-4000-8000-000000000209',
+     '00000000-0000-4000-8000-000000000106', 'OWNER', now(), true)
 ON CONFLICT (wallet_id, user_id) DO NOTHING;
+
+INSERT INTO stored_files (
+    id, user_id, object_key, original_filename, content_type, size_bytes,
+    status, created_at, updated_at
+) VALUES (
+    '00000000-0000-4000-8000-000000001199',
+    '00000000-0000-4000-8000-000000000101',
+    'users/00000000-0000-4000-8000-000000000101/parity-download.pdf',
+    'Parity Receipt "Q-A".pdf', 'application/pdf', 128, 'UPLOADED', now(), now()
+) ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO categories (id, name, type, system_defined, icon, color, created_at)
 VALUES

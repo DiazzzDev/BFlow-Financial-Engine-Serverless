@@ -21,10 +21,12 @@ type Service struct {
 	publisher  RequestPublisher
 	storage    ObjectCleaner
 	creator    TransactionCreator
+	uploader   DirectFileUploader
 }
 
-func NewService(repository Repository, publisher RequestPublisher, storage ObjectCleaner, creator TransactionCreator) *Service {
-	return &Service{repository: repository, publisher: publisher, storage: storage, creator: creator}
+// NewService creates the receipt service with its persistence and effect ports.
+func NewService(repository Repository, publisher RequestPublisher, storage ObjectCleaner, creator TransactionCreator, uploader DirectFileUploader) *Service {
+	return &Service{repository: repository, publisher: publisher, storage: storage, creator: creator, uploader: uploader}
 }
 
 func (service *Service) ResolveUser(ctx context.Context, subject string) (string, error) {
@@ -47,6 +49,25 @@ func (service *Service) Register(ctx context.Context, userID string, input Regis
 		slog.ErrorContext(ctx, "receipt registered but OCR request was not queued", "receipt_id", receipt.ID, "error", err)
 	}
 	return response(receipt), nil
+}
+
+// UploadDirect stores a supplied receipt file and registers it for later processing.
+func (service *Service) UploadDirect(ctx context.Context, userID string, input DirectUploadInput) (Response, error) {
+	if service.uploader == nil {
+		return Response{}, fmt.Errorf("direct receipt file uploader is not configured")
+	}
+	file, err := service.uploader.Upload(ctx, userID, DirectFileInput{OriginalFilename: input.Filename, ContentType: input.ContentType, Content: input.Content})
+	if err != nil {
+		return Response{}, err
+	}
+	receipt, err := service.Register(ctx, userID, RegisterInput{FileID: file.ID, WalletID: input.WalletID})
+	if err != nil {
+		if cleanupErr := service.storage.Delete(ctx, file.ObjectKey); cleanupErr != nil {
+			slog.ErrorContext(ctx, "receipt registration failed and direct upload cleanup failed", "file_id", file.ID, "error", cleanupErr)
+		}
+		return Response{}, err
+	}
+	return receipt, nil
 }
 
 func (service *Service) Get(ctx context.Context, userID, receiptID string) (Response, error) {

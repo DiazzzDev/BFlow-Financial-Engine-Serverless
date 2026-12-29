@@ -335,6 +335,8 @@ locals {
     "dashboard",
     "wallets",
     "transactions",
+    "transfers",
+    "plans",
     "budgets",
     "categories",
     "notifications",
@@ -350,9 +352,15 @@ locals {
   read_parameter_arns = [local.read_parameter_arn]
   read_routes = {
     "POST /api/v1/auth/sync"                        = "users"
+    "GET /api/v1/plans"                             = "plans"
+    "GET /api/v1/plans/{id}"                        = "plans"
+    "GET /api/v1/tranfers"                          = "transfers"
+    "GET /api/v1/tranfers/wallet/{walletId}"        = "transfers"
     "POST /api/v1/files/presigned-upload"           = "files"
     "POST /api/v1/files/{id}/complete"              = "files"
+    "GET /api/v1/files/{id}/download"               = "files"
     "POST /api/v1/receipts"                         = "receipts"
+      "POST /api/v1/receipts/upload"                  = "receipts"
     "GET /api/v1/receipts/{id}"                     = "receipts"
     "POST /api/v1/receipts/{id}/confirm"            = "receipts"
     "DELETE /api/v1/receipts/{id}"                  = "receipts"
@@ -383,7 +391,11 @@ locals {
     "DELETE /api/v1/notifications/devices"          = "notifications"
   }
   read_routes_v2 = {
-    for route, domain in local.read_routes : replace(route, "/api/v1/", "/api/v2/") => domain
+    for route, domain in local.read_routes : (
+      route == "GET /api/v1/tranfers" ? "GET /api/v2/transfers" :
+      startswith(route, "GET /api/v1/tranfers/") ? replace(route, "/api/v1/tranfers", "/api/v2/transfers") :
+      replace(route, "/api/v1/", "/api/v2/")
+    ) => domain
   }
   all_read_routes = merge(local.read_routes, local.read_routes_v2)
   read_files_statements = [
@@ -597,8 +609,8 @@ resource "aws_apigatewayv2_route" "read_api" {
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.read_api[each.value].id}"
 
-  authorization_type = "CUSTOM"
-  authorizer_id      = aws_apigatewayv2_authorizer.cookie_or_bearer.id
+  authorization_type = each.value == "plans" ? "NONE" : "CUSTOM"
+  authorizer_id      = each.value == "plans" ? null : aws_apigatewayv2_authorizer.cookie_or_bearer.id
 }
 
 resource "aws_lambda_permission" "read_api" {

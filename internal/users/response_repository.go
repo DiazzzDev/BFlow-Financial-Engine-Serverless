@@ -14,11 +14,13 @@ const userWalletsSQL = `SELECT w.id::text,w.name,w.description,w.currency::text,
 	FROM wallet_users wu JOIN wallets w ON w.id=wu.wallet_id WHERE wu.user_id=$1::uuid`
 
 const currentSubscriptionSQL = `SELECT s.id::text,p.name,s.status,p.billing_period,s.provider,s.billing_amount::text,
-	s.starts_at,s.ends_at,s.next_billing_at FROM subscriptions s JOIN plans p ON p.id=s.plan_id
+	s.starts_at,s.ends_at,s.next_billing_at,s.trial_ends_at,s.current_period_end,s.cancel_at_period_end
+	FROM subscriptions s JOIN plans p ON p.id=s.plan_id
 	WHERE s.user_id=$1::uuid AND s.status IN ('ACTIVE','PAST_DUE')
 	ORDER BY (s.status='ACTIVE') DESC,s.created_at DESC LIMIT 1`
 
-const currentPlanSQL = `SELECT p.code,p.name,s.status,p.price::text,p.billing_period FROM subscriptions s
+const currentPlanSQL = `SELECT p.code,p.name,s.status,p.price::text,p.billing_period,
+	s.trial_ends_at,s.current_period_end,s.cancel_at_period_end FROM subscriptions s
 	JOIN plans p ON p.id=s.plan_id WHERE s.user_id=$1::uuid AND s.status IN ('ACTIVE','PAST_DUE')
 	ORDER BY (s.status='ACTIVE') DESC,s.created_at DESC LIMIT 1`
 
@@ -99,7 +101,8 @@ func (repository *PostgresRepository) subscription(ctx context.Context, userID s
 	var amount string
 	err := repository.db.QueryRow(ctx, currentSubscriptionSQL, userID).Scan(&result.ID,
 		&result.PlanName, &result.Status, &result.BillingPeriod, &result.Provider,
-		&amount, &result.StartsAt, &result.EndsAt, &result.NextBillingAt)
+		&amount, &result.StartsAt, &result.EndsAt, &result.NextBillingAt, &result.TrialEndsAt,
+		&result.CurrentPeriodEnd, &result.CancelAtPeriodEnd)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -113,7 +116,8 @@ func (repository *PostgresRepository) currentPlan(ctx context.Context, userID st
 	var result Plan
 	var amount string
 	err := repository.db.QueryRow(ctx, currentPlanSQL, userID).Scan(&result.PlanCode,
-		&result.PlanName, &result.Status, &amount, &result.BillingPeriod)
+		&result.PlanName, &result.Status, &amount, &result.BillingPeriod, &result.TrialEndsAt,
+		&result.CurrentPeriodEnd, &result.CancelAtPeriodEnd)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

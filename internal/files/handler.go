@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
 type Handler struct {
@@ -39,6 +40,7 @@ func (handler *Handler) routes() map[string]apigw.Route {
 	v1 := map[string]apigw.Route{
 		"POST /api/v1/files/presigned-upload": {Middleware: []apigw.Middleware{resolve}, MessageKey: "file.presignedUpload.generated", StatusCode: http.StatusCreated, Handle: handler.presign},
 		"POST /api/v1/files/{id}/complete":    {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "file id must be a UUID")}, MessageKey: "file.upload.completed", Handle: handler.complete},
+		"GET /api/v1/files/{id}/download":     {Middleware: []apigw.Middleware{resolve, apigw.ValidatePathUUID("id", "file id must be a UUID")}, MessageKey: "file.presignedDownload.generated", Handle: handler.download},
 	}
 	v2 := make(map[string]apigw.Route, len(v1))
 	for route, definition := range v1 {
@@ -58,8 +60,12 @@ func (handler *Handler) presign(ctx context.Context, request apigw.Request, iden
 	return handler.service.Presign(ctx, identity.UserID, input)
 }
 
-func (handler *Handler) complete(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {
-	return handler.service.Complete(ctx, identity.UserID, identity.PathID)
+func (handler *Handler) complete(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.Complete(ctx, identity.UserID, identity.PathID, i18n.Language(request.Headers))
+}
+
+func (handler *Handler) download(ctx context.Context, request apigw.Request, identity apigw.Identity) (any, error) {
+	return handler.service.Download(ctx, identity.UserID, identity.PathID, i18n.Language(request.Headers))
 }
 
 func decodeJSON(request apigw.Request, target any) error {

@@ -67,6 +67,8 @@ type Plan struct {
 	Limits            map[string]int  `json:"limits"`
 	BillingAmount     json.Number     `json:"billingAmount"`
 	BillingPeriod     string          `json:"billingPeriod"`
+	TrialEndsAt       *time.Time      `json:"trialEndsAt"`
+	CurrentPeriodEnd  *time.Time      `json:"currentPeriodEnd"`
 	CancelAtPeriodEnd bool            `json:"cancelAtPeriodEnd"`
 }
 

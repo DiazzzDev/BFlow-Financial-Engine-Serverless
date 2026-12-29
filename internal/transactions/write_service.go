@@ -10,6 +10,7 @@ import (
 type WriteRepository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error)
+	CreateImportedBatch(context.Context, idempotency.Transaction, string, []ImportedWriteInput) ([]WriteResponse, error)
 	CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error)
 	Update(context.Context, string, string, WriteInput, string) (WriteResponse, error)
 	Delete(context.Context, string, string, string) error
@@ -19,6 +20,7 @@ type WriteRepository interface {
 type WriteService interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error)
+	CreateImportedBatch(context.Context, idempotency.Transaction, string, []ImportedWriteInput) ([]WriteResponse, error)
 	CreateQuick(context.Context, idempotency.Transaction, string, QuickWriteInput, string) (WriteResponse, error)
 	Update(context.Context, string, string, WriteInput, string) (WriteResponse, error)
 	Delete(context.Context, string, string, string) error
@@ -44,6 +46,14 @@ func (service *writeService) Create(ctx context.Context, tx idempotency.Transact
 		return WriteResponse{}, mapWriteDomainError(err, kind)
 	}
 	return item, nil
+}
+
+func (service *writeService) CreateImportedBatch(ctx context.Context, tx idempotency.Transaction, userID string, rows []ImportedWriteInput) ([]WriteResponse, error) {
+	items, err := service.repository.CreateImportedBatch(ctx, tx, userID, rows)
+	if err != nil {
+		return nil, mapWriteDomainError(err, "")
+	}
+	return items, nil
 }
 
 func (service *writeService) CreateQuick(ctx context.Context, tx idempotency.Transaction, userID string, input QuickWriteInput, kind string) (WriteResponse, error) {

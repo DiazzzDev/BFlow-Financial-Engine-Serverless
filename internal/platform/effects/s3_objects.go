@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 )
 
 type S3ObjectClient interface {
+	PutObject(context.Context, *s3.PutObjectInput, ...func(*s3.Options)) (*s3.PutObjectOutput, error)
 	HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error)
 	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
 	DeleteObject(context.Context, *s3.DeleteObjectInput, ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
@@ -40,6 +42,16 @@ func (storage *S3ObjectStorage) Head(ctx context.Context, key string) (ObjectMet
 		return ObjectMetadata{}, false, fmt.Errorf("head S3 object: %w", err)
 	}
 	return ObjectMetadata{ContentType: aws.ToString(output.ContentType), SizeBytes: aws.ToInt64(output.ContentLength)}, true, nil
+}
+
+// Put stores an object with its content type in S3.
+func (storage *S3ObjectStorage) Put(ctx context.Context, key string, content []byte, contentType string) error {
+	_, err := storage.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key),
+		Body: bytes.NewReader(content), ContentLength: aws.Int64(int64(len(content))), ContentType: aws.String(contentType)})
+	if err != nil {
+		return fmt.Errorf("put S3 object: %w", err)
+	}
+	return nil
 }
 
 func (storage *S3ObjectStorage) Signature(ctx context.Context, key string) ([]byte, error) {

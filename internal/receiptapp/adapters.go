@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/rekognition"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/diazzzdev/bflow-serverless/internal/files"
@@ -34,10 +35,19 @@ func (presigner uploadPresigner) PresignUpload(ctx context.Context, key, content
 	return request.URL, err
 }
 
+func (presigner uploadPresigner) PresignDownload(ctx context.Context, key, disposition string, ttl time.Duration) (string, error) {
+	request, err := presigner.adapter.PresignDownloadAttachment(ctx, key, disposition, ttl)
+	return request.URL, err
+}
+
 type fileObjectStore struct{ storage *effects.S3ObjectStorage }
 
 func FileObjectStore(storage *effects.S3ObjectStorage) files.ObjectStore {
 	return fileObjectStore{storage: storage}
+}
+
+func (store fileObjectStore) Put(ctx context.Context, key string, content []byte, contentType string) error {
+	return store.storage.Put(ctx, key, content, contentType)
 }
 
 func (store fileObjectStore) Head(ctx context.Context, key string) (files.ObjectMetadata, bool, error) {
@@ -71,6 +81,21 @@ func ImageModerator(moderator *effects.RekognitionModerator) files.Moderator {
 	return imageModerator{moderator: moderator}
 }
 
+type directReceiptFileUploader struct{ service *files.Service }
+
+// DirectReceiptFileUploader adapts the files service to the receipt upload port.
+func DirectReceiptFileUploader(service *files.Service) receipts.DirectFileUploader {
+	return directReceiptFileUploader{service: service}
+}
+
+func (uploader directReceiptFileUploader) Upload(ctx context.Context, userID string, input receipts.DirectFileInput) (receipts.UploadedFile, error) {
+	file, err := uploader.service.UploadDirect(ctx, userID, input.OriginalFilename, input.ContentType, input.Content)
+	if err != nil {
+		return receipts.UploadedFile{}, err
+	}
+	return receipts.UploadedFile{ID: file.ID, ObjectKey: file.ObjectKey}, nil
+}
+
 func (moderator imageModerator) Moderate(ctx context.Context, key string) error {
 	return moderator.moderator.Moderate(ctx, key)
 }
@@ -99,6 +124,7 @@ func (textract textractAdapter) GetExpenseAnalysis(ctx context.Context, jobID st
 
 func NewReceiptHandler(ctx context.Context, pool runtimeDatabase, beginner pg.Beginner, awsConfig aws.Config, bucket, queueURL string, logger *slog.Logger) (*receipts.Handler, error) {
 	storage := effects.NewS3ObjectStorage(s3.NewFromConfig(awsConfig), bucket)
+	fileService := files.NewService(files.NewRepository(pool), UploadPresigner(effects.NewS3Adapter(effects.NewS3PresignClient(awsConfig), bucket)), FileObjectStore(storage), ImageModerator(effects.NewRekognitionModerator(rekognition.NewFromConfig(awsConfig), bucket)), 15*time.Minute)
 	writer := transactions.NewWriteService(transactions.NewWriteRepository(pool, beginner))
 	notifier, _, err := effects.NewAWSNotificationDispatcher(ctx, awsConfig, transactions.NewWriteNotificationStore(pool), effects.EmailSettings{
 		FrontendURL: os.Getenv("APP_FRONTEND_URL"), LogoURL: os.Getenv("APP_EMAIL_LOGO_URL"), SupportEmail: os.Getenv("SUPPORT_EMAIL"),
@@ -107,6 +133,6 @@ func NewReceiptHandler(ctx context.Context, pool runtimeDatabase, beginner pg.Be
 		return nil, fmt.Errorf("configure transaction notifications: %w", err)
 	}
 	repository := receipts.NewRepository(pool, beginner)
-	service := receipts.NewService(repository, effects.NewSQSReceiptPublisher(sqs.NewFromConfig(awsConfig), queueURL), ReceiptObjectCleaner(storage), NewTransactionCreator(writer))
+	service := receipts.NewService(repository, effects.NewSQSReceiptPublisher(sqs.NewFromConfig(awsConfig), queueURL), ReceiptObjectCleaner(storage), NewTransactionCreator(writer), DirectReceiptFileUploader(fileService))
 	return receipts.NewHandler(service, logger, notifier), nil
 }

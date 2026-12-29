@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -65,9 +66,65 @@ func (service *Service) Presign(ctx context.Context, userID string, input Upload
 		ExpiresAt: service.clock().UTC().Add(service.urlTTL), RequiredHeaders: map[string]string{"Content-Type": contentType}}, nil
 }
 
-func (service *Service) Complete(ctx context.Context, userID, fileID string) (Response, error) {
+// UploadDirect stores an already-complete file and marks it uploaded in the repository.
+func (service *Service) UploadDirect(ctx context.Context, userID, filename, contentType string, content []byte) (File, error) {
+	input := UploadInput{OriginalFilename: filename, ContentType: contentType, SizeBytes: int64(len(content))}
+	if err := validateDirectUpload(input); err != nil {
+		return File{}, err
+	}
+	if !strings.EqualFold(signatureType(content), input.ContentType) {
+		return File{}, httpx.NewAPIError(400, "INVALID_FILE", "File content does not match its declared type.", nil)
+	}
+	fileID, err := newUUID()
+	if err != nil {
+		return File{}, fmt.Errorf("generate stored file id: %w", err)
+	}
+	keyID, err := newUUID()
+	if err != nil {
+		return File{}, fmt.Errorf("generate S3 object key: %w", err)
+	}
+	file := File{ID: fileID, UserID: userID, ObjectKey: "users/" + userID + "/" + keyID + strings.ToLower(filepath.Ext(filename)),
+		OriginalFilename: filename, ContentType: contentType, SizeBytes: int64(len(content)), Status: "UPLOADED", CreatedAt: service.clock().UTC()}
+	if err := service.storage.Put(ctx, file.ObjectKey, content, contentType); err != nil {
+		return File{}, fmt.Errorf("upload direct receipt file: %w", err)
+	}
+	if contentType != "application/pdf" {
+		if err := service.moderator.Moderate(ctx, file.ObjectKey); err != nil {
+			return File{}, service.cleanupDirectUpload(ctx, file.ObjectKey, httpx.NewAPIError(400, "INVALID_FILE", "Uploaded image did not pass moderation.", err))
+		}
+	}
+	created, err := service.repository.CreateUploaded(ctx, file)
+	if err != nil {
+		return File{}, service.cleanupDirectUpload(ctx, file.ObjectKey, err)
+	}
+	return created, nil
+}
+
+func (service *Service) cleanupDirectUpload(ctx context.Context, key string, original error) error {
+	if err := service.storage.Delete(ctx, key); err != nil {
+		return fmt.Errorf("%w (failed to remove rejected direct upload: %v)", original, err)
+	}
+	return original
+}
+
+func validateDirectUpload(input UploadInput) error {
+	if strings.TrimSpace(input.OriginalFilename) == "" || strings.TrimSpace(input.ContentType) == "" || input.SizeBytes <= 0 || input.SizeBytes > maxUploadBytes {
+		return httpx.NewAPIError(400, "INVALID_FILE", "File name, supported content type and size from 1 byte to 10 MiB are required.", nil)
+	}
+	extension := strings.ToLower(filepath.Ext(input.OriginalFilename))
+	if expectedType := allowedTypes[extension]; expectedType == "" || !strings.EqualFold(expectedType, input.ContentType) {
+		return httpx.NewAPIError(400, "INVALID_FILE", "File extension and content type are not supported.", nil)
+	}
+	return nil
+}
+
+// Complete validates the stored object before marking an upload complete.
+func (service *Service) Complete(ctx context.Context, userID, fileID, language string) (Response, error) {
 	file, err := service.repository.FindForUser(ctx, userID, fileID)
 	if err != nil {
+		if errors.Is(err, ErrFileAccessDenied) {
+			return Response{}, fileAccessDenied(language)
+		}
 		return Response{}, err
 	}
 	if file.Status == "UPLOADED" {
@@ -76,38 +133,55 @@ func (service *Service) Complete(ctx context.Context, userID, fileID string) (Re
 	if file.Status != "PENDING" {
 		return Response{}, httpx.NewAPIError(409, "CONFLICT", "File upload is no longer pending.", nil)
 	}
-	metadata, found, err := service.storage.Head(ctx, file.ObjectKey)
-	if err != nil {
-		return Response{}, fmt.Errorf("verify uploaded file in S3: %w", err)
+	if err := service.verifyUploadMetadata(ctx, file); err != nil {
+		return Response{}, err
 	}
-	if !found {
-		_, markErr := service.repository.MarkStatus(ctx, file.ID, "FAILED")
-		if markErr != nil {
-			return Response{}, fmt.Errorf("mark missing file upload failed: %w", markErr)
-		}
-		return Response{}, httpx.NewAPIError(404, "RESOURCE_NOT_FOUND", "Uploaded file was not found in storage.", nil)
-	}
-	if metadata.SizeBytes != file.SizeBytes || metadata.ContentType != file.ContentType || metadata.SizeBytes <= 0 || metadata.SizeBytes > maxUploadBytes {
-		return service.rejectObject(ctx, file, "Uploaded file metadata does not match the request.")
-	}
-	signature, err := service.storage.Signature(ctx, file.ObjectKey)
-	if err != nil {
-		return Response{}, fmt.Errorf("read uploaded file signature: %w", err)
-	}
-	actualType := signatureType(signature)
-	if actualType == "" || actualType != file.ContentType {
-		return service.rejectObject(ctx, file, "Uploaded file content does not match its declared type.")
-	}
-	if actualType != "application/pdf" {
-		if err := service.moderator.Moderate(ctx, file.ObjectKey); err != nil {
-			return service.rejectObject(ctx, file, "Uploaded image did not pass moderation.")
-		}
+	if err := service.verifyUploadContent(ctx, file); err != nil {
+		return Response{}, err
 	}
 	updated, err := service.repository.MarkStatus(ctx, file.ID, "UPLOADED")
 	if err != nil {
 		return Response{}, fmt.Errorf("mark stored file uploaded: %w", err)
 	}
 	return response(updated), nil
+}
+
+func (service *Service) verifyUploadMetadata(ctx context.Context, file File) error {
+	metadata, found, err := service.storage.Head(ctx, file.ObjectKey)
+	if err != nil {
+		return fmt.Errorf("verify uploaded file in S3: %w", err)
+	}
+	if !found {
+		_, markErr := service.repository.MarkStatus(ctx, file.ID, "FAILED")
+		if markErr != nil {
+			return fmt.Errorf("mark missing file upload failed: %w", markErr)
+		}
+		return httpx.NewAPIError(404, "RESOURCE_NOT_FOUND", "Uploaded file was not found in storage.", nil)
+	}
+	if metadata.SizeBytes != file.SizeBytes || metadata.ContentType != file.ContentType || metadata.SizeBytes <= 0 || metadata.SizeBytes > maxUploadBytes {
+		_, err := service.rejectObject(ctx, file, "Uploaded file metadata does not match the request.")
+		return err
+	}
+	return nil
+}
+
+func (service *Service) verifyUploadContent(ctx context.Context, file File) error {
+	signature, err := service.storage.Signature(ctx, file.ObjectKey)
+	if err != nil {
+		return fmt.Errorf("read uploaded file signature: %w", err)
+	}
+	actualType := signatureType(signature)
+	if actualType == "" || actualType != file.ContentType {
+		_, err := service.rejectObject(ctx, file, "Uploaded file content does not match its declared type.")
+		return err
+	}
+	if actualType != "application/pdf" {
+		if err := service.moderator.Moderate(ctx, file.ObjectKey); err != nil {
+			_, rejectErr := service.rejectObject(ctx, file, "Uploaded image did not pass moderation.")
+			return rejectErr
+		}
+	}
+	return nil
 }
 
 func (service *Service) rejectObject(ctx context.Context, file File, message string) (Response, error) {

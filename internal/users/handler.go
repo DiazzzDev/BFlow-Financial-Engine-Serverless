@@ -41,10 +41,18 @@ func (handler *Handler) sync(ctx context.Context, request apigw.Request, identit
 		}
 	}
 	claims := identity.Cognito
-	return handler.service.Sync(ctx, Identity{
+	result, err := handler.service.Sync(ctx, Identity{
 		Subject: claims.Subject, Email: claims.Email, Name: claims.Raw["name"],
 		Picture: claims.Raw["picture"], EmailVerified: claims.Raw["email_verified"] == "true",
 	}, body.IDToken)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return nil, httpx.InternalError("encode authentication sync response", err)
+	}
+	return apigw.RawResponse{StatusCode: http.StatusOK, Body: string(encoded)}, nil
 }
 
 func (handler *Handler) getProfile(ctx context.Context, _ apigw.Request, identity apigw.Identity) (any, error) {

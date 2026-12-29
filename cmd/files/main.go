@@ -48,7 +48,8 @@ func run() error {
 	bucket := os.Getenv("RECEIPT_STORAGE_BUCKET")
 	s3Client := s3.NewFromConfig(awsConfig)
 	storage := effects.NewS3ObjectStorage(s3Client, bucket)
-	service := files.NewService(files.NewRepository(pool), receiptapp.UploadPresigner(effects.NewS3Adapter(s3.NewPresignClient(s3Client), bucket)), receiptapp.FileObjectStore(storage), receiptapp.ImageModerator(effects.NewRekognitionModerator(rekognition.NewFromConfig(awsConfig), bucket)), 15*time.Minute)
+	presignClient := effects.NewS3PresignClient(awsConfig)
+	service := files.NewService(files.NewRepository(pool), receiptapp.UploadPresigner(effects.NewS3Adapter(presignClient, bucket)), receiptapp.FileObjectStore(storage), receiptapp.ImageModerator(effects.NewRekognitionModerator(rekognition.NewFromConfig(awsConfig), bucket)), 15*time.Minute)
 	lambda.Start(files.NewHandler(service, logging.New()).Handle)
 	return nil
 }

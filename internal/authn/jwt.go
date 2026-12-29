@@ -31,13 +31,18 @@ type Verifier struct {
 }
 
 func NewVerifier(region, poolID string, audiences []string) *Verifier {
+	return NewVerifierWithIssuer("https://cognito-idp."+region+".amazonaws.com/"+poolID, audiences)
+}
+
+// NewVerifierWithIssuer builds a JWT verifier with an explicit issuer and audience allowlist.
+func NewVerifierWithIssuer(issuer string, audiences []string) *Verifier {
 	allowed := make(map[string]bool, len(audiences))
 	for _, value := range audiences {
 		if value != "" {
 			allowed[value] = true
 		}
 	}
-	return &Verifier{issuer: "https://cognito-idp." + region + ".amazonaws.com/" + poolID, audiences: allowed, clientIDs: allowed, http: &http.Client{Timeout: 5 * time.Second}, keys: map[string]*rsa.PublicKey{}}
+	return &Verifier{issuer: strings.TrimRight(issuer, "/"), audiences: allowed, clientIDs: allowed, http: &http.Client{Timeout: 5 * time.Second}, keys: map[string]*rsa.PublicKey{}}
 }
 
 func (v *Verifier) Verify(ctx context.Context, raw, tokenUse string) (Claims, error) {

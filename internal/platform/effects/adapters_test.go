@@ -46,6 +46,20 @@ func TestS3AdapterSignsUploadAndDownload(t *testing.T) {
 	}
 }
 
+func TestS3AdapterPresignsDownloadWithAttachmentDisposition(t *testing.T) {
+	expiry := 15 * time.Minute
+	client := &fakeS3Presigner{}
+	adapter := NewS3Adapter(client, "private-bucket")
+	disposition := `attachment; filename="receipt.pdf"`
+	request, err := adapter.PresignDownloadAttachment(context.Background(), "users/1/receipt.pdf", disposition, expiry)
+	if err != nil || request.Method != "GET" || client.getExpiry != expiry {
+		t.Fatalf("request=%+v expiry=%s error=%v", request, client.getExpiry, err)
+	}
+	if aws.ToString(client.get.ResponseContentDisposition) != disposition {
+		t.Fatalf("content disposition = %q, want %q", aws.ToString(client.get.ResponseContentDisposition), disposition)
+	}
+}
+
 func TestCognitoAdapterMirrorsAdminRules(t *testing.T) {
 	client := &fakeCognitoClient{deleteErr: &types.UserNotFoundException{}, status: types.UserStatusTypeExternalProvider}
 	adapter := NewCognitoAdapter(client, "pool-id")

@@ -16,6 +16,16 @@ type UploadResponse struct {
 	RequiredHeaders map[string]string `json:"requiredHeaders"`
 }
 
+// DownloadResponse describes the temporary attachment URL returned to a file owner.
+type DownloadResponse struct {
+	FileID           string    `json:"fileId"`
+	DownloadURL      string    `json:"downloadUrl"`
+	OriginalFilename string    `json:"originalFilename"`
+	ContentType      string    `json:"contentType"`
+	SizeBytes        int64     `json:"sizeBytes"`
+	ExpiresAt        time.Time `json:"expiresAt"`
+}
+
 type File struct {
 	ID               string
 	UserID           string

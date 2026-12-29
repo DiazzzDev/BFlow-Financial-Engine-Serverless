@@ -33,6 +33,7 @@ const (
 	WalletMembers          ReadOperation = "wallets.members"
 	TransactionsGlobal     ReadOperation = "transactions.global"
 	TransactionsWallet     ReadOperation = "transactions.wallet"
+	TransfersHistory       ReadOperation = "transfers.history"
 	BudgetsList            ReadOperation = "budgets.list"
 	BudgetDetail           ReadOperation = "budgets.detail"
 	BudgetsWallet          ReadOperation = "budgets.wallet"
@@ -48,7 +49,7 @@ func RequiresActiveAccount(operation ReadOperation) bool {
 	case DashboardBalance, DashboardAverages, DashboardRecent,
 		DashboardBudgetsHealth, WalletList, WalletDetail, WalletInfo,
 		WalletExpenses, WalletIncomes, WalletMembers, TransactionsGlobal,
-		TransactionsWallet, BudgetsList, BudgetDetail, BudgetsWallet,
+		TransactionsWallet, TransfersHistory, BudgetsList, BudgetDetail, BudgetsWallet,
 		BudgetStatus, BudgetWalletSummary:
 		return true
 	default:

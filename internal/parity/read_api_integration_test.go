@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os"
 	"reflect"
 	"sort"
@@ -14,12 +15,19 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 	"github.com/diazzzdev/bflow-serverless/internal/budgets"
 	"github.com/diazzzdev/bflow-serverless/internal/categories"
 	"github.com/diazzzdev/bflow-serverless/internal/dashboard"
+	"github.com/diazzzdev/bflow-serverless/internal/files"
 	"github.com/diazzzdev/bflow-serverless/internal/notifications"
+	"github.com/diazzzdev/bflow-serverless/internal/plans"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"github.com/diazzzdev/bflow-serverless/internal/transactions"
+	"github.com/diazzzdev/bflow-serverless/internal/transfers"
 	"github.com/diazzzdev/bflow-serverless/internal/wallets"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -56,11 +64,20 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		path         string
 		query        string
 		transactions bool
+		transfers    bool
+		plans        bool
+		files        bool
 		budgets      bool
 		dashboard    bool
 		subject      string
 	}{
 		{name: "categories", path: "/api/v1/categories", subject: "parity-owner"},
+		{name: "plan list", path: "/api/v1/plans", plans: true, subject: "parity-owner"},
+		{name: "plan detail", path: "/api/v1/plans/00000000-0000-4000-8000-000000001101", plans: true, subject: "parity-owner"},
+		{name: "transfer list", path: "/api/v1/tranfers", query: "page=0&size=20", transfers: true, subject: "parity-owner"},
+		{name: "transfer wallet list", path: "/api/v1/tranfers/wallet/00000000-0000-4000-8000-000000000201", query: "page=0&size=20", transfers: true, subject: "parity-owner"},
+		{name: "transfer wallet list hides other users", path: "/api/v1/tranfers/wallet/00000000-0000-4000-8000-000000000201", query: "page=0&size=20", transfers: true, subject: "parity-outsider"},
+		{name: "stored file download", path: "/api/v1/files/00000000-0000-4000-8000-000000001199/download", files: true, subject: "parity-owner"},
 		{name: "dashboard balance", path: "/api/v1/dashboard/balance", dashboard: true, subject: "parity-owner"},
 		{name: "dashboard balance wallet filter", path: "/api/v1/dashboard/balance", query: "walletId=00000000-0000-4000-8000-000000000201", dashboard: true, subject: "parity-owner"},
 		{name: "dashboard averages", path: "/api/v1/dashboard/averages", dashboard: true, subject: "parity-owner"},
@@ -154,6 +171,32 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				service := notifications.NewService(repository, resolveUser)
 				handler := notifications.NewHandler(service, nil)
 				goResponse, err = handler.Handle(context.Background(), request)
+			} else if test.plans {
+				repository := plans.NewRepository(pool)
+				service := plans.NewService(repository)
+				handler := plans.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else if test.transfers {
+				repository := transfers.NewReadRepository(pool)
+				resolveUser := func(ctx context.Context, subject string) (string, error) {
+					return authz.ResolveUserID(ctx, pool, subject, authz.TransfersHistory)
+				}
+				service := transfers.NewReadService(repository, resolveUser)
+				handler := transfers.NewReadHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
+			} else if test.files {
+				awsConfig := aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("local-only", "local-only", "")}
+				presignClient := effects.NewS3PresignClient(awsConfig)
+				if endpoint := os.Getenv("PARITY_S3_ENDPOINT"); endpoint != "" {
+					client := s3.NewFromConfig(awsConfig, func(options *s3.Options) {
+						options.BaseEndpoint = aws.String(endpoint)
+					})
+					presignClient = s3.NewPresignClient(client)
+				}
+				presigner := effects.NewS3Adapter(presignClient, "bflow-parity-unused")
+				service := files.NewService(files.NewRepository(pool), parityFilePresigner{adapter: presigner}, nil, nil, 15*time.Minute)
+				handler := files.NewHandler(service, nil)
+				goResponse, err = handler.Handle(context.Background(), request)
 			} else if test.transactions {
 				repository := transactions.NewRepository(pool)
 				resolveUser := func(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {
@@ -217,6 +260,16 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 			}
 			delete(monolithJSON, "timestamp")
 			delete(goJSON, "timestamp")
+			if test.files {
+				monolithExpiry, monolithURL := normalizeDownloadResponse(t, monolithJSON)
+				goExpiry, goURL := normalizeDownloadResponse(t, goJSON)
+				if monolithURL.Scheme != goURL.Scheme || monolithURL.Host != goURL.Host || monolithURL.EscapedPath() != goURL.EscapedPath() {
+					t.Fatalf("presigned S3 target differs: monolith=%s Go=%s", monolithURL.Redacted(), goURL.Redacted())
+				}
+				if difference := monolithExpiry.Sub(goExpiry); difference < -3*time.Second || difference > 3*time.Second {
+					t.Fatalf("presigned URL expiry differs: monolith=%s Go=%s", monolithExpiry, goExpiry)
+				}
+			}
 			if strings.HasPrefix(test.path, "/api/v1/budgets/wallet/") && !strings.HasSuffix(test.path, "/summary") {
 				normalizeUnorderedBudgetRows(monolithJSON)
 				normalizeUnorderedBudgetRows(goJSON)
@@ -228,6 +281,48 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 			}
 		})
 	}
+}
+
+type parityFilePresigner struct{ adapter *effects.S3Adapter }
+
+func (presigner parityFilePresigner) PresignUpload(ctx context.Context, key, contentType string, ttl time.Duration) (string, error) {
+	request, err := presigner.adapter.PresignUpload(ctx, key, contentType, ttl)
+	return request.URL, err
+}
+
+func (presigner parityFilePresigner) PresignDownload(ctx context.Context, key, disposition string, ttl time.Duration) (string, error) {
+	request, err := presigner.adapter.PresignDownloadAttachment(ctx, key, disposition, ttl)
+	return request.URL, err
+}
+
+func normalizeDownloadResponse(t *testing.T, response map[string]any) (time.Time, *url.URL) {
+	t.Helper()
+	data, ok := response["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("download response has no data object: %#v", response)
+	}
+	value, ok := data["downloadUrl"].(string)
+	if !ok {
+		t.Fatalf("download response has no URL: %#v", data)
+	}
+	parsed, err := url.Parse(value)
+	if err != nil {
+		t.Fatalf("parse presigned download URL: %v", err)
+	}
+	query := parsed.Query()
+	if query.Get("response-content-disposition") != `attachment; filename="Parity Receipt _Q-A_.pdf"` {
+		t.Fatalf("download URL has unexpected content disposition: %q", query.Get("response-content-disposition"))
+	}
+	if query.Get("X-Amz-Expires") != "900" {
+		t.Fatalf("download URL has unexpected expiration: %q", query.Get("X-Amz-Expires"))
+	}
+	expiresAt, err := time.Parse(time.RFC3339Nano, data["expiresAt"].(string))
+	if err != nil {
+		t.Fatalf("parse download expiration: %v", err)
+	}
+	delete(data, "downloadUrl")
+	delete(data, "expiresAt")
+	return expiresAt, parsed
 }
 
 func normalizeUnorderedBudgetRows(response map[string]any) {
@@ -246,11 +341,27 @@ func readAPIRouteMetadata(path string) (string, map[string]string) {
 	switch path {
 	case "/api/v1/categories":
 		return "GET /api/v1/categories", nil
+	case "/api/v1/plans":
+		return "GET /api/v1/plans", nil
+	case "/api/v1/tranfers":
+		return "GET /api/v1/tranfers", nil
 	case "/api/v1/dashboard/balance", "/api/v1/dashboard/averages",
 		"/api/v1/dashboard/recent-activity", "/api/v1/dashboard/budgets-health",
 		"/api/v1/wallets", "/api/v1/transactions", "/api/v1/budgets",
 		"/api/v1/notifications", "/api/v1/notifications/unread-count":
 		return "GET " + path, nil
+	}
+	if strings.HasPrefix(path, "/api/v1/plans/") {
+		id := strings.TrimPrefix(path, "/api/v1/plans/")
+		return "GET /api/v1/plans/{id}", map[string]string{"id": id}
+	}
+	if strings.HasPrefix(path, "/api/v1/files/") && strings.HasSuffix(path, "/download") {
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/v1/files/"), "/download")
+		return "GET /api/v1/files/{id}/download", map[string]string{"id": id}
+	}
+	if strings.HasPrefix(path, "/api/v1/tranfers/wallet/") {
+		id := strings.TrimPrefix(path, "/api/v1/tranfers/wallet/")
+		return "GET /api/v1/tranfers/wallet/{walletId}", map[string]string{"walletId": id}
 	}
 
 	if strings.HasPrefix(path, "/api/v1/wallets/") && strings.HasSuffix(path, "/transactions") {
