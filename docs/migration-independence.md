@@ -8,10 +8,13 @@ tarea ECS activa. Tener un paquete Go o recursos Terraform no demuestra por sí
 solo que el flujo esté completo: los servicios AWS/Supabase en producción y el
 cutover aún no se han verificado.
 
-La matriz describe el checkout serverless actual. Los documentos históricos de
-alcances y `docs/v2-endpoint-map.json` se crearon antes de slices recientes de
-usuarios, auth-session, legal/contact y OCR; sus conteos no son una medida fiable
-del estado actual hasta reconciliar operación por operación.
+La matriz describe el checkout serverless actual. `docs/v2-endpoint-map.json`
+se reconcilió durante Q18 y se actualizó para account deletion durante Q26:
+registra 101 operaciones lógicas (68 implementadas y 33 pendientes). Las tablas
+HTTP de `docs/alcance4-inventario.md` conservan el snapshot histórico Q19; para
+estado HTTP usa el mapa v2 y para jobs usa las tablas actualizadas de ese
+inventario. Estos conteos describen cobertura en código, no despliegue ni
+verificación de integraciones en producción.
 
 ## Módulos pendientes para independencia
 
