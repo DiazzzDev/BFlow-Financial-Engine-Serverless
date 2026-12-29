@@ -38,6 +38,10 @@ jobs:
           INFRASTRUCTURE_RESULT: ${{ needs.infrastructure.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
         run: |
-          test "$GO_RESULT" = success
-          test "$INFRASTRUCTURE_RESULT" = success
-          test "$SECURITY_RESULT" = success
+          echo "Go quality: $GO_RESULT"
+          echo "Infrastructure: $INFRASTRUCTURE_RESULT"
+          echo "Security: $SECURITY_RESULT"
+          if [[ "$GO_RESULT" != success || "$INFRASTRUCTURE_RESULT" != success || "$SECURITY_RESULT" != success ]]; then
+            echo "::error::Required CI group failed; see its job logs above."
+            exit 1
+          fi
