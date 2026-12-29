@@ -3,10 +3,11 @@ package categories
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"

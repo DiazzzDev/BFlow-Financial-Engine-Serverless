@@ -2,10 +2,11 @@ package apigw
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"

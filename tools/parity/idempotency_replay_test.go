@@ -2,12 +2,13 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/jackc/pgx/v5/pgxpool"

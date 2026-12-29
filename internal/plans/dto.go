@@ -1,6 +1,6 @@
 package plans
 
-import "encoding/json"
+import json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 // Plan is the stored plan data used to build the public response.
 type Plan struct {

@@ -2,10 +2,11 @@ package gmail
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"testing"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 type duplicateAutoSyncRepository struct{ Repository }

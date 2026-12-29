@@ -1,11 +1,12 @@
 package paging
 
 import (
-	"encoding/json"
 	"net/url"
 	"reflect"
 	"strings"
 	"testing"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestParseRequestDefaultsAndSort(t *testing.T) {

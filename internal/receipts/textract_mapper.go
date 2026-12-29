@@ -1,13 +1,14 @@
 package receipts
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
 	"sort"
 	"strings"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func mapFields(fields []ExpenseField) (Extraction, error) {

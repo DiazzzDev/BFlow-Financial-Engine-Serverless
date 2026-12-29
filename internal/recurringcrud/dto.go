@@ -1,8 +1,9 @@
 package recurringcrud
 
 import (
-	"encoding/json"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 )

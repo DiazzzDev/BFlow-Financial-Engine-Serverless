@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rsa"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 var ErrDeviceUnregistered = errors.New("FCM device is unregistered")

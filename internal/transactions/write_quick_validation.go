@@ -2,9 +2,10 @@ package transactions
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"math/big"
 	"strings"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
@@ -24,7 +25,6 @@ func decodeQuickWriteBody(body string, encoded bool, headers map[string]string) 
 	}
 	var value quickWriteBody
 	decoder := json.NewDecoder(strings.NewReader(body))
-	decoder.UseNumber()
 	if err := decoder.Decode(&value); err != nil {
 		return QuickWriteInput{}, invalidWriteBody(err)
 	}

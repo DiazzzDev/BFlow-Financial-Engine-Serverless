@@ -1,13 +1,14 @@
 package httpx
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestJSONPreservesEnvelopeFieldsAndHeaders(t *testing.T) {

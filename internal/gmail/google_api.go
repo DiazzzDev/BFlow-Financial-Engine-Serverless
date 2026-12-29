@@ -3,13 +3,14 @@ package gmail
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 const gmailAPIEndpoint = "https://gmail.googleapis.com/gmail/v1/users/me"

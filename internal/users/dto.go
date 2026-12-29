@@ -2,8 +2,9 @@ package users
 
 import (
 	"context"
-	"encoding/json"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 type Identity struct {

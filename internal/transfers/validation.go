@@ -2,11 +2,12 @@ package transfers
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"math/big"
 	"regexp"
 	"strings"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
@@ -44,7 +45,6 @@ func decode(body string, encoded bool, headers map[string]string) (TransferInput
 	}
 	var value transferBody
 	decoder := json.NewDecoder(strings.NewReader(body))
-	decoder.UseNumber()
 	if err := decoder.Decode(&value); err != nil {
 		return TransferInput{}, invalidBody(err)
 	}

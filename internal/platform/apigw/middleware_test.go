@@ -85,6 +85,8 @@ func TestValidUUID(t *testing.T) {
 	}{
 		{value: "00000000-0000-4000-8000-000000000001", want: true},
 		{value: "FFFFFFFF-FFFF-4FFF-8FFF-FFFFFFFFFFFF", want: true},
+		{value: "{00000000-0000-4000-8000-000000000001}"},
+		{value: "00000000000040008000000000000001"},
 		{value: "00000000-0000-4000-8000-00000000000g"},
 		{value: "not-a-uuid"},
 	} {

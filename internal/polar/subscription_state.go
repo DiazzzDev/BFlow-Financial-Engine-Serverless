@@ -1,8 +1,9 @@
 package polar
 
 import (
-	"encoding/json"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func applySubscription(current *subscription, eventType string, data map[string]json.RawMessage, eventAt, now time.Time) {

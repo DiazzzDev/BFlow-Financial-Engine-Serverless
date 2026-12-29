@@ -1,10 +1,11 @@
 package money
 
 import (
-	"encoding/json"
 	"errors"
 	"math/big"
 	"testing"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestRoundTieModesAndSigns(t *testing.T) {

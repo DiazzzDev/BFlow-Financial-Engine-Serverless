@@ -3,12 +3,13 @@
 package parity
 
 import (
-	"encoding/json"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestLocalMonolithAcceptsSyntheticAccessToken(t *testing.T) {

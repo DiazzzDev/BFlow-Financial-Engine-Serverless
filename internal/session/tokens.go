@@ -2,9 +2,10 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/diazzzdev/bflow-serverless/internal/authn"
 )

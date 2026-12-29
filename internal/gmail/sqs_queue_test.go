@@ -2,8 +2,9 @@ package gmail
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 )

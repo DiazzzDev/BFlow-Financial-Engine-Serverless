@@ -2,9 +2,10 @@ package timex
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 type InstantTime time.Time

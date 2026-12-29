@@ -2,9 +2,10 @@ package money
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"strconv"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 type Decimal string

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"uuid"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/claims"
 )
@@ -123,16 +125,9 @@ func RequireWalletMember(check WalletMembershipChecker) Middleware {
 }
 
 func ValidUUID(value string) bool {
-	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' {
+	if len(value) != 36 {
 		return false
 	}
-	for index, char := range value {
-		if index == 8 || index == 13 || index == 18 || index == 23 {
-			continue
-		}
-		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f') || (char >= 'A' && char <= 'F')) {
-			return false
-		}
-	}
-	return true
+	parsed, err := uuid.Parse(value)
+	return err == nil && parsed.String() == strings.ToLower(value)
 }

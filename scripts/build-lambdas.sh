@@ -14,7 +14,7 @@ for command_dir in "$repo_root"/cmd/*; do
   echo "Building cmd/$name for linux/arm64"
   (
     cd "$repo_root"
-    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$temp_dir/bootstrap" "./cmd/$name"
+    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -trimpath -ldflags='-s -w' -o "$temp_dir/bootstrap" "./cmd/$name"
   )
   (
     cd "$temp_dir"

@@ -1,8 +1,9 @@
 package receipts
 
 import (
-	"encoding/json"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 type Status string

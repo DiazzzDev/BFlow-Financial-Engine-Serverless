@@ -1,9 +1,10 @@
 package polar
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestTrialActivationAndRevocationMatchSubscriptionTransitions(t *testing.T) {

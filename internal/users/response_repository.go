@@ -2,8 +2,9 @@ package users
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/jackc/pgx/v5"
 )

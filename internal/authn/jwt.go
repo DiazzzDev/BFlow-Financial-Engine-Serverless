@@ -6,7 +6,6 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -14,11 +13,20 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 type Claims map[string]any
 type keySet struct {
-	Keys []struct{ Kty, Kid, Use, Alg, N, E string } `json:"keys"`
+	Keys []struct {
+		Kty string `json:"kty"`
+		Kid string `json:"kid"`
+		Use string `json:"use"`
+		Alg string `json:"alg"`
+		N   string `json:"n"`
+		E   string `json:"e"`
+	} `json:"keys"`
 }
 type Verifier struct {
 	issuer    string
@@ -55,7 +63,10 @@ func (v *Verifier) Verify(ctx context.Context, raw, tokenUse string) (Claims, er
 	if err != nil {
 		return nil, err
 	}
-	var header struct{ Alg, Kid string }
+	var header struct {
+		Alg string `json:"alg"`
+		Kid string `json:"kid"`
+	}
 	if json.Unmarshal(headerBytes, &header) != nil || header.Alg != "RS256" || header.Kid == "" {
 		return nil, errors.New("unsupported JWT header")
 	}

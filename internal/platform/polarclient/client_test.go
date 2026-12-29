@@ -2,10 +2,11 @@ package polarclient
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestCreateCheckoutUsesPolarContract(t *testing.T) {

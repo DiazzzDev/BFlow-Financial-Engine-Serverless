@@ -1,9 +1,10 @@
 package polar
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )

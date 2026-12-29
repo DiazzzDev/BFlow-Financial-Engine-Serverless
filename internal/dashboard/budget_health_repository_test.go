@@ -1,9 +1,10 @@
 package dashboard
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 func TestBudgetHealthQueryCarriesClippedPeriodWithoutManySQLParameters(t *testing.T) {

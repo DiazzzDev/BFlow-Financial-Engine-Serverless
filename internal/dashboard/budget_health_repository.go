@@ -2,8 +2,9 @@ package dashboard
 
 import (
 	"context"
-	"encoding/json"
 	"time"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 	"github.com/jackc/pgx/v5/pgtype"

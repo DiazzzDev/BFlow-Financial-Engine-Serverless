@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +12,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strings"
+
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
@@ -142,7 +143,6 @@ func decodeReceiptJSON(request apigw.Request, target any) error {
 		return httpx.NewAPIError(415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json.", nil)
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(body)))
-	decoder.UseNumber()
 	if err := decoder.Decode(target); err != nil {
 		return httpx.NewAPIError(400, "BAD_REQUEST", "Request body is not valid JSON.", err)
 	}

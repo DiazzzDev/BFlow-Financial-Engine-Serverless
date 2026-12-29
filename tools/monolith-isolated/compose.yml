@@ -388,7 +388,7 @@ services:
       - isolated
 
   parity-test:
-    image: golang:1.26
+    image: golang:1.27.5
     profiles: ["parity"]
     working_dir: /serverless
     volumes:
@@ -434,7 +434,7 @@ services:
       - isolated
 
   go-module-loader:
-    image: golang:1.26
+    image: golang:1.27.5
     profiles: ["parity", "joblock"]
     working_dir: /serverless
     volumes:
@@ -492,7 +492,7 @@ services:
       - isolated
 
   joblock-parity:
-    image: golang:1.26
+    image: golang:1.27.5
     profiles: ["joblock"]
     working_dir: /serverless
     volumes:
