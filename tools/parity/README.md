@@ -23,6 +23,7 @@ The Compose test service runs `go test -count=1 -v ./...`. PostgreSQL
 idempotency tests require `PARITY_WRITE_DATABASE_URL` and exercise key-save
 rollback, single execution under concurrent replay, and the persisted key/hash/
 TTL/status/body contract. Domain write cases live beside the harness under
-`tools/parity` and use the source-backed endpoint cases in
-`docs/alcance3-inventario.md`. A slice remains unverified until its cases
+`tools/parity`; the current operation inventory is
+`docs/alcance4-inventario.md` and the live status map is
+`docs/v2-endpoint-map.json`. A slice remains unverified until its cases
 execute and pass in this profile.

@@ -1,6 +1,6 @@
 # Brief permanente de bflow-serverless
 
-Léelo COMPLETO al empezar cada sesión, junto con docs/WIP-NOTES.md (si existe), docs/refactor-plan.md y docs/refactor-findings.md. Tu contexto se puede cortar en cualquier momento: este archivo y el historial de git son tu memoria. Este archivo manda sobre cualquier versión corta anterior.
+Léelo COMPLETO al empezar cada sesión, junto con docs/WIP-NOTES.md y docs/refactor-findings.md si existen. El plan estructural anterior se retiró al terminar esa fase; sigue las reglas de arquitectura de este brief. Tu contexto se puede cortar en cualquier momento: este archivo y el historial de git son tu memoria. Este archivo manda sobre cualquier versión corta anterior.
 
 ## Objetivo
 Migrar TODO el producto del monolito ECS a Go/serverless, verificar en produccion que se ve igual y apagar ECS. Ningun endpoint ni job queda residiendo en el monolito. Todas las operaciones tienen ruta canonica `/api/v2/*`; rutas v1 compatibles se enrutan a los mismos handlers durante la migracion. El frontend habilita cada operacion v2 mediante su feature flag individual.
@@ -58,7 +58,7 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 3. Cero secretos en código, logs o docs.
 4. Una divergencia frente al monolito que no esté listada en "Decisiones tomadas" se anota y se pregunta.
 
-## Cola de trabajo (empieza siempre por el primer item sin marcar)
+## Historial cerrado (Q1-Q20)
 - [x] Q1. Transactions commiteado, gofmt/vet/tests verdes.
 - [x] Q2. Paridad aislada: lectura 32/32.
 - [x] Q3. Budgets extraido y periodos corregidos; 9/19 vectores de calculo cambian, 0/32 paridad.
@@ -80,6 +80,13 @@ internal/platform/{apigw,httpx,i18n,money,paging,timex,pg,logging,secrets}: sin 
 - [x] Q18. `platform/apigw` comparte handlers v1/v2; Terraform duplica rutas implementadas; transfer v2 `/api/v2/transfers` y alias v1 con errata; ADR de cookie Path y tres Cognito audiences por nombres de variables. El mapa actual tiene 101 operaciones: 68 implementadas y 33 pendientes. Stage/AWS NO VERIFICADO.
 - [x] Q19. `docs/alcance4-inventario.md`: snapshot original de 62 operaciones y 12 jobs pendientes, con tablas, efectos, esfuerzo/riesgo y orden recomendado auditados en Java. Ese conteo era el corte de Q19, no el estado actual.
 - [x] Q20. Puertos/adapters/fakes SES (plantillas), FCM, S3 presigned y Cognito admin; retrofit de avisos en gastos normales, cambios/quick-expense y gasto recurrente. Paridad aislada de error SES 1/1; SES/FCM/S3/Cognito reales **NO VERIFICADO**. Income/quick-income y CRUD de budgets no tienen esos avisos en el monolito. DETENERSE y reportar.
+
+## Cola activa (empieza siempre por el primer item sin marcar)
+- [x] S. Correcciones Semgrep ya verificadas contra el repo, sin cambios repetidos: `docker run --rm -v <repo>:/src:ro -w /src semgrep/semgrep:1.184.0 semgrep scan --config auto --severity ERROR --error` inspeccionó 372 archivos tracked, ejecutó 237 reglas y reportó 0 hallazgos bloqueantes. Las excepciones Terraform siguen explicadas por recurso en `docs/security-exceptions.md`.
+- [x] C. Limpieza del repo: se retiraron los inventarios y planes estructurales obsoletos (`docs/alcance3-inventario.md`, `docs/refactor-baseline.md`, `docs/refactor-plan.md`), se actualizaron las referencias activas a `alcance4` y se quitó la instrucción que apuntaba al plan eliminado. No modificar `.github/modernize`.
+- [ ] D. Devcontainer: imagen Go de la misma versión menor verificada con `docker manifest inspect`; Terraform y golangci-lint deben seguir `go.mod`, `go-quality.yml` y `terraform/versions.tf`. README sin credenciales ni mounts de AWS.
+- [x] J. Modelo de jobs: ADR-0011, límites J2 y lock ShedLock probados; commits `2ff3042`, `113dc96` y `fb37108`. Verificación bidireccional aislada para `recurringTransactions` e `idempotencyCleanup`; schedules EventBridge `DISABLED`.
+- [x] M. Migraciones existentes verificadas: `db/migrations/V1`–`V46`, workflow de validación/repetición en PostgreSQL 16 y control de grants están en `docs/database-migrations.md` y `.github/workflows/database-migrations.yml`. No ejecutar migraciones remotas; el handoff de producción sigue NO VERIFICADO. Los identificadores M1–M7 no están definidos aquí.
 - [ ] Q21. Parcial: `GET /api/v2/legal/{documentType}` está implementado; el mapa mantiene 16 GET pendientes, incluidos planes, recurrencia, transferencias, usuarios, Gmail y descargas. Falta implementar y ejecutar paridad.
 - [ ] Q22. Parcial: auth-session tiene 4/5 operaciones implementadas; users tiene 2 implementadas y 5 pendientes (incluye los dos endpoints de borrado/cancelación reservados para Q26); Legal 1/1, Contact 1/1 e invitaciones wallet 11/11 implementadas según el mapa. Falta cerrar las rutas pendientes y aportar evidencia de paridad; SES/FCM reales NO VERIFICADO.
 - [ ] Q23. Pendiente: las 5 operaciones de suscripción siguen pendientes; webhook Polar figura implementado. Wompi está retirado de alcance. Faltan transiciones, jobs de renovación y paridad. DETENERSE y reportar.
@@ -106,6 +113,6 @@ Salida literal de `gofmt -l .`, `go vet ./...` y `go test -count=1 ./...`; parid
 
 El inventario registra 14 jobs: 4 implementados (limpieza de idempotencia, worker recurrente y workers OCR de solicitud/resultado) y 10 pendientes. El commit `6f0c925` completa el código de OCR y sus mappings de infraestructura; su ejecución en AWS no está verificada. Schedule recurrente e idempotency siguen DISABLED. Implementación en el mapa no implica paridad ni entrega externa verificada.
 
-En `git log`, `6f0c925` es HEAD; los hitos anteriores relevantes son Q20 `5da0f52`, Q19 `0051404` y Q18 `ace95d8`. No hay commits Q21/Q22. Los estados implementados de auth/session, users, legal/contact e invitaciones aparecen en el mapa y su código está presente en el árbol de trabajo, pero varias de esas rutas/paquetes están sin commitear; por eso Q21/Q22 siguen abiertos y no se declara paridad.
+Estado cotejado con el repo: HEAD `fb37108` contiene los tres commits J posteriores a `origin/develop` (`8015bdb`). Q21/Q22 siguen abiertos y no se declara paridad completa; el endpoint map y el código actual son la fuente para los conteos. Los borrados locales que aparecían en `git status` se incorporan al bloque C, sin tocar otros cambios del usuario.
 
 Los identificadores H0–H7 y M1–M7 no tienen definición ni estado asignable en este repo. La cola vigente usa Q1–Q28 y el mapa enumera operaciones HTTP; falta la fuente que relacione H/M con entregables concretos.

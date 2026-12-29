@@ -108,8 +108,8 @@ resource "aws_lambda_function" "recurring" { # nosemgrep: terraform.aws.security
       APP_FRONTEND_URL                        = var.email_frontend_url
       APP_EMAIL_LOGO_URL                      = var.email_logo_url
       SUPPORT_EMAIL                           = var.support_email
-      RECURRING_MAX_PER_INVOCATION             = "500"
-      RECURRING_DEADLINE_MARGIN                = "10s"
+      RECURRING_MAX_PER_INVOCATION            = "500"
+      RECURRING_DEADLINE_MARGIN               = "10s"
     }
   }
 
