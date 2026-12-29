@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/goroutineleak"
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/transfers"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -50,6 +51,7 @@ func TestTransferIdempotencyReplayAndConflict(t *testing.T) {
 }
 
 func TestConcurrentTransferRequestsWithSameKeyWriteOnce(t *testing.T) {
+	defer goroutineleak.Track(t)()
 	ctx, db, handler, token, key, body := setupIdempotentTransfer(t)
 	var group sync.WaitGroup
 	responses := make(chan transferHTTPResult, 2)

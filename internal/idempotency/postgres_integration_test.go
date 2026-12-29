@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diazzzdev/bflow-serverless/internal/goroutineleak"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -64,6 +65,7 @@ func assertSaveFailureRollsBack(t *testing.T, ctx context.Context, pool, admin *
 
 func assertConcurrentReplay(t *testing.T, ctx context.Context, pool, admin *pgxpool.Pool) {
 	t.Helper()
+	defer goroutineleak.Track(t)()
 	caseName := integrationCaseName("concurrent")
 	request := integrationRequest(caseName)
 	request.Key = " opaque/" + caseName + " "

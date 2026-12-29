@@ -41,3 +41,27 @@ The SIMD packages remain experimental and have no measured hot path here.
 Generic methods and the UUID/JSON standard packages were adopted because they
 remove local boilerplate or support stricter parsing without adding a runtime
 dependency.
+
+## Formatting, lint, and concurrency follow-up
+
+The git history has no separate gofmt or `go fix` commit. The Go 1.27.5
+adoption is the existing large commit `27b5be0`; it includes mechanical
+`jsonx` import rewrites, formatting/import grouping, standard UUID parsing,
+and serialization compatibility tests. History remains unchanged. The
+repository does not record a `go fix` run.
+
+The old 75, 67, and 65 line reports referred to functions in
+`wallet_invitation_email.go`, `authn/jwt.go`, and `apigw/dispatcher.go`.
+`golangci.yml` configures `funlen` at 60 lines, but the workflow asks the
+golangci action to report only new issues. Those functions were part of the
+pre-existing baseline and therefore were hidden. The separate source size
+script warns above 250 lines and fails above 300; it does not enforce a 60
+line function limit. The selected functions have now been split into helpers,
+and `internal/archtest` tests their 60 line limit.
+
+Concurrency tests use `pprof.Lookup("goroutineleak")` after `runtime.GC` and a
+settling interval. The checks cover cross-wallet transfers, concurrent
+recurring worker invocations, the batched effects dispatcher, concurrent
+idempotency replay, and concurrent Polar webhook delivery. The profile finds
+goroutines that remain blocked after the test settles; it does not prove the
+absence of every possible leak.

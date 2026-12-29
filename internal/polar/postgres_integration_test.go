@@ -6,14 +6,17 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/diazzzdev/bflow-serverless/internal/goroutineleak"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestPolarDuplicateEventIsAppliedOncePostgres(t *testing.T) {
+	defer goroutineleak.Track(t)()
 	connectionString := os.Getenv("TEST_DATABASE_URL")
 	if connectionString == "" {
 		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
@@ -73,14 +76,33 @@ func TestPolarDuplicateEventIsAppliedOncePostgres(t *testing.T) {
 	}
 
 	body := fmt.Sprintf(`{"type":"subscription.active","data":{"id":"polar-sub-1","status":"active","metadata":{"userId":%q}}}`, userID)
-	service := NewService(NewRepository(pool), nil)
-	duplicate, err := service.Process(ctx, body, "evt_duplicate")
-	if err != nil || duplicate {
-		t.Fatalf("first event: duplicate=%v error=%v", duplicate, err)
+	handler := NewHandler(NewService(NewRepository(pool), nil), "local-test-secret", nil)
+	timestamp := fmtTimestamp(time.Now())
+	signature := sign(body, "evt_duplicate", timestamp, "local-test-secret")
+	request := functionURLRequest(body, "evt_duplicate", timestamp, signature)
+	type webhookResult struct {
+		status int
+		err    error
 	}
-	duplicate, err = service.Process(ctx, `{"type":"subscription.active","data":{}}`, "evt_duplicate")
-	if err != nil || !duplicate {
-		t.Fatalf("second event: duplicate=%v error=%v", duplicate, err)
+	results := make(chan webhookResult, 2)
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	for range 2 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			<-start
+			response, err := handler.Handle(ctx, request)
+			results <- webhookResult{status: response.StatusCode, err: err}
+		}()
+	}
+	close(start)
+	group.Wait()
+	close(results)
+	for result := range results {
+		if result.err != nil || result.status != 200 {
+			t.Fatalf("concurrent webhook status=%d error=%v, want 200", result.status, result.err)
+		}
 	}
 
 	var eventCount int

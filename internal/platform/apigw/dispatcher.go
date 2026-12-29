@@ -48,17 +48,12 @@ type Dispatcher struct {
 func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	request := Normalize(event)
 	route, exists := dispatcher.Routes[request.RouteKey]
-	if (!exists && request.Method != http.MethodGet) ||
-		(exists && !strings.HasPrefix(request.RouteKey, request.Method+" ")) {
+	if !dispatcher.methodAllowed(request, route, exists) {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusMethodNotAllowed, "", "Method not allowed", nil))
 	}
-	identity := Identity{}
-	var err error
-	if !exists || !route.Public {
-		identity, err = RequireClaims()(ctx, request, identity)
-		if err != nil {
-			return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", err))
-		}
+	identity, err := dispatcher.authenticate(ctx, request, route, exists)
+	if err != nil {
+		return dispatcher.errorResponse(request, err)
 	}
 	if !exists {
 		return dispatcher.errorResponse(request, httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", "Endpoint not found", nil))
@@ -73,28 +68,52 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 		response, responseErr := dispatcher.routeError(request, route, err)
 		return dispatcher.afterResponse(ctx, request, identity, route, response, responseErr)
 	}
+	response, skipAfter, err := dispatcher.successResponse(request, route, data)
+	if err != nil {
+		return response, err
+	}
+	if skipAfter {
+		return response, nil
+	}
+	return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
+}
+
+func (dispatcher Dispatcher) methodAllowed(request Request, route Route, exists bool) bool {
+	return (exists || request.Method == http.MethodGet) &&
+		(!exists || strings.HasPrefix(request.RouteKey, request.Method+" "))
+}
+
+func (dispatcher Dispatcher) authenticate(ctx context.Context, request Request, route Route, exists bool) (Identity, error) {
+	identity := Identity{}
+	if exists && route.Public {
+		return identity, nil
+	}
+	identity, err := RequireClaims()(ctx, request, identity)
+	if err != nil {
+		return Identity{}, httpx.NewAPIError(http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", err)
+	}
+	return identity, nil
+}
+
+func (dispatcher Dispatcher) successResponse(request Request, route Route, data any) (events.APIGatewayV2HTTPResponse, bool, error) {
 	if raw, ok := data.(RawResponse); ok {
 		headers := map[string]string{"content-type": "application/json"}
 		for name, value := range raw.Headers {
 			headers[name] = value
 		}
-		response := events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: headers}
-		if raw.SkipAfter {
-			return response, nil
-		}
-		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
+		return events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: headers}, raw.SkipAfter, nil
 	}
 	if route.NoContent {
 		status := route.NoContentStatusCode
 		if status == 0 {
 			status = http.StatusNoContent
 		}
-		response := events.APIGatewayV2HTTPResponse{StatusCode: status}
-		return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
+		return events.APIGatewayV2HTTPResponse{StatusCode: status}, false, nil
 	}
 	message, err := i18n.Message(route.MessageKey, i18n.Language(request.Headers))
 	if err != nil {
-		return dispatcher.errorResponse(request, httpx.InternalError("resolve localized response message", err))
+		response, responseErr := dispatcher.errorResponse(request, httpx.InternalError("resolve localized response message", err))
+		return response, true, responseErr
 	}
 	status := route.StatusCode
 	if status == 0 {
@@ -106,9 +125,9 @@ func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGateway
 	}
 	response, err := httpx.JSON(status, httpx.Success(message, data, path))
 	if err != nil {
-		return events.APIGatewayV2HTTPResponse{}, fmt.Errorf("marshal %s success response: %w", dispatcher.Domain, err)
+		return events.APIGatewayV2HTTPResponse{}, false, fmt.Errorf("marshal %s success response: %w", dispatcher.Domain, err)
 	}
-	return dispatcher.afterResponse(ctx, request, identity, route, response, nil)
+	return response, false, nil
 }
 
 func (dispatcher Dispatcher) afterResponse(ctx context.Context, request Request, identity Identity, route Route, response events.APIGatewayV2HTTPResponse, responseErr error) (events.APIGatewayV2HTTPResponse, error) {

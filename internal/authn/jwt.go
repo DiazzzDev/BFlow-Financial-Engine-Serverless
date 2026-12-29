@@ -54,35 +54,68 @@ func NewVerifierWithIssuer(issuer string, audiences []string) *Verifier {
 }
 
 func (v *Verifier) Verify(ctx context.Context, raw, tokenUse string) (Claims, error) {
-	parts := strings.Split(raw, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("malformed JWT")
-	}
-	decode := func(s string) ([]byte, error) { return base64.RawURLEncoding.DecodeString(s) }
-	headerBytes, err := decode(parts[0])
+	parts, err := splitJWT(raw)
 	if err != nil {
 		return nil, err
 	}
-	var header struct {
-		Alg string `json:"alg"`
-		Kid string `json:"kid"`
-	}
-	if json.Unmarshal(headerBytes, &header) != nil || header.Alg != "RS256" || header.Kid == "" {
-		return nil, errors.New("unsupported JWT header")
+	header, err := decodeHeader(parts[0])
+	if err != nil {
+		return nil, err
 	}
 	key, err := v.key(ctx, header.Kid)
 	if err != nil {
 		return nil, err
 	}
-	sig, err := decode(parts[2])
+	if err := verifyJWTSignature(parts, key); err != nil {
+		return nil, err
+	}
+	claims, err := decodeClaims(parts[1])
 	if err != nil {
 		return nil, err
 	}
+	return v.validateClaims(claims, tokenUse)
+}
+
+func splitJWT(raw string) ([]string, error) {
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return nil, errors.New("malformed JWT")
+	}
+	return parts, nil
+}
+
+func decodeHeader(encoded string) (struct {
+	Alg string `json:"alg"`
+	Kid string `json:"kid"`
+}, error) {
+	var header struct {
+		Alg string `json:"alg"`
+		Kid string `json:"kid"`
+	}
+	headerBytes, err := decodeJWTPart(encoded)
+	if err != nil {
+		return header, err
+	}
+	if json.Unmarshal(headerBytes, &header) != nil || header.Alg != "RS256" || header.Kid == "" {
+		return header, errors.New("unsupported JWT header")
+	}
+	return header, nil
+}
+
+func verifyJWTSignature(parts []string, key *rsa.PublicKey) error {
+	sig, err := decodeJWTPart(parts[2])
+	if err != nil {
+		return err
+	}
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
 	if err := rsa.VerifyPKCS1v15(key, crypto.SHA256, digest[:], sig); err != nil {
-		return nil, errors.New("invalid JWT signature")
+		return errors.New("invalid JWT signature")
 	}
-	payload, err := decode(parts[1])
+	return nil
+}
+
+func decodeClaims(encoded string) (Claims, error) {
+	payload, err := decodeJWTPart(encoded)
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +123,10 @@ func (v *Verifier) Verify(ctx context.Context, raw, tokenUse string) (Claims, er
 	if json.Unmarshal(payload, &claims) != nil {
 		return nil, errors.New("invalid JWT claims")
 	}
+	return claims, nil
+}
+
+func (v *Verifier) validateClaims(claims Claims, tokenUse string) (Claims, error) {
 	now := time.Now().Unix()
 	if claims["iss"] != v.issuer || claims["token_use"] != tokenUse {
 		return nil, errors.New("JWT issuer or token use is invalid")
@@ -119,6 +156,10 @@ func (v *Verifier) Verify(ctx context.Context, raw, tokenUse string) (Claims, er
 		return nil, errors.New("JWT subject is missing")
 	}
 	return claims, nil
+}
+
+func decodeJWTPart(encoded string) ([]byte, error) {
+	return base64.RawURLEncoding.DecodeString(encoded)
 }
 
 func (v *Verifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {

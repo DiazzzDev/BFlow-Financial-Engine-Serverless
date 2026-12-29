@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diazzzdev/bflow-serverless/internal/goroutineleak"
 	"github.com/diazzzdev/bflow-serverless/internal/transfers"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -13,6 +14,7 @@ import (
 const writeParitySecondWallet = "00000000-0000-4000-8000-000000000202"
 
 func TestConcurrentCrossTransfersDoNotDeadlockOrLoseBalance(t *testing.T) {
+	defer goroutineleak.Track(t)()
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {
 		t.Skip("set isolated Go write parity environment")

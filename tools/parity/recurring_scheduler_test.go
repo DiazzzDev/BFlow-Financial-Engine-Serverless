@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/diazzzdev/bflow-serverless/internal/goroutineleak"
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/recurring"
 	"github.com/diazzzdev/bflow-serverless/internal/transactions"
@@ -17,6 +18,7 @@ import (
 )
 
 func TestRecurringWorkerWritesOnceAcrossConcurrentRuns(t *testing.T) {
+	defer goroutineleak.Track(t)()
 	ctx := context.Background()
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready || config.writeAdminDB == "" {
