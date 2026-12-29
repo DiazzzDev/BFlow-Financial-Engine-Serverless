@@ -1,5 +1,5 @@
 locals {
-  write_domains = toset(["categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"])
+  write_domains = toset(["categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"])
   write_log_group_names = {
     for domain in local.write_domains : domain => "/aws/lambda/bflow-${domain}-write"
   }
@@ -31,6 +31,29 @@ locals {
         }
         "ForAnyValue:StringEquals" = {
           "kms:EncryptionContext:PARAMETER_ARN" = local.notification_parameter_arns
+        }
+      }
+    },
+  ]
+  polar_access_token_parameter_arn = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.polar_access_token_parameter_name}"
+  polar_runtime_statements = [
+    {
+      Sid      = "ReadPolarApiAccessToken"
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameter"]
+      Resource = [local.polar_access_token_parameter_arn]
+    },
+    {
+      Sid      = "DecryptPolarApiAccessToken"
+      Effect   = "Allow"
+      Action   = ["kms:Decrypt"]
+      Resource = "*"
+      Condition = {
+        StringEquals = {
+          "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
+        }
+        "ForAnyValue:StringEquals" = {
+          "kms:EncryptionContext:PARAMETER_ARN" = [local.polar_access_token_parameter_arn]
         }
       }
     },
@@ -72,6 +95,11 @@ locals {
     "PUT /api/v1/expenses/{id}"                                 = "expenses"
     "DELETE /api/v1/expenses/{id}"                              = "expenses"
     "POST /api/v1/tranfers"                                     = "transfers"
+    "GET /api/v1/subscriptions"                                 = "subscriptions"
+    "GET /api/v1/subscriptions/current"                         = "subscriptions"
+    "POST /api/v1/subscriptions/checkout"                       = "subscriptions"
+    "POST /api/v1/subscriptions/portal"                         = "subscriptions"
+    "PATCH /api/v1/subscriptions/{id}/cancel"                   = "subscriptions"
     "GET /api/v1/recurring"                                     = "recurring-crud"
     "GET /api/v1/recurring/{id}"                                = "recurring-crud"
     "GET /api/v1/recurring/wallet/{walletId}"                   = "recurring-crud"
@@ -154,6 +182,7 @@ resource "aws_iam_role_policy" "write_api" {
       [for statement in local.notification_runtime_statements : statement if each.key == "wallets"],
       [for statement in [local.budget_email_statement] : statement if each.key == "expenses"],
       [for statement in [local.budget_email_statement] : statement if each.key == "wallets"],
+      [for statement in local.polar_runtime_statements : statement if each.key == "subscriptions"],
     )
   })
 }
@@ -185,6 +214,12 @@ resource "aws_lambda_function" "write_api" { # nosemgrep: terraform.aws.security
       SUPPORT_EMAIL                     = var.support_email
       } : {}, each.key == "expenses" ? {
       FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
+      } : {}, each.key == "subscriptions" ? {
+      POLAR_ACCESS_TOKEN_PARAMETER_NAME = var.polar_access_token_parameter_name
+      POLAR_ENVIRONMENT                 = var.polar_environment
+      POLAR_PRODUCT_ID_PRO_MONTHLY      = var.polar_product_id_pro_monthly
+      POLAR_PRODUCT_ID_PRO_YEARLY       = var.polar_product_id_pro_yearly
+      POLAR_APP_BASE_URL                = var.email_frontend_url
     } : {})
   }
 

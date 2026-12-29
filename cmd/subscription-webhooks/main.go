@@ -55,7 +55,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	handler := polar.NewHandler(polar.NewService(pool, logger), webhookSecret, logger)
+	handler := polar.NewHandler(polar.NewService(polar.NewRepository(pool), logger), webhookSecret, logger)
 	lambda.Start(func(ctx context.Context, request events.LambdaFunctionURLRequest) (events.LambdaFunctionURLResponse, error) {
 		return handler.Handle(ctx, request)
 	})

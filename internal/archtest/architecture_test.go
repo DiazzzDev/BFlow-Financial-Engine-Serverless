@@ -15,7 +15,7 @@ const modulePath = "github.com/diazzzdev/bflow-serverless"
 
 var domainPackages = map[string]bool{
 	"budgets": true, "categories": true, "contact": true, "dashboard": true,
-	"legal": true, "maintenance": true, "notifications": true, "plans": true, "polar": true,
+	"legal": true, "maintenance": true, "notifications": true, "plans": true, "polar": true, "subscriptions": true,
 	"files": true, "receipts": true, "recurring": true, "transactions": true, "transfers": true, "users": true,
 	"wallets": true,
 }
@@ -26,7 +26,7 @@ var commandDomains = map[string]string{
 	"dashboard": "dashboard", "expenses-write": "transactions", "incomes-write": "transactions",
 	"files": "files", "receipts": "receipts", "receipt-ocr-request": "receipts", "receipt-ocr-result": "receipts",
 	"legal": "legal", "maintenance": "maintenance", "notifications": "notifications",
-	"plans": "plans", "recurring": "recurring", "subscription-webhooks": "polar", "transactions": "transactions",
+	"plans": "plans", "recurring": "recurring", "subscription-reminders": "subscriptions", "subscription-webhooks": "polar", "subscriptions-jobs": "subscriptions", "subscriptions-write": "subscriptions", "transactions": "transactions",
 	"transfers": "transfers", "transfers-write": "transfers", "users": "users", "wallets": "wallets", "wallets-write": "wallets",
 }
 
@@ -86,7 +86,6 @@ func inspectInternalFile(parts []string, file string, imports []string) []string
 		if domainPackages[owner] && importedDomain != "" && importedDomain != owner {
 			violations = append(violations, file+": domain imports domain "+imported)
 		}
-		// Polar's repository/service split is explicitly deferred to Q23/Q6b.
 		if owner != "polar" && isServiceFile(file) && forbiddenServiceImport(imported) {
 			violations = append(violations, file+": service imports forbidden dependency "+imported)
 		}

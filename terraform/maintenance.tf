@@ -126,6 +126,7 @@ resource "aws_iam_role_policy" "scheduler_invoke" {
       Resource = [
         aws_lambda_function.maintenance.arn,
         aws_lambda_function.recurring.arn,
+        aws_lambda_function.subscription_jobs.arn,
       ]
     }]
   })

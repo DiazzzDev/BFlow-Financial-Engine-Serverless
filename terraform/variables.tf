@@ -35,6 +35,39 @@ variable "polar_secret_parameter_name" {
   }
 }
 
+variable "polar_access_token_parameter_name" {
+  description = "Name of the SSM SecureString containing the Polar API access token; separate from the webhook signing secret."
+  type        = string
+  default     = "/bflow/serverless/payments/polar-access-token"
+
+  validation {
+    condition     = startswith(var.polar_access_token_parameter_name, "/") && !strcontains(var.polar_access_token_parameter_name, "*")
+    error_message = "The Polar API token parameter name must be an absolute path without wildcards."
+  }
+}
+
+variable "polar_environment" {
+  description = "Polar API environment selected by deployment configuration."
+  type        = string
+  default     = "sandbox"
+  validation {
+    condition     = contains(["sandbox", "production"], lower(var.polar_environment))
+    error_message = "polar_environment must be sandbox or production."
+  }
+}
+
+variable "polar_product_id_pro_monthly" {
+  description = "Polar product ID used for monthly Pro checkouts."
+  type        = string
+  default     = ""
+}
+
+variable "polar_product_id_pro_yearly" {
+  description = "Polar product ID used for yearly Pro checkouts."
+  type        = string
+  default     = ""
+}
+
 variable "cognito_user_pool_id" {
   description = "Cognito user pool ID that issues the access tokens accepted by the monolith."
   type        = string
@@ -179,13 +212,14 @@ variable "write_lambda_zip_paths" {
     expenses         = "../dist/expenses-write.zip"
     transfers        = "../dist/transfers-write.zip"
     "recurring-crud" = "../dist/recurring-crud.zip"
+    subscriptions    = "../dist/subscriptions-write.zip"
   }
 
   validation {
     condition = length(setsubtract(toset(keys(var.write_lambda_zip_paths)), toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
       ]))) == 0 && length(setsubtract(toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
     ]), toset(keys(var.write_lambda_zip_paths)))) == 0
     error_message = "write_lambda_zip_paths must provide exactly the configured write API domain archives."
   }
@@ -217,13 +251,14 @@ variable "write_database_url_parameter_names" {
     expenses         = "/bflow/serverless/write/expenses/database-url"
     transfers        = "/bflow/serverless/write/transfers/database-url"
     "recurring-crud" = "/bflow/serverless/write/recurring-crud/database-url"
+    subscriptions    = "/bflow/serverless/write/subscriptions/database-url"
   }
 
   validation {
     condition = length(setsubtract(toset(keys(var.write_database_url_parameter_names)), toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
       ]))) == 0 && length(setsubtract(toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
       ]), toset(keys(var.write_database_url_parameter_names)))) == 0 && alltrue([
       for name in values(var.write_database_url_parameter_names) : startswith(name, "/") && !strcontains(name, "*")
     ])

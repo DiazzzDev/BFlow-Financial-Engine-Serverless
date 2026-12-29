@@ -36,6 +36,18 @@ public final class MaintenanceTaskProbeServer {
                 exchange,
                 "bflow.storage.scheduler.StoredFileCleanupTask",
                 "purgeOrphanedFiles"));
+        server.createContext("/flag-overdue-subscriptions", exchange -> invoke(
+                exchange,
+                "bflow.subscription.scheduler.SubscriptionRenewalScheduler",
+                "flagOverdueSubscriptions"));
+        server.createContext("/send-renewal-reminders", exchange -> invoke(
+                exchange,
+                "bflow.subscription.scheduler.SubscriptionRenewalScheduler",
+                "sendRenewalReminders"));
+        server.createContext("/reconcile-pending-subscriptions", exchange -> invoke(
+                exchange,
+                "bflow.subscription.scheduler.SubscriptionRenewalScheduler",
+                "reconcilePending"));
         server.start();
     }
 

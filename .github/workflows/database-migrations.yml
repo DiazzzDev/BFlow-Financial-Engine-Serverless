@@ -58,6 +58,13 @@ jobs:
         run: python3 -m unittest scripts/test_check_migration_grants.py
       - name: Check runtime grants on new tables
         run: python3 scripts/check-migration-grants.py
+      - name: Create runtime roles for migration validation
+        env:
+          PGPASSWORD: local-only
+        run: >-
+          psql -h localhost -U flyway_test -d bflow_migrations
+          -v ON_ERROR_STOP=1
+          -c "CREATE ROLE bflow_go_rw; CREATE ROLE bflow_go_ro;"
       - name: Migrate an empty PostgreSQL database
         run: >-
           docker run --rm --network host

@@ -119,3 +119,15 @@ como `FcmNotificationListener`.
 Las plantillas SES y adaptadores FCM, S3 y Cognito tienen pruebas con fakes.
 No se contactaron los servicios reales; entrega SES/FCM, URL prefirmada S3 y
 llamadas administrativas Cognito quedan **NO VERIFICADO**.
+
+## Fixture SES local y paridad histórica de quick-expense — NO VERIFICADO
+
+Q23 añade un endpoint SES local exitoso para comparar el recordatorio del
+monolito. La ejecución ampliada de `tools/parity` con ese endpoint encuentra
+que `TestQuickExpenseSESFailureMatchesMonolithRollback` inyecta el error solo
+en el fake Go, mientras el monolito entrega el correo al stub y responde 200.
+La prueba no recoge entonces el ID de la fila monolítica antes de fallar; las
+filas sobrantes contaminan la prueba quick-write siguiente. La paridad específica
+de Q23 sí pasa. Hace falta un control de error SES que cubra ambos lados y
+limpieza garantizada del fixture antes de volver a ejecutar toda la paridad de
+escrituras. No se cambió ese contrato al cerrar Q23.

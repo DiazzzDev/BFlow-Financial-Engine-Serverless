@@ -40,7 +40,7 @@ func (h *Handler) Handle(ctx context.Context, request events.LambdaFunctionURLRe
 	if request.RequestContext.HTTP.Method != http.MethodPost {
 		return h.error(http.StatusMethodNotAllowed, "Method not allowed", path, "")
 	}
-	if path != "/api/v1/webhooks/polar" && path != "/webhooks/polar" {
+	if path != "/api/v1/webhooks/polar" && path != "/api/v2/webhooks/polar" && path != "/webhooks/polar" {
 		return h.error(http.StatusNotFound, "Endpoint not found", path, "RESOURCE_NOT_FOUND")
 	}
 

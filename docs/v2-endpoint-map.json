@@ -220,9 +220,9 @@
       "group": "Subscriptions",
       "method": "POST",
       "externalEffects": [
-        "Wompi"
+        "Polar"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/portal",
       "routeV1": "/api/v1/subscriptions/portal",
@@ -232,9 +232,9 @@
       "group": "Subscriptions",
       "method": "POST",
       "externalEffects": [
-        "Wompi"
+        "Polar"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/checkout",
       "routeV1": "/api/v1/subscriptions/checkout",
@@ -611,9 +611,9 @@
       "group": "Subscriptions",
       "method": "PATCH",
       "externalEffects": [
-        "Wompi"
+        "Polar"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/{id}/cancel",
       "routeV1": "/api/v1/subscriptions/{id}/cancel",
@@ -814,10 +814,8 @@
     {
       "group": "Subscriptions",
       "method": "GET",
-      "externalEffects": [
-        "Wompi"
-      ],
-      "status": "pendiente",
+      "externalEffects": [],
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions",
       "routeV1": "/api/v1/subscriptions",
@@ -826,10 +824,8 @@
     {
       "group": "Subscriptions",
       "method": "GET",
-      "externalEffects": [
-        "Wompi"
-      ],
-      "status": "pendiente",
+      "externalEffects": [],
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/current",
       "routeV1": "/api/v1/subscriptions/current",

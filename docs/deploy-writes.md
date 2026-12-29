@@ -79,7 +79,7 @@ $env:GOOS = "linux"
 $env:GOARCH = "arm64"
 $env:CGO_ENABLED = "0"
 New-Item -ItemType Directory -Force dist | Out-Null
-$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "recurring-crud", "maintenance", "recurring")
+$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "recurring-crud", "subscriptions-write", "subscriptions-jobs", "subscription-reminders", "subscription-webhooks", "maintenance", "recurring")
 foreach ($domain in $domains) {
     $buildDir = Join-Path $env:TEMP ("bflow-lambda-" + $domain)
     New-Item -ItemType Directory -Force $buildDir | Out-Null
@@ -118,13 +118,19 @@ terraform -chdir=terraform output -json write_api_lambda_names
 
 Los límites de API Gateway para escrituras son una propuesta: 5 solicitudes
 por segundo y burst 10 por ruta. Mídelos durante el canario antes de aceptarlos.
-Las siete Lambdas de escritura usan roles IAM separados; cada rol puede leer solo su parámetro
+Las ocho Lambdas de escritura usan roles IAM separados; cada rol puede leer solo su parámetro
 SSM y escribir logs en su propio grupo. No se configuró un límite de
 concurrencia reservado.
 
 La Lambda `bflow-maintenance` solo borra claves idempotentes con `expires_at`
 menor que el corte actual, igual que el monolito. Su schedule de cada cuatro
 horas se crea en estado `DISABLED`; no la habilites antes del corte final.
+
+Las schedules de `bflow-flag-overdue-subscriptions`,
+`bflow-send-renewal-reminders` y `bflow-reconcile-pending-subscriptions` se
+declaran `DISABLED`. El consumidor `bflow-subscription-reminders` queda limitado
+a cinco ejecuciones simultáneas; EventBridge no debe habilitarse hasta el corte
+aprobado y después de parar el scheduler equivalente del monolito.
 
 La Lambda `bflow-recurring` crea los movimientos debidos y avanza cada fila
 bajo lock. Su schedule de cinco minutos también se crea `DISABLED`. No la

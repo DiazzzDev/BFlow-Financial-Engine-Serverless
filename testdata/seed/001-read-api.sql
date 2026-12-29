@@ -1,6 +1,17 @@
 -- Synthetic, deterministic read-path fixtures. Apply only after Flyway in the
 -- disposable isolated parity database. No production or personal data.
 
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bflow_go_rw') THEN
+        CREATE ROLE bflow_go_rw LOGIN PASSWORD 'local-only';
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bflow_go_ro') THEN
+        CREATE ROLE bflow_go_ro LOGIN PASSWORD 'local-only';
+    END IF;
+END
+$$;
+
 INSERT INTO users (
     id, email, name, name_source, picture_source, language, email_verified,
     cognito_sub, status, is_system_account, created_at, updated_at

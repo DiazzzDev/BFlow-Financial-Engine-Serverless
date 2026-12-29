@@ -1,9 +1,10 @@
 # Database migration pipeline
 
-The serverless repository now contains an exact copy of the monolith's 46
-Flyway migrations, V1 through V46, under `db/migrations/`. The source files
-were copied without edits and their SHA-256 hashes matched. The monolith still
-has Flyway enabled; do not run the production migration workflow until the
+The serverless repository contains an exact copy of the monolith's 46
+historical Flyway migrations, V1 through V46, under `db/migrations/`, plus the
+serverless-only V47 reminder fan-out table and runtime grants. V1–V46 were
+copied without edits and their SHA-256 hashes matched. The monolith still has
+Flyway enabled; do not run the production migration workflow until the
 ownership handoff below is complete.
 
 ## Pipeline
@@ -11,7 +12,8 @@ ownership handoff below is complete.
 `.github/workflows/database-migrations.yml` validates every migration change
 on pull requests and pushes to `main` by applying the full chain twice to an
 empty PostgreSQL 16 database. It checks `flyway_schema_history` validation,
-locks, repeat execution, and runtime grants for tables introduced after V46.
+locks, repeat execution, and runtime grants for tables introduced after V46,
+including the `subscription_reminder_jobs` grants from V47.
 
 Production is an explicit `workflow_dispatch` choice. The workflow selects the
 matching GitHub Environment, so production approval comes from required
@@ -46,7 +48,8 @@ secrets and do not print it in CI logs.
 ## Ownership handoff
 
 1. Freeze database changes in the monolith and compare its migration folder to
-   `db/migrations/`; V1–V46 must have identical names and bytes.
+   `db/migrations/`; V1–V46 must have identical names and bytes. V47 belongs
+   only to serverless and must not be copied back to the monolith.
 2. Release the monolith with Flyway disabled at startup. Do not add any later
    migration to the monolith after the handoff.
 3. Confirm `flyway_schema_history` still records the same successful V1–V46

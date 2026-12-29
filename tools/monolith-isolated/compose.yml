@@ -72,6 +72,24 @@ services:
         aliases:
           - bflow-parity-unused.s3-stub
 
+  ses-stub:
+    image: node:22-bookworm
+    working_dir: /srv
+    command: ["node", "/srv/ses-stub.js"]
+    volumes:
+      - ./ses-stub.js:/srv/ses-stub.js:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:9001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks:
+      - isolated
+
   artifact-builder:
     image: maven:3.9-eclipse-temurin-21
     working_dir: /tmp
@@ -122,6 +140,7 @@ services:
       AWS_SECRET_ACCESS_KEY: local-only
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_ENDPOINT_URL_S3: http://s3-stub:9000
+      AWS_ENDPOINT_URL_SES: http://ses-stub:9001
       AWS_SES_FROM_EMAIL: parity@example.test
       S3_BUCKET: bflow-parity-unused
       RECEIPT_OCR_REQUESTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
@@ -134,6 +153,7 @@ services:
       WOMPI_CLIENT_ID: local-only
       WOMPI_CLIENT_SECRET: local-only
       WOMPI_WEBHOOK_URL: http://localhost:18080/unused
+      POLAR_WEBHOOK_SECRET: local-only
     depends_on:
       artifact-builder:
         condition: service_completed_successfully
@@ -142,6 +162,8 @@ services:
       jwks:
         condition: service_healthy
       s3-stub:
+        condition: service_healthy
+      ses-stub:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/v3/api-docs/frontend-api >/dev/null"]
@@ -181,6 +203,7 @@ services:
       AWS_SECRET_ACCESS_KEY: local-only
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_ENDPOINT_URL_S3: http://s3-stub:9000
+      AWS_ENDPOINT_URL_SES: http://ses-stub:9001
       AWS_SES_FROM_EMAIL: parity@example.test
       S3_BUCKET: bflow-parity-unused
       RECEIPT_OCR_REQUESTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
@@ -201,6 +224,8 @@ services:
       jwks:
         condition: service_healthy
       s3-stub:
+        condition: service_healthy
+      ses-stub:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/v3/api-docs/frontend-api >/dev/null"]
@@ -242,6 +267,7 @@ services:
       AWS_SECRET_ACCESS_KEY: local-only
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_ENDPOINT_URL_S3: http://s3-stub:9000
+      AWS_ENDPOINT_URL_SES: http://ses-stub:9001
       AWS_SES_FROM_EMAIL: parity@example.test
       S3_BUCKET: bflow-parity-unused
       RECEIPT_OCR_REQUESTS_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
@@ -262,6 +288,8 @@ services:
       jwks:
         condition: service_healthy
       s3-stub:
+        condition: service_healthy
+      ses-stub:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8082/health >/dev/null"]
@@ -309,8 +337,10 @@ services:
       - -ec
       - |
         psql -v ON_ERROR_STOP=1 -f /seed.sql
+        psql -v ON_ERROR_STOP=1 -f /subscription-reminder-migration.sql
     volumes:
       - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+      - ../../db/migrations/V47__subscription_reminder_fanout.sql:/subscription-reminder-migration.sql:ro
     depends_on:
       db:
         condition: service_healthy
@@ -333,9 +363,11 @@ services:
       - -ec
       - |
         psql -v ON_ERROR_STOP=1 -f /seed.sql
+        psql -v ON_ERROR_STOP=1 -f /subscription-reminder-migration.sql
         psql -v ON_ERROR_STOP=1 -f /write-role-grants.sql
     volumes:
       - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
+      - ../../db/migrations/V47__subscription_reminder_fanout.sql:/subscription-reminder-migration.sql:ro
       - ../../docs/sql/bflow_go_rw.sql:/write-role-grants.sql:ro
     depends_on:
       db-go:
@@ -363,6 +395,8 @@ services:
       PARITY_PRIVATE_KEY_PATH: /serverless/tools/monolith-isolated/generated/private.pem
       PARITY_S3_ENDPOINT: http://s3-stub:9000
       PARITY_S3_STUB_CONTROL_URL: http://s3-stub:9000
+      PARITY_SES_STUB_URL: http://ses-stub:9001
+      PARITY_POLAR_WEBHOOK_SECRET: local-only
       MONOLITH_MAINTENANCE_PROBE_URL: http://maintenance-probe:8082
       REQUIRE_INTEGRATION: "1"
       GOPROXY: "off"

@@ -12,10 +12,12 @@ El diagrama distingue tres estados:
 - Gris: servicio existente o compartido durante la convivencia.
 
 El acceso a Legal es público y Contacto requiere JWT, siguiendo el monolito.
-Polar entra por Function URL; Wompi fue retirado del alcance; recibos/OCR, Gmail y workers SQS/SNS aún
-no están completos en serverless. Recurrencias y limpieza idempotente tienen
-Schedule en Terraform, deshabilitadas hasta el cutover. Supabase se comparte y
-Flyway permanece en el monolito mientras ambos servicios convivan.
+Polar entra por Function URL; Wompi fue retirado del alcance. Las cinco rutas
+de suscripción y sus jobs tienen paridad local; SQS, SES, FCM y Polar reales
+siguen sin verificar. Recibos/OCR y Gmail aún no están completos en serverless.
+Todas las schedules de Terraform permanecen deshabilitadas hasta el cutover.
+Supabase se comparte y Flyway permanece en el monolito mientras ambos servicios
+convivan.
 
 ## Publicación
 

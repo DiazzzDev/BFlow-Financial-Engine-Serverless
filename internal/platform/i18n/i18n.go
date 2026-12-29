@@ -7,6 +7,13 @@ import (
 )
 
 var messages = map[string]map[string]string{
+	"subscription.list.retrieved":               {"en": "Subscriptions retrieved.", "es": "Suscripciones obtenidas."},
+	"subscription.current.retrieved":            {"en": "Current subscription retrieved.", "es": "Suscripción actual obtenida."},
+	"subscription.checkout.created":             {"en": "Checkout created.", "es": "Checkout creado."},
+	"subscription.canceled":                     {"en": "Subscription canceled.", "es": "Suscripción cancelada."},
+	"subscription.portal.created":               {"en": "Current subscription retrieved.", "es": "Suscripción actual obtenida."},
+	"notification.subscriptionRenewal.title":    {"en": "Your subscription is renewing soon", "es": "Próximo cobro de tu suscripción"},
+	"notification.subscriptionRenewal.message":  {"en": "Your %s plan is due for renewal on %s. Review or update your subscription before then.", "es": "Tu plan %s tiene su próximo cobro el %s. Puedes revisar o actualizar tu suscripción antes de esa fecha."},
 	"file.presignedUpload.generated":            {"en": "File upload URL generated.", "es": "URL de carga generada."},
 	"file.upload.completed":                     {"en": "File upload completed.", "es": "Carga de archivo completada."},
 	"file.presignedDownload.generated":          {"en": "Presigned download URL generated successfully.", "es": "URL de descarga prefirmada generada exitosamente."},

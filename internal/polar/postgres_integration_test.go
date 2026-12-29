@@ -73,7 +73,7 @@ func TestPolarDuplicateEventIsAppliedOncePostgres(t *testing.T) {
 	}
 
 	body := fmt.Sprintf(`{"type":"subscription.active","data":{"id":"polar-sub-1","status":"active","metadata":{"userId":%q}}}`, userID)
-	service := NewService(pool, nil)
+	service := NewService(NewRepository(pool), nil)
 	duplicate, err := service.Process(ctx, body, "evt_duplicate")
 	if err != nil || duplicate {
 		t.Fatalf("first event: duplicate=%v error=%v", duplicate, err)
