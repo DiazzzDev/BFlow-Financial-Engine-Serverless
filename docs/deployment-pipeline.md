@@ -43,7 +43,9 @@ Crear cuatro ambientes: `staging-plan`, `staging`, `production-plan` y `producti
 - Configurar `production` con required reviewers y restricción de rama `main`. Se recomienda requerir aprobación también para `production-plan` cuando la lectura de estado/plan sea restringida.
 - En la confianza OIDC, restringir `sub` al repositorio y environment que corresponda. El rol plan debe permitir leer estado, locks y datos AWS requeridos por Terraform, pero no mutar recursos. El rol apply recibe permisos de mutación acotados a los recursos del stack y al prefijo de estado.
 
-`TF_VARS_HCL` debe establecer todas las variables requeridas por Terraform, incluyendo región, Cognito, nombres de parámetros SSM, bucket privado de recibos, SES, URLs de correo y direcciones de soporte. No poner valores secretos de base de datos o Polar ahí: Terraform recibe los nombres de parámetros SSM, no su contenido.
+`TF_VARS_HCL` debe establecer todas las variables requeridas por Terraform, incluyendo región, Cognito, nombres de parámetros SSM, bucket privado de recibos, SES, URLs de correo, direcciones de soporte y `alert_email`. No poner valores secretos de base de datos o Polar ahí: Terraform recibe los nombres de parámetros SSM, no su contenido. Después del apply, SNS envía un correo de confirmación a `alert_email`; abrirlo y confirmar la suscripción para empezar a recibir alarmas.
+
+En las reglas de protección de `main`, exigir el check `CI / Required checks`. Ese job agregado falla si no pasan Go/unit e integration, infraestructura/artifacts y seguridad (Gitleaks, Semgrep y Trivy). El workflow de deploy invoca ese mismo CI para el commit de `main` y no empieza a crear paquetes ni el plan hasta que todos sus jobs terminen en verde. También descarga `lambda-packages` y el plan guardado antes de aplicar, para que Terraform pueda abrir los ZIPs referenciados por el plan.
 
 ## Promoción y operación
 

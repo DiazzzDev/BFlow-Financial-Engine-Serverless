@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call: {}
   pull_request:
   push:
     branches: [main, develop]
@@ -24,3 +25,19 @@ jobs:
     uses: ./.github/workflows/infra-ci.yml
   security:
     uses: ./.github/workflows/security.yml
+
+  required:
+    name: Required checks
+    if: always()
+    needs: [go, infrastructure, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every CI group passed
+        env:
+          GO_RESULT: ${{ needs.go.result }}
+          INFRASTRUCTURE_RESULT: ${{ needs.infrastructure.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+        run: |
+          test "$GO_RESULT" = success
+          test "$INFRASTRUCTURE_RESULT" = success
+          test "$SECURITY_RESULT" = success
