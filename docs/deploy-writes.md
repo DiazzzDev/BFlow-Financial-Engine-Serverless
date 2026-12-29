@@ -12,7 +12,8 @@ repositorio, Terraform, salida de terminal ni historial de comandos. Ejecuta
 `docs/sql/bflow_go_rw.sql` como administrador de la base de stage. El SQL
 revoca grants anteriores de ese rol en `public` y concede la matriz de rutas
 Go, mantenimiento, recurrencias y los permisos mínimos `SELECT, INSERT, UPDATE` para
-la tabla compartida `shedlock`. No contiene DDL ni permisos de secuencia.
+la tabla compartida `shedlock`, además de `DELETE` en `recurring_transactions`
+para el CRUD. No contiene DDL ni permisos de secuencia.
 
 ```powershell
 $env:BFLOW_STAGE_ADMIN_URL = "<URL-de-admin-de-stage-cargada-desde-el-gestor-aprobado>"
@@ -39,12 +40,13 @@ runbook contienen únicamente los nombres:
 | incomes-write | `/bflow/serverless/write/incomes/database-url` |
 | expenses-write | `/bflow/serverless/write/expenses/database-url` |
 | transfers-write | `/bflow/serverless/write/transfers/database-url` |
+| recurring-crud | `/bflow/serverless/write/recurring-crud/database-url` |
 | maintenance | `/bflow/serverless/maintenance/database-url` |
 | recurring | `/bflow/serverless/recurring/database-url` |
 | expenses-write y recurring | `/bflow/serverless/notifications/ses-from-address` |
 | expenses-write y recurring | `/bflow/serverless/notifications/fcm-service-account-json` |
 
-Comprueba solo que los diez nombres existen; no leas los valores en pantalla:
+Comprueba solo que los once nombres existen; no leas los valores en pantalla:
 
 ```powershell
 $parameterNames = @(
@@ -54,6 +56,7 @@ $parameterNames = @(
   "/bflow/serverless/write/incomes/database-url",
   "/bflow/serverless/write/expenses/database-url",
   "/bflow/serverless/write/transfers/database-url",
+  "/bflow/serverless/write/recurring-crud/database-url",
   "/bflow/serverless/maintenance/database-url",
   "/bflow/serverless/recurring/database-url",
   "/bflow/serverless/notifications/ses-from-address",
@@ -66,8 +69,8 @@ foreach ($name in $parameterNames) {
 
 ## 3. Empaquetar y aplicar el stage
 
-Desde PowerShell 7 en la raíz del repositorio, usa los seis comandos del
-paquete de escritura. `terraform/` comparte el root module con lecturas y la
+Desde PowerShell 7 en la raíz del repositorio, empaqueta cada comando de
+escritura, mantenimiento y recurrencias. `terraform/` comparte el root module con lecturas y la
 Lambda subscription-webhooks; revisa todo el plan, porque apply no se limita a
 las escrituras.
 
@@ -76,7 +79,7 @@ $env:GOOS = "linux"
 $env:GOARCH = "arm64"
 $env:CGO_ENABLED = "0"
 New-Item -ItemType Directory -Force dist | Out-Null
-$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "maintenance", "recurring")
+$domains = @("categories-write", "budgets-write", "wallets-write", "incomes-write", "expenses-write", "transfers-write", "recurring-crud", "maintenance", "recurring")
 foreach ($domain in $domains) {
     $buildDir = Join-Path $env:TEMP ("bflow-lambda-" + $domain)
     New-Item -ItemType Directory -Force $buildDir | Out-Null
@@ -115,7 +118,7 @@ terraform -chdir=terraform output -json write_api_lambda_names
 
 Los límites de API Gateway para escrituras son una propuesta: 5 solicitudes
 por segundo y burst 10 por ruta. Mídelos durante el canario antes de aceptarlos.
-Las seis Lambdas usan roles IAM separados; cada rol puede leer solo su parámetro
+Las siete Lambdas de escritura usan roles IAM separados; cada rol puede leer solo su parámetro
 SSM y escribir logs en su propio grupo. No se configuró un límite de
 concurrencia reservado.
 
@@ -154,6 +157,11 @@ Orden de enrutado de escrituras, empezando por categorías y budgets:
 4. Incomes: `POST /api/v1/incomes`, `POST /api/v1/incomes/quick`, `PUT /api/v1/incomes/{id}`, `DELETE /api/v1/incomes/{id}`.
 5. Expenses: `POST /api/v1/expenses`, `POST /api/v1/expenses/quick`, `PUT /api/v1/expenses/{id}`, `DELETE /api/v1/expenses/{id}`.
 6. Transferencias: solo `POST /api/v1/tranfers` (con la errata del monolito).
+7. Recurrencias CRUD: `GET /api/v1/recurring`, `GET /api/v1/recurring/{id}`,
+   `GET /api/v1/recurring/wallet/{walletId}`, `POST /api/v1/recurring`,
+   `PUT /api/v1/recurring/{id}`, `DELETE /api/v1/recurring/{id}` y los tres
+   `PATCH /api/v1/recurring/{id}/{activate|deactivate|end-date}`. Este paquete
+   no ejecuta movimientos; el worker sigue separado y su schedule está `DISABLED`.
 
 La ruta de categories solo tiene POST. No agregues PUT, PATCH ni DELETE. No
 enrutes `/api/v1/transfers`.
@@ -163,8 +171,9 @@ enrutes `/api/v1/transfers`.
 Si falla una ruta, restaura en Cloudflare el origen del monolito guardado para
 esa misma expresión, publica el cambio y repite la petición pública con el
 token temporal. Mantén las demás rutas en su estado actual. Orden de reversión
-si se necesita volver todo el tráfico: transfers, expenses, incomes, wallets,
-budgets y categories. Confirma status/cuerpo del monolito antes de continuar.
+si se necesita volver todo el tráfico: recurring-crud, transfers, expenses,
+incomes, wallets, budgets y categories. Confirma status/cuerpo del monolito
+antes de continuar.
 
 ## NO VERIFICADO
 

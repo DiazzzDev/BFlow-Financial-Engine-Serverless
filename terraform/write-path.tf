@@ -1,5 +1,5 @@
 locals {
-  write_domains = toset(["categories", "budgets", "wallets", "incomes", "expenses", "transfers"])
+  write_domains = toset(["categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"])
   write_log_group_names = {
     for domain in local.write_domains : domain => "/aws/lambda/bflow-${domain}-write"
   }
@@ -72,6 +72,15 @@ locals {
     "PUT /api/v1/expenses/{id}"                                 = "expenses"
     "DELETE /api/v1/expenses/{id}"                              = "expenses"
     "POST /api/v1/tranfers"                                     = "transfers"
+    "GET /api/v1/recurring"                                     = "recurring-crud"
+    "GET /api/v1/recurring/{id}"                                = "recurring-crud"
+    "GET /api/v1/recurring/wallet/{walletId}"                   = "recurring-crud"
+    "POST /api/v1/recurring"                                    = "recurring-crud"
+    "PUT /api/v1/recurring/{id}"                                = "recurring-crud"
+    "DELETE /api/v1/recurring/{id}"                             = "recurring-crud"
+    "PATCH /api/v1/recurring/{id}/activate"                     = "recurring-crud"
+    "PATCH /api/v1/recurring/{id}/deactivate"                   = "recurring-crud"
+    "PATCH /api/v1/recurring/{id}/end-date"                     = "recurring-crud"
   }
   write_routes_v2 = {
     for route, domain in local.write_routes_v1 : (

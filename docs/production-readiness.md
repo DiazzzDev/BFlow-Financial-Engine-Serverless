@@ -4,16 +4,24 @@ This matrix is derived from the current status fields in [`v2-endpoint-map.json`
 
 ## Pending HTTP operations
 
-There are 26 pending operations out of 101 logical operations in the endpoint map (75 are marked implemented). The paths below are canonical v2 routes; v1 aliases are listed in the map. Q-A has isolated HTTP and database parity for its eight operations. `GET /api/v2/transfers/{id}` is pending: the previous map incorrectly marked it implemented although this repo has no handler or Terraform route.
+There are 17 pending operations out of 101 logical operations in the endpoint map (84 are marked implemented). The paths below are canonical v2 routes; v1 aliases are listed in the map. Q-A's eight operations and Q-B's nine recurring CRUD operations passed isolated HTTP and database parity. `GET /api/v2/transfers/{id}` remains pending: the previous map incorrectly marked it implemented although this repo has no handler or Terraform route.
 
 | Area | Pending operation(s) | Count | Production work |
 | --- | --- | ---: | --- |
 | Users and account lifecycle | `GET /api/v2/users/{userId}/picture`; `PATCH /api/v2/users/me/picture`; `GET /api/v2/users/me/export`; `DELETE /api/v2/users/me`; `POST /api/v2/users/me/deletion/cancel` | 5 | Complete S3 ownership checks, export format, deletion/cancel state transitions, Cognito/S3 effects, retention, and recovery tests. Account deletion is intentionally a separate high-risk rollout. |
 | Subscriptions | `GET /api/v2/subscriptions`; `GET /api/v2/subscriptions/current`; `POST /api/v2/subscriptions/checkout`; `POST /api/v2/subscriptions/portal`; `PATCH /api/v2/subscriptions/{id}/cancel` | 5 | Finish checkout, portal, cancellation, and current/history responses; test payment state transitions and idempotency with the chosen provider. The map labels Wompi effects, while the independence notes say Wompi is retired and Polar is current; resolve that stale provider label before implementing these routes. |
-| Recurring movements | `GET /api/v2/recurring`; `GET /api/v2/recurring/{id}`; `GET /api/v2/recurring/wallet/{walletId}`; `POST /api/v2/recurring`; `PUT /api/v2/recurring/{id}`; `DELETE /api/v2/recurring/{id}`; `PATCH /api/v2/recurring/{id}/activate`; `PATCH /api/v2/recurring/{id}/deactivate`; `PATCH /api/v2/recurring/{id}/end-date` | 9 | Wire CRUD routes to the existing worker, verify wallet membership and state rules, and prove scheduler cutover without running the monolith and Lambda workers simultaneously. |
 | Transfers | `GET /api/v2/transfers/{id}` | 1 | Implement the monolith's transfer lookup by ID and verify its owner check and response. |
 | Gmail integration | `GET /api/v2/integrations/gmail/status`; `GET /api/v2/integrations/gmail/connect`; `GET /api/v2/integrations/gmail/callback`; `GET /api/v2/integrations/gmail/imports`; `POST /api/v2/integrations/gmail/sync`; `DELETE /api/v2/integrations/gmail` | 6 | Implement OAuth state/token storage, sync/import status, revoke, queue retry and deduplication; prove imported transactions cannot duplicate. |
-| **Total** | **26 pending operations** | **26** | **Reconcile this inventory against the current OpenAPI contract before cutover.** |
+| **Total** | **17 pending operations** | **17** | **Reconcile this inventory against the current OpenAPI contract before cutover.** |
+
+## Completed HTTP slices
+
+Q-B moved all nine recurring CRUD routes to `internal/recurringcrud`, separate
+from the recurring execution worker. Isolated Docker parity compared status,
+response JSON, authorization, and PostgreSQL state against the monolith. CRUD
+does not write transactions or balances. The Java controller has no ShedLock;
+the existing worker continues to use the shared `recurringTransactions` lock.
+AWS routing and production cutover remain **NO VERIFICADO**.
 
 ## Pending jobs and consumers
 

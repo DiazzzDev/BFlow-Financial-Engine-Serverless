@@ -37,7 +37,7 @@ func TestConcurrentCrossTransfersDoNotDeadlockOrLoseBalance(t *testing.T) {
 		}
 		restoreTransferWallet(t, ctx, db, writeParityWallet, fromBalance, fromVersion)
 		restoreTransferWallet(t, ctx, db, writeParitySecondWallet, toBalance, toVersion)
-		if _, err := db.Exec(ctx, "DELETE FROM wallet_users WHERE id='00000000-0000-4000-8000-000000000214'"); err != nil {
+		if _, err := db.Exec(ctx, "DELETE FROM wallet_users WHERE wallet_id=$1::uuid AND user_id=$2::uuid", writeParitySecondWallet, writeParityUser); err != nil {
 			t.Errorf("cleanup temporary transfer membership: %v", err)
 		}
 	})
@@ -93,7 +93,7 @@ type transferResult struct {
 func ensureTransferMembership(t *testing.T, ctx context.Context, db *pgxpool.Pool) {
 	t.Helper()
 	_, err := db.Exec(ctx, `INSERT INTO wallet_users(id,wallet_id,user_id,role,created_at,is_default)
-		VALUES('00000000-0000-4000-8000-000000000214',$1::uuid,$2::uuid,'MEMBER',now(),false)
+		VALUES(gen_random_uuid(),$1::uuid,$2::uuid,'MEMBER',now(),false)
 		ON CONFLICT(wallet_id,user_id) DO NOTHING`, writeParitySecondWallet, writeParityUser)
 	if err != nil {
 		t.Fatal(err)

@@ -29,7 +29,7 @@ output "read_api_authorizer_id" {
 }
 
 output "write_api_lambda_names" {
-  description = "Names of the six write-domain Lambda functions."
+  description = "Names of the write-domain Lambda functions."
   value       = { for domain, function in aws_lambda_function.write_api : domain => function.function_name }
 }
 

@@ -44,7 +44,7 @@ func TestTransferFailureRollsBackBothBalances(t *testing.T) {
 		restoreTransferWallet(t, ctx, goDB, writeParityWallet, goFrom, goFromVersion)
 		restoreTransferWallet(t, ctx, goDB, writeParitySecondWallet, goTo, goToVersion)
 		for _, pool := range []*pgxpool.Pool{mono, goDB} {
-			if _, err := pool.Exec(ctx, "DELETE FROM wallet_users WHERE id='00000000-0000-4000-8000-000000000214'"); err != nil {
+			if _, err := pool.Exec(ctx, "DELETE FROM wallet_users WHERE wallet_id=$1::uuid AND user_id=$2::uuid", writeParitySecondWallet, writeParityUser); err != nil {
 				t.Errorf("cleanup transfer membership: %v", err)
 			}
 		}

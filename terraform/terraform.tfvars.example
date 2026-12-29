@@ -30,6 +30,7 @@ write_database_url_parameter_names = {
   incomes    = "/bflow/serverless/write/incomes/database-url"
   expenses   = "/bflow/serverless/write/expenses/database-url"
   transfers  = "/bflow/serverless/write/transfers/database-url"
+  recurring-crud = "/bflow/serverless/write/recurring-crud/database-url"
 }
 
 tags = {

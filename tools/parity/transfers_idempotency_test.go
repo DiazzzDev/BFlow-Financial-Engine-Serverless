@@ -122,7 +122,7 @@ func setupIdempotentTransfer(t *testing.T) (context.Context, *pgxpool.Pool, *tra
 		}
 		restoreTransferWallet(t, ctx, db, writeParityWallet, fromBalance, fromVersion)
 		restoreTransferWallet(t, ctx, db, writeParitySecondWallet, toBalance, toVersion)
-		if _, err := db.Exec(ctx, "DELETE FROM wallet_users WHERE id='00000000-0000-4000-8000-000000000214'"); err != nil {
+		if _, err := db.Exec(ctx, "DELETE FROM wallet_users WHERE wallet_id=$1::uuid AND user_id=$2::uuid", writeParitySecondWallet, writeParityUser); err != nil {
 			t.Errorf("cleanup transfer membership: %v", err)
 		}
 	})

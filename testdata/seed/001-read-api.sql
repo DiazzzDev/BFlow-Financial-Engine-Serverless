@@ -22,6 +22,9 @@ INSERT INTO users (
      'PENDING_DELETION', false, now(), now()),
     ('00000000-0000-4000-8000-000000000106', 'parity-csv-owner@example.test',
      'Parity CSV Owner', 'USER', 'NONE', 'EN', true, 'parity-csv-owner', 'ACTIVE',
+     false, now(), now()),
+    ('00000000-0000-4000-8000-000000000107', 'parity-recurring@example.test',
+     'Parity Recurring Owner', 'USER', 'NONE', 'EN', true, 'parity-recurring', 'ACTIVE',
      false, now(), now())
 ON CONFLICT (id) DO NOTHING;
 
@@ -43,6 +46,10 @@ INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
 SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, NULL, true
 FROM features WHERE code = 'EXPORT'
 ON CONFLICT (plan_id, feature_id) DO NOTHING;
+INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
+SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, 8, true
+FROM features WHERE code = 'RECURRING_TRANSACTIONS'
+ON CONFLICT (plan_id, feature_id) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role) VALUES
     ('00000000-0000-4000-8000-000000000101', 'ROLE_USER'),
@@ -50,7 +57,8 @@ INSERT INTO user_roles (user_id, role) VALUES
     ('00000000-0000-4000-8000-000000000103', 'ROLE_USER'),
     ('00000000-0000-4000-8000-000000000104', 'ROLE_USER'),
     ('00000000-0000-4000-8000-000000000105', 'ROLE_USER'),
-    ('00000000-0000-4000-8000-000000000106', 'ROLE_USER')
+    ('00000000-0000-4000-8000-000000000106', 'ROLE_USER'),
+    ('00000000-0000-4000-8000-000000000107', 'ROLE_USER')
 ON CONFLICT (user_id, role) DO NOTHING;
 
 INSERT INTO wallets (
@@ -65,6 +73,9 @@ INSERT INTO wallets (
      now(), now(), 0),
     ('00000000-0000-4000-8000-000000000209', 'Parity CSV Import Wallet',
      'Synthetic wallet reserved for CSV write parity', 'USD', 1000.00, 1000.00,
+     now(), now(), 0),
+    ('00000000-0000-4000-8000-000000000210', 'Parity Recurring Wallet',
+     'Synthetic wallet reserved for recurring CRUD parity', 'USD', 600.00, 600.00,
      now(), now(), 0)
 ON CONFLICT (id) DO NOTHING;
 
@@ -84,8 +95,21 @@ VALUES
      '00000000-0000-4000-8000-000000000103', 'OWNER', now(), true),
     ('00000000-0000-4000-8000-000000000214',
      '00000000-0000-4000-8000-000000000209',
-     '00000000-0000-4000-8000-000000000106', 'OWNER', now(), true)
+     '00000000-0000-4000-8000-000000000106', 'OWNER', now(), true),
+    ('00000000-0000-4000-8000-000000000215',
+     '00000000-0000-4000-8000-000000000210',
+     '00000000-0000-4000-8000-000000000107', 'OWNER', now(), true)
 ON CONFLICT (wallet_id, user_id) DO NOTHING;
+
+INSERT INTO subscriptions (
+    id, user_id, plan_id, status, billing_amount, starts_at, ends_at,
+    next_billing_at, auto_renew, created_at, updated_at
+) VALUES (
+    '00000000-0000-4000-8000-000000001107',
+    '00000000-0000-4000-8000-000000000107',
+    '00000000-0000-4000-8000-000000001101', 'ACTIVE', 0.00,
+    now(), now() + interval '3650 days', null, false, now(), now()
+) ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO stored_files (
     id, user_id, object_key, original_filename, content_type, size_bytes,
@@ -102,7 +126,11 @@ VALUES
     ('00000000-0000-4000-8000-000000000301', 'Parity Food', 'EXPENSE',
      false, 'food', '#345678', now()),
     ('00000000-0000-4000-8000-000000000302', 'Parity Salary', 'INCOME',
-     false, 'salary', '#123456', now())
+     false, 'salary', '#123456', now()),
+    ('00000000-0000-4000-8000-000000000303', 'Parity Recurring Expense', 'EXPENSE',
+     false, 'home', '#234567', now()),
+    ('00000000-0000-4000-8000-000000000304', 'Parity Recurring Income', 'INCOME',
+     false, 'salary', '#345678', now())
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO expenses (

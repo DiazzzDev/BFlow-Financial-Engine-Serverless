@@ -360,7 +360,7 @@ locals {
     "POST /api/v1/files/{id}/complete"              = "files"
     "GET /api/v1/files/{id}/download"               = "files"
     "POST /api/v1/receipts"                         = "receipts"
-      "POST /api/v1/receipts/upload"                  = "receipts"
+    "POST /api/v1/receipts/upload"                  = "receipts"
     "GET /api/v1/receipts/{id}"                     = "receipts"
     "POST /api/v1/receipts/{id}/confirm"            = "receipts"
     "DELETE /api/v1/receipts/{id}"                  = "receipts"

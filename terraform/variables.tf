@@ -169,24 +169,25 @@ variable "read_api_throttling_burst_limit" {
 }
 
 variable "write_lambda_zip_paths" {
-  description = "Paths, relative to terraform/, for the six write API Lambda archives."
+  description = "Paths, relative to terraform/, for the write API Lambda archives."
   type        = map(string)
   default = {
-    categories = "../dist/categories-write.zip"
-    budgets    = "../dist/budgets-write.zip"
-    wallets    = "../dist/wallets-write.zip"
-    incomes    = "../dist/incomes-write.zip"
-    expenses   = "../dist/expenses-write.zip"
-    transfers  = "../dist/transfers-write.zip"
+    categories       = "../dist/categories-write.zip"
+    budgets          = "../dist/budgets-write.zip"
+    wallets          = "../dist/wallets-write.zip"
+    incomes          = "../dist/incomes-write.zip"
+    expenses         = "../dist/expenses-write.zip"
+    transfers        = "../dist/transfers-write.zip"
+    "recurring-crud" = "../dist/recurring-crud.zip"
   }
 
   validation {
     condition = length(setsubtract(toset(keys(var.write_lambda_zip_paths)), toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
       ]))) == 0 && length(setsubtract(toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
     ]), toset(keys(var.write_lambda_zip_paths)))) == 0
-    error_message = "write_lambda_zip_paths must provide exactly the six write API domain archives."
+    error_message = "write_lambda_zip_paths must provide exactly the configured write API domain archives."
   }
 }
 
@@ -209,23 +210,24 @@ variable "write_database_url_parameter_names" {
   description = "SSM SecureString parameter names for each write Lambda database URL."
   type        = map(string)
   default = {
-    categories = "/bflow/serverless/write/categories/database-url"
-    budgets    = "/bflow/serverless/write/budgets/database-url"
-    wallets    = "/bflow/serverless/write/wallets/database-url"
-    incomes    = "/bflow/serverless/write/incomes/database-url"
-    expenses   = "/bflow/serverless/write/expenses/database-url"
-    transfers  = "/bflow/serverless/write/transfers/database-url"
+    categories       = "/bflow/serverless/write/categories/database-url"
+    budgets          = "/bflow/serverless/write/budgets/database-url"
+    wallets          = "/bflow/serverless/write/wallets/database-url"
+    incomes          = "/bflow/serverless/write/incomes/database-url"
+    expenses         = "/bflow/serverless/write/expenses/database-url"
+    transfers        = "/bflow/serverless/write/transfers/database-url"
+    "recurring-crud" = "/bflow/serverless/write/recurring-crud/database-url"
   }
 
   validation {
     condition = length(setsubtract(toset(keys(var.write_database_url_parameter_names)), toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
       ]))) == 0 && length(setsubtract(toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud"
       ]), toset(keys(var.write_database_url_parameter_names)))) == 0 && alltrue([
       for name in values(var.write_database_url_parameter_names) : startswith(name, "/") && !strcontains(name, "*")
     ])
-    error_message = "Write DB parameter names must contain exactly the six domains and be absolute paths without wildcards."
+    error_message = "Write DB parameter names must contain exactly the seven domains and be absolute paths without wildcards."
   }
 }
 
