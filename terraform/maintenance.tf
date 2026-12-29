@@ -55,6 +55,15 @@ resource "aws_iam_role_policy" "maintenance" {
             "kms:EncryptionContext:PARAMETER_ARN" = [local.maintenance_parameter_arn]
           }
         }
+      },
+      {
+        Sid    = "DeleteOrphanedReceiptStorageObjects"
+        Effect = "Allow"
+        Action = ["s3:DeleteObject"]
+        Resource = [
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*",
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/tmp/*",
+        ]
       }
     ]
   })
@@ -79,6 +88,7 @@ resource "aws_lambda_function" "maintenance" { # nosemgrep: terraform.aws.securi
       DATABASE_URL_PARAMETER_NAME = var.maintenance_database_url_parameter_name
       DB_POOL_MAX_CONNS           = "1"
       LOG_LEVEL                   = "INFO"
+      RECEIPT_STORAGE_BUCKET      = var.receipt_storage_bucket
     }
   }
 
@@ -132,6 +142,44 @@ resource "aws_scheduler_schedule" "idempotency_cleanup" {
     arn      = aws_lambda_function.maintenance.arn
     role_arn = aws_iam_role.scheduler_invoke.arn
     input    = jsonencode({ job = "idempotency-cleanup" })
+
+    retry_policy {
+      maximum_event_age_in_seconds = 3600
+      maximum_retry_attempts       = 2
+    }
+  }
+}
+
+resource "aws_scheduler_schedule" "wallet_invitation_cleanup" {
+  name                = "bflow-wallet-invitation-cleanup"
+  description         = "Expires overdue wallet invitations; disabled until final cutover."
+  schedule_expression = "cron(0/12 * * * ? *)"
+  state               = "DISABLED"
+  flexible_time_window { mode = "OFF" }
+
+  target {
+    arn      = aws_lambda_function.maintenance.arn
+    role_arn = aws_iam_role.scheduler_invoke.arn
+    input    = jsonencode({ job = "wallet-invitation-cleanup" })
+
+    retry_policy {
+      maximum_event_age_in_seconds = 3600
+      maximum_retry_attempts       = 2
+    }
+  }
+}
+
+resource "aws_scheduler_schedule" "stored_file_cleanup" {
+  name                = "bflow-stored-file-cleanup"
+  description         = "Deletes only aged, unreferenced stored files; disabled until final cutover."
+  schedule_expression = "cron(0 0/12 * * ? *)"
+  state               = "DISABLED"
+  flexible_time_window { mode = "OFF" }
+
+  target {
+    arn      = aws_lambda_function.maintenance.arn
+    role_arn = aws_iam_role.scheduler_invoke.arn
+    input    = jsonencode({ job = "stored-file-cleanup" })
 
     retry_policy {
       maximum_event_age_in_seconds = 3600

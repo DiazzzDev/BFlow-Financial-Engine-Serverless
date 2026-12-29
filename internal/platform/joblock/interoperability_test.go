@@ -30,7 +30,10 @@ func TestShedLockInteroperability(t *testing.T) {
 	client := &http.Client{Timeout: 3 * time.Second}
 	waitForProbe(t, ctx, client, probeURL)
 
-	for _, name := range []string{"recurringTransactions", "idempotencyCleanup"} {
+	for _, name := range []string{
+		"recurringTransactions", "idempotencyCleanup",
+		"walletInvitationCleanup", "storedFileCleanup",
+	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := pool.Exec(ctx, "UPDATE shedlock SET lock_until=timezone('utc', CURRENT_TIMESTAMP) WHERE name=$1", name); err != nil {
 				t.Fatalf("expire previous isolated lock row: %v", err)

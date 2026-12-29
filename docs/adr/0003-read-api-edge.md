@@ -35,6 +35,12 @@ Lambda no genera costo fijo por estar inactiva.
   divergencia requiere aprobación y prueba de carga antes de producción. El
   Terraform de Alcance 2 materializa esta propuesta en cada una de las 20 rutas
   GET; la configuración no se ha desplegado ni aprobado para producción.
+- `rateLimitBucketCleanup` puede retirarse después del corte de ECS porque la
+  API Go no conserva buckets Bucket4j por instancia; el ingreso pasa por las
+  reglas de throttling del API Gateway. Esto conserva un límite best-effort
+  agregado por ruta, no los 100 tokens independientes por usuario del monolito.
+  Usuarios de rutas compartidas pueden competir por la misma cuota. Mantener el
+  job del monolito hasta ese corte y no crear una schedule Go para esta limpieza.
 - Se difiere rate limiting distribuido por usuario: requeriría estado
   compartido/otro servicio y añade alcance/costo. No se añade caché: las
   respuestas dependen de datos financieros del usuario y no existe en el

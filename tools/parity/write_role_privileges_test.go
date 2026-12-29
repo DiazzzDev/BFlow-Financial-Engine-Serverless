@@ -35,7 +35,8 @@ func TestWriteRoleHasOnlyRequiredTablePrivileges(t *testing.T) {
 	}
 	want := map[string][]string{
 		"categories":                 {"SELECT", "INSERT"},
-		"stored_files":               {"SELECT", "INSERT", "UPDATE"},
+		"stored_files":               {"SELECT", "INSERT", "UPDATE", "DELETE"},
+		"wallet_invitations":         {"SELECT", "UPDATE"},
 		"receipt_uploads":            {"SELECT", "INSERT", "UPDATE"},
 		"budgets":                    {"SELECT", "INSERT", "UPDATE", "DELETE"},
 		"wallets":                    {"SELECT", "INSERT", "UPDATE", "DELETE"},

@@ -25,19 +25,19 @@ AWS routing and production cutover remain **NO VERIFICADO**.
 
 ## Pending jobs and consumers
 
-The inventory lists 14 monolith jobs/pollers: four have Go implementations (idempotency cleanup, recurring worker, and two OCR workers); these ten still need a Go destination or a documented retirement decision.
+The inventory lists 14 monolith jobs/pollers: six have Go implementations (idempotency cleanup, recurring worker, two OCR workers, wallet invitation expiry, and orphaned stored-file cleanup); seven still need a Go destination, and retirement of the rate-limit bucket cleanup is proposed for the ECS cutover.
 
 | Job / consumer | Observed trigger | Production requirement |
 | --- | --- | --- |
-| Wallet invitation expiration | Every 12 minutes | Migrate expiry transition and verify it does not revoke active invitations. |
+| Wallet invitation expiration | Lambda `bflow-maintenance`; every 12 minutes, schedule disabled | Isolated monolith parity confirmed the expired PENDING transition and leaves future invitations unchanged. AWS schedule remains disabled. |
 | Mark overdue subscriptions | Every 15 minutes | Migrate status changes and verify access behavior. |
 | Renewal reminders | Daily at 06:30 | Migrate mail/push and payment reminders with duplicate suppression; confirm provider strategy. |
 | Reconcile pending activations | Every 15 minutes | Migrate provider reconciliation and transactional state updates. |
 | Gmail automatic sync | Initial delay, then recurring | Implement token-safe sync scheduling and bounded retries. |
 | Clean expired Gmail OAuth state | Daily at 03:20 | Remove expired state without affecting active OAuth flows. |
 | Hard delete eligible accounts | Daily; accounts eligible after 30 days | Implement last: deletion is irreversible and touches Cognito, S3, shared financial history, and billing records. |
-| Clean orphaned files | Every 12 hours | Delete only unreferenced objects and retain auditability. |
-| Clean rate-limit buckets | Every 5 minutes | Migrate or replace in-memory bucket cleanup without resetting active limits. |
+| Clean orphaned files | Lambda `bflow-maintenance`; every 12 hours, schedule disabled | Deletes only unreferenced objects and rows; durable `audit_records` plus structured IDs provide traceability. A referenced old PENDING file is preserved in Go, unlike the monolith; this requested divergence is covered by isolated parity. |
+| Clean rate-limit buckets | Monolith until ECS cutover; retirement proposed | No Go schedule. API Gateway applies best-effort route-level throttling; it does not preserve monolith per-user buckets. See ADR-0003. |
 | Process Gmail import queue | SQS poller | Implement bounded consumption, retry/DLQ policy, and idempotent financial writes. |
 
 ## Release gates beyond code completion
