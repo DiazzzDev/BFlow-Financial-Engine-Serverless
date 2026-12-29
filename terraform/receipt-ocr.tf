@@ -1,5 +1,7 @@
 locals {
   receipt_ocr_results_topic_arn = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-receipt-ocr-results"
+  alerts_topic_arn              = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-serverless-alerts"
+  cloudwatch_alarm_arn_pattern  = "arn:${data.aws_partition.current.partition}:cloudwatch:${var.aws_region}:${data.aws_caller_identity.current.account_id}:alarm:*"
 }
 
 resource "aws_sqs_queue" "receipt_ocr_requests_dlq" {
@@ -74,6 +76,48 @@ data "aws_iam_policy_document" "receipt_ocr_sns_kms" {
       test     = "StringEquals"
       variable = "kms:EncryptionContext:aws:sns:topicArn"
       values   = [local.receipt_ocr_results_topic_arn]
+    }
+  }
+
+  statement {
+    sid    = "AllowAlertsTopicEncryption"
+    effect = "Allow"
+    principals {
+      type        = "Service"
+      identifiers = ["sns.amazonaws.com"]
+    }
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = ["*"]
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [local.alerts_topic_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:aws:sns:topicArn"
+      values   = [local.alerts_topic_arn]
+    }
+  }
+
+  statement {
+    sid    = "AllowCloudWatchAlarmNotifications"
+    effect = "Allow"
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com"]
+    }
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey*"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = [local.cloudwatch_alarm_arn_pattern]
     }
   }
 }

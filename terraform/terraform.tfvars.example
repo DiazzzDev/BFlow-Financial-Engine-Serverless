@@ -21,6 +21,7 @@ fcm_service_account_json_parameter_name = "/bflow/serverless/notifications/fcm-s
 email_frontend_url = "https://app.example.invalid"
 email_logo_url = "https://cdn.example.invalid/logo.svg"
 support_email = "support@example.invalid"
+alert_email   = "alerts@example.invalid"
 
 write_database_url_parameter_names = {
   categories = "/bflow/serverless/write/categories/database-url"
