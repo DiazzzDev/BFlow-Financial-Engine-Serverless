@@ -16,7 +16,7 @@ import (
 type ExecuteOperation func(context.Context, idempotency.Transaction, Scheduled) (ScheduleState, error)
 
 type Repository interface {
-	DueIDs(context.Context, time.Time) ([]string, error)
+	DueIDs(context.Context, time.Time, int) ([]string, int, error)
 	ExecuteDue(context.Context, string, time.Time, ExecuteOperation) error
 	RecordFailure(context.Context, string, string, time.Time) (*FailureNotification, error)
 }
@@ -35,24 +35,27 @@ func NewRepository(database queryDatabase, beginner pg.Beginner) Repository {
 	return &postgresRepository{database: database, beginner: beginner}
 }
 
-func (repository *postgresRepository) DueIDs(ctx context.Context, today time.Time) ([]string, error) {
-	rows, err := repository.database.Query(ctx, dueIDsSQL, dateOnly(today))
+func (repository *postgresRepository) DueIDs(ctx context.Context, today time.Time, limit int) ([]string, int, error) {
+	rows, err := repository.database.Query(ctx, dueIDsSQL, dateOnly(today), limit)
 	if err != nil {
-		return nil, fmt.Errorf("list due recurring transactions: %w", err)
+		return nil, 0, fmt.Errorf("list due recurring transactions: %w", err)
 	}
 	defer rows.Close()
 	ids := make([]string, 0)
+	dueCount := 0
 	for rows.Next() {
 		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan due recurring transaction ID: %w", err)
+		var count int64
+		if err := rows.Scan(&id, &count); err != nil {
+			return nil, 0, fmt.Errorf("scan due recurring transaction ID: %w", err)
 		}
+		dueCount = int(count)
 		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read due recurring transactions: %w", err)
+		return nil, 0, fmt.Errorf("read due recurring transactions: %w", err)
 	}
-	return ids, nil
+	return ids, dueCount, nil
 }
 
 func (repository *postgresRepository) ExecuteDue(ctx context.Context, id string, today time.Time, operation ExecuteOperation) error {

@@ -36,11 +36,11 @@ El lock compartido protege contra ejecución simultánea. EventBridge permanece 
 
 La migración del worker recurrente limita cada invocación a 500 filas por defecto (`RECURRING_MAX_PER_INVOCATION`, configurable) y reserva 10 segundos antes del deadline de Lambda (`RECURRING_DEADLINE_MARGIN`, configurable). Las filas se obtienen en orden `next_execution_date, id`; el query devuelve el total debido y solo materializa hasta el tope. Las restantes continúan en el siguiente tick. Cada recurrencia conserva su transacción propia; el bucle no abre una transacción envolvente. Esto difiere del monolito cuando el backlog supera el límite o el deadline se acerca. El cambio queda aislado en un commit propio, con pruebas de límite y deadline; no incorpora SQS ni cambia el flujo de una recurrencia individual.
 
-## Verificación prevista
+## Verificación
 
-- Probar el límite recurrente y deadline de Lambda en Go, y demostrar que el resto sigue debido para el próximo tick.
-- Probar ambas direcciones del lock con la base desechable del compose aislado y el `SchedulingErrorConfiguration.lockProvider` real del monolito.
-- Mantener las schedules de EventBridge deshabilitadas; no consultar ni modificar estado remoto.
+- J2: `go test -count=1 -v ./internal/recurring` pasó dentro del contenedor aislado. Incluye más recurrencias que el tope, el siguiente tick, margen de deadline corto, logs estructurados y lectura de configuración.
+- J3: pendiente en este commit; se registrará aquí el resultado de la prueba bidireccional con la base desechable y el proveedor real del monolito.
+- No se consultó ni modificó estado remoto de EventBridge; las schedules siguen `DISABLED` por defecto en Terraform.
 
 ## NO VERIFICADO
 

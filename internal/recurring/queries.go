@@ -1,9 +1,11 @@
 package recurring
 
 const dueIDsSQL = `
-	SELECT id::text FROM recurring_transactions
+	SELECT id::text, COUNT(*) OVER() AS due_count FROM recurring_transactions
 	WHERE active=true AND next_execution_date <= $1::date
-	AND (end_date IS NULL OR end_date >= $1::date)`
+	AND (end_date IS NULL OR end_date >= $1::date)
+	ORDER BY next_execution_date, id
+	LIMIT $2`
 
 const lockDueSQL = `
 	SELECT r.id::text,r.user_id::text,u.status,LOWER(COALESCE(u.language,'es')),

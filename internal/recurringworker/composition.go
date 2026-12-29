@@ -18,6 +18,10 @@ import (
 type EventHandler func(context.Context, events.CloudWatchEvent) error
 
 func NewHandler(ctx context.Context, pool *pgxpool.Pool, config aws.Config, emailSettings effects.EmailSettings) (EventHandler, error) {
+	limits, err := recurring.ExecutionLimitsFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
 	writer := transactions.NewWriteService(transactions.NewWriteRepository(pool, pool))
 	creator := transactionCreator{service: writer}
 	notifier, failureMailer, err := effects.NewAWSNotificationDispatcher(ctx, config,
@@ -25,8 +29,9 @@ func NewHandler(ctx context.Context, pool *pgxpool.Pool, config aws.Config, emai
 	if err != nil {
 		return nil, err
 	}
-	service := recurring.NewServiceWithEffects(recurring.NewRepository(pool, pool), creator,
-		logging.New(), notifier, failureMailer)
+	logger := logging.New()
+	service := recurring.NewServiceWithEffectsAndLimits(recurring.NewRepository(pool, pool), creator,
+		logger, notifier, failureMailer, limits)
 	return recurring.NewHandler(service).Handle, nil
 }
 

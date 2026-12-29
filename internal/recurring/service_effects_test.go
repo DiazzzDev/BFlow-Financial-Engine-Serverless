@@ -41,8 +41,8 @@ type failureTestRepository struct {
 	recorded     bool
 }
 
-func (*failureTestRepository) DueIDs(context.Context, time.Time) ([]string, error) {
-	return []string{"recurring-1"}, nil
+func (*failureTestRepository) DueIDs(context.Context, time.Time, int) ([]string, int, error) {
+	return []string{"recurring-1"}, 1, nil
 }
 
 func (repository *failureTestRepository) ExecuteDue(ctx context.Context, _ string, today time.Time, operation ExecuteOperation) error {

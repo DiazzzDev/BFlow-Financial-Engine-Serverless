@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +24,42 @@ type Service struct {
 	logger        *slog.Logger
 	notifier      effects.Notifier
 	failureMailer effects.RecurringFailureMailer
+	limits        ExecutionLimits
+}
+
+const (
+	DefaultMaxPerInvocation = 500
+	DefaultDeadlineMargin   = 10 * time.Second
+)
+
+// ExecutionLimits bounds each Lambda invocation and reserves time to stop
+// before the runtime deadline. Remaining due rows are retried on the next tick.
+type ExecutionLimits struct {
+	MaxPerInvocation int
+	DeadlineMargin   time.Duration
+}
+
+func DefaultExecutionLimits() ExecutionLimits {
+	return ExecutionLimits{MaxPerInvocation: DefaultMaxPerInvocation, DeadlineMargin: DefaultDeadlineMargin}
+}
+
+func ExecutionLimitsFromEnvironment() (ExecutionLimits, error) {
+	limits := DefaultExecutionLimits()
+	if raw := strings.TrimSpace(os.Getenv("RECURRING_MAX_PER_INVOCATION")); raw != "" {
+		max, err := strconv.Atoi(raw)
+		if err != nil || max < 1 {
+			return ExecutionLimits{}, errors.New("RECURRING_MAX_PER_INVOCATION must be a positive integer")
+		}
+		limits.MaxPerInvocation = max
+	}
+	if raw := strings.TrimSpace(os.Getenv("RECURRING_DEADLINE_MARGIN")); raw != "" {
+		margin, err := time.ParseDuration(raw)
+		if err != nil || margin < 0 {
+			return ExecutionLimits{}, errors.New("RECURRING_DEADLINE_MARGIN must be a non-negative duration")
+		}
+		limits.DeadlineMargin = margin
+	}
+	return limits, nil
 }
 
 func NewService(repository Repository, creator Creator, logger *slog.Logger) *Service {
@@ -33,24 +71,73 @@ func NewServiceWithNotifier(repository Repository, creator Creator, logger *slog
 }
 
 func NewServiceWithEffects(repository Repository, creator Creator, logger *slog.Logger, notifier effects.Notifier, failureMailer effects.RecurringFailureMailer) *Service {
+	return NewServiceWithEffectsAndLimits(repository, creator, logger, notifier, failureMailer, DefaultExecutionLimits())
+}
+
+func NewServiceWithEffectsAndLimits(repository Repository, creator Creator, logger *slog.Logger, notifier effects.Notifier, failureMailer effects.RecurringFailureMailer, limits ExecutionLimits) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Service{repository: repository, creator: creator, logger: logger, notifier: notifier, failureMailer: failureMailer}
+	defaults := DefaultExecutionLimits()
+	if limits.MaxPerInvocation < 1 {
+		limits.MaxPerInvocation = defaults.MaxPerInvocation
+	}
+	if limits.DeadlineMargin < 0 {
+		limits.DeadlineMargin = defaults.DeadlineMargin
+	}
+	return &Service{repository: repository, creator: creator, logger: logger, notifier: notifier, failureMailer: failureMailer, limits: limits}
 }
 
 func (service *Service) Run(ctx context.Context, today time.Time) error {
+	started := time.Now()
 	today = dateOnly(today)
-	ids, err := service.repository.DueIDs(ctx, today)
+	ids, dueCount, err := service.repository.DueIDs(ctx, today, service.limits.MaxPerInvocation)
 	if err != nil {
+		service.logBatch(ctx, 0, 0, 0, 0, started, "load_failed")
 		return err
 	}
+	processed, failed := 0, 0
+	stopReason := "complete"
 	for _, id := range ids {
+		if processed >= service.limits.MaxPerInvocation {
+			stopReason = "limit_reached"
+			break
+		}
+		if service.shouldStop(ctx) {
+			stopReason = "deadline_margin"
+			break
+		}
 		if err := service.executeOne(ctx, id, today); err != nil {
+			failed++
 			service.recordFailure(ctx, id, err)
 		}
+		processed++
 	}
+	deferred := dueCount - processed
+	if deferred < 0 {
+		deferred = 0
+	}
+	service.logBatch(ctx, dueCount, processed, failed, deferred, started, stopReason)
 	return nil
+}
+
+func (service *Service) shouldStop(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return true
+	}
+	deadline, ok := ctx.Deadline()
+	return ok && time.Until(deadline) <= service.limits.DeadlineMargin
+}
+
+func (service *Service) logBatch(ctx context.Context, due, processed, failed, deferred int, started time.Time, reason string) {
+	service.logger.InfoContext(ctx, "recurring batch completed",
+		"due", due,
+		"processed", processed,
+		"failed", failed,
+		"deferred", deferred,
+		"duration_ms", time.Since(started).Milliseconds(),
+		"stop_reason", reason,
+	)
 }
 
 func (service *Service) executeOne(ctx context.Context, id string, today time.Time) error {
