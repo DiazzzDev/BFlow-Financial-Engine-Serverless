@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.x"
+          go-version: "1.27.5"
           cache: true
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -28,12 +28,15 @@ jobs:
           terraform validate
       - name: Check migration grants
         run: python3 -m unittest scripts/test_check_migration_grants.py && python3 scripts/check-migration-grants.py
+      - name: Test deployment input checks
+        run: python3 -m unittest discover -s scripts -p 'test_check_*.py'
       - name: Build every Lambda artifact
         run: bash scripts/build-lambdas.sh
       - name: Verify Lambda archives and Terraform references
         run: |
           python3 - <<'PY'
           import pathlib
+          import struct
           import zipfile
 
           root = pathlib.Path("dist")
@@ -44,5 +47,11 @@ jobs:
               with zipfile.ZipFile(archive) as bundle:
                   if "bootstrap" not in bundle.namelist():
                       raise SystemExit(f"{archive} does not contain bootstrap")
+                  bootstrap = bundle.read("bootstrap")
+                  if bootstrap[:4] != b"\x7fELF" or len(bootstrap) < 20:
+                      raise SystemExit(f"{archive} bootstrap is not an ELF executable")
+                  byte_order = "<" if bootstrap[5] == 1 else ">" if bootstrap[5] == 2 else None
+                  if byte_order is None or struct.unpack(f"{byte_order}H", bootstrap[18:20])[0] != 183:
+                      raise SystemExit(f"{archive} bootstrap is not Linux ARM64 (Graviton)")
           print(f"Validated {len(archives)} Lambda archives")
           PY

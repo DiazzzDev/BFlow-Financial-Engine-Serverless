@@ -2,6 +2,8 @@
 
 This matrix is derived from the current status fields in [`v2-endpoint-map.json`](v2-endpoint-map.json) and the job inventory in [`alcance4-inventario.md`](alcance4-inventario.md). A route marked implemented in that inventory still needs stage and production integration evidence; it does not prove deployment readiness.
 
+**Pipeline/production status:** Go and infrastructure CI do not receive AWS credentials. `deploy.yml` now preflights its environment inputs, state handoff, expected AWS account, and runtime parameter/secret metadata. The IAM policy specification is in [`pipeline-iam.md`](pipeline-iam.md), but no AWS role or production environment was exercised in this change. Staging role permissions and apply, production approvals, state import, and runtime secret availability remain **NO VERIFICADO**; a green repository gate is not production readiness.
+
 ## Pending HTTP operations
 
 There are 6 pending operations out of 101 logical operations in the endpoint map (95 are marked implemented). The paths below are canonical v2 routes; v1 aliases are listed in the map. Q-A's eight operations, Q-B's nine recurring CRUD operations, Q23's five subscription operations, and Q25's six Gmail routes have isolated HTTP parity in their tested cases. `GET /api/v2/transfers/{id}` remains pending: this repo has no handler or Terraform route.

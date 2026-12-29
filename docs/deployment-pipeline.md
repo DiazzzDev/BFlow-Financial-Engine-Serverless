@@ -13,6 +13,13 @@
 | `deploy.yml` | Manual desde `main` | Construye artefactos, crea un plan Terraform guardado y, tras aprobación del environment, aplica exactamente ese plan. |
 | `architecture-pages.yml` | Push de cambios en `docs/architecture` y manual | Publica el diagrama web de arquitectura. |
 
+`deploy.yml` valida en plan que estén presentes los inputs Terraform obligatorios
+y que no queden placeholders; después de asumir el rol de plan comprueba el
+account ID esperado y la existencia/tipo de los parámetros SSM y el secreto de
+Gmail por metadata, sin leer sus valores. `apply` repite el control de estado,
+backend, rol y account ID en su propio environment. Revisa
+[`pipeline-iam.md`](pipeline-iam.md) antes de configurar los cuatro environments.
+
 El CI de PR no recibe credenciales AWS ni aplica infraestructura. CI valida el código y la infraestructura contenida en este repo; no clona el monolito ni ejecuta pruebas de paridad. La comparación de comportamiento con el monolito queda como herramienta local de migración, fuera del gate de calidad interna.
 
 ## Preparación inicial de estado remoto
@@ -38,8 +45,9 @@ El workflow de despliegue se niega a continuar mientras `TF_STATE_READY` no sea 
 
 Crear cuatro ambientes: `staging-plan`, `staging`, `production-plan` y `production`.
 
-- En `staging-plan` y `production-plan`, definir variables `TF_STATE_READY=true`, `TF_STATE_BUCKET`, `AWS_REGION` y `AWS_PLAN_ROLE_ARN`. Agregar el secret `TF_VARS_HCL` con el contenido HCL equivalente a `terraform/terraform.tfvars.example`, reemplazando los ejemplos con valores reales del entorno. Guardarlo como secret para no exponer IDs o URLs internas.
-- En `staging` y `production`, definir `TF_STATE_BUCKET`, `AWS_REGION` y `AWS_APPLY_ROLE_ARN`.
+- En los cuatro environments, definir `TF_STATE_READY=true`, `TF_STATE_BUCKET`, `AWS_REGION` y el `AWS_ACCOUNT_ID` esperado de 12 dígitos.
+- En `staging-plan` y `production-plan`, definir `AWS_PLAN_ROLE_ARN` y el secret `TF_VARS_HCL` con valores del entorno. El preflight comprueba variables requeridas y placeholders sin imprimir valores.
+- En `staging` y `production`, definir `AWS_APPLY_ROLE_ARN`. El preflight de apply vuelve a validar variables de backend y cuenta para ese environment.
 - Configurar `production` con required reviewers y restricción de rama `main`. Se recomienda requerir aprobación también para `production-plan` cuando la lectura de estado/plan sea restringida.
 - En la confianza OIDC, restringir `sub` al repositorio y environment que corresponda. El rol plan debe permitir leer estado, locks y datos AWS requeridos por Terraform, pero no mutar recursos. El rol apply recibe permisos de mutación acotados a los recursos del stack y al prefijo de estado.
 
@@ -60,6 +68,7 @@ La migración de base de datos sigue siendo un workflow independiente y debe eje
 ## Límites actuales
 
 - La pipeline no crea el bucket de estado, roles OIDC, environments ni reglas de aprobación; se configuran una sola vez en AWS/GitHub.
+- Los roles plan/apply y sus permisos reales AWS están **NO VERIFICADO** hasta que un plan staging y un apply staging pasen con esos roles. La especificación de acciones mínimas está en [`pipeline-iam.md`](pipeline-iam.md); no considerar prod listo por un CI verde.
 - El deploy está deliberadamente restringido a `main` y solo construye artefactos Go para `linux/arm64`.
 - No se ejecuta Terraform apply en PR, push, ni durante el arranque de una Lambda.
 - El summary expone el diff de Terraform; por eso no se deben pasar secretos en `TF_VARS_HCL`. Los secretos de runtime siguen en SSM/Secrets Manager.

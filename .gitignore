@@ -1,4 +1,6 @@
 /dist/
+__pycache__/
+**/__pycache__/
 /read-*-summary.json
 /terraform/.terraform/
 /terraform/*.tfstate
