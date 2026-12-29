@@ -28,10 +28,14 @@ github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.21 h1:JJeP2kce
 github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.21/go.mod h1:I8cf1HPh/5YwP4ng0CXgRobUoHmOPCc3VqGyBZZJfps=
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.3 h1:jBPGE7f+jSsbMnvkXhP1RVujZeQRVfzmgNF98s1Gx6o=
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.21.3/go.mod h1:78fgnCQ9cOROGry8oyDkYCqLDdrbmOFoa/pOI6jbhlE=
+github.com/aws/aws-sdk-go-v2/service/kms v1.66.1 h1:VHpXNX8cXOBJYq59BM6yL30xVHot0TaQCYKoLJC1ceM=
+github.com/aws/aws-sdk-go-v2/service/kms v1.66.1/go.mod h1:UQi/LLb0oOHBLqhomNxqbUgCh3fHs9uPnFdPguMecFo=
 github.com/aws/aws-sdk-go-v2/service/rekognition v1.58.0 h1:tffBqo92LWzgBjzIi4ZGmGtbr6U/KsVby1NgSbkEFWg=
 github.com/aws/aws-sdk-go-v2/service/rekognition v1.58.0/go.mod h1:ane7ZVCfh1bTiziJAHIwC6EDvUP538No6zE1Moe1y0Q=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.119.4 h1:Z7GYax8V4YP6gLo0fRPLmULA5B4eHpBjgwHfLB3Wt+k=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.119.4/go.mod h1:u93C78Wq7bjyvArWRXKzF0FpoI7BtK/huhy90yROpL0=
+github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.4 h1:5kVkj+fL4QU++Y/eRFwlkPiNfSnvgkgM4HKSYHU5aR0=
+github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.4/go.mod h1:pkZCFq0quMJaYKB9Yrt/zagJUvxCDj6tawiLu3DVw7Q=
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.38.0 h1:Nz9WltbMWYjdToRqG4hXAEPzf/UVI7qgqcI5nimJr+w=
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.38.0/go.mod h1:XUFz1JwejDI6wpMZ1hkBd4wWQbsoi4whFbU4zgyJAgw=
 github.com/aws/aws-sdk-go-v2/service/sqs v1.52.10 h1:ojdbdSOuwvVqcY+yfFO7Kz9Qow7brLZCALVBhorjUv8=

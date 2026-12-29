@@ -1,5 +1,5 @@
 locals {
-  write_domains = toset(["categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"])
+  write_domains = toset(["categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions", "gmail"])
   write_log_group_names = {
     for domain in local.write_domains : domain => "/aws/lambda/bflow-${domain}-write"
   }
@@ -58,6 +58,26 @@ locals {
       }
     },
   ]
+  gmail_api_runtime_statements = [
+    {
+      Sid      = "ReadGmailOAuthClientSecret"
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = [var.gmail_oauth_secret_arn]
+    },
+    {
+      Sid      = "EncryptAndDecryptGmailRefreshTokens"
+      Effect   = "Allow"
+      Action   = ["kms:Encrypt", "kms:Decrypt"]
+      Resource = [data.aws_kms_alias.gmail_refresh_tokens.target_key_arn]
+    },
+    {
+      Sid      = "QueueGmailImports"
+      Effect   = "Allow"
+      Action   = ["sqs:SendMessage"]
+      Resource = [aws_sqs_queue.gmail_imports.arn]
+    }
+  ]
   budget_email_statement = {
     Sid      = "SendBudgetNotificationEmail"
     Effect   = "Allow"
@@ -109,7 +129,17 @@ locals {
     "PATCH /api/v1/recurring/{id}/activate"                     = "recurring-crud"
     "PATCH /api/v1/recurring/{id}/deactivate"                   = "recurring-crud"
     "PATCH /api/v1/recurring/{id}/end-date"                     = "recurring-crud"
+    "GET /api/v1/integrations/gmail/status"                     = "gmail"
+    "GET /api/v1/integrations/gmail/connect"                    = "gmail"
+    "GET /api/v1/integrations/gmail/callback"                   = "gmail"
+    "GET /api/v1/integrations/gmail/imports"                    = "gmail"
+    "POST /api/v1/integrations/gmail/sync"                      = "gmail"
+    "DELETE /api/v1/integrations/gmail"                         = "gmail"
   }
+  write_public_routes = toset([
+    "GET /api/v1/integrations/gmail/callback",
+    "GET /api/v2/integrations/gmail/callback",
+  ])
   write_routes_v2 = {
     for route, domain in local.write_routes_v1 : (
       route == "POST /api/v1/tranfers" ? "POST /api/v2/transfers" : replace(route, "/api/v1/", "/api/v2/")
@@ -183,6 +213,7 @@ resource "aws_iam_role_policy" "write_api" {
       [for statement in [local.budget_email_statement] : statement if each.key == "expenses"],
       [for statement in [local.budget_email_statement] : statement if each.key == "wallets"],
       [for statement in local.polar_runtime_statements : statement if each.key == "subscriptions"],
+      [for statement in local.gmail_api_runtime_statements : statement if each.key == "gmail"],
     )
   })
 }
@@ -220,6 +251,11 @@ resource "aws_lambda_function" "write_api" { # nosemgrep: terraform.aws.security
       POLAR_PRODUCT_ID_PRO_MONTHLY      = var.polar_product_id_pro_monthly
       POLAR_PRODUCT_ID_PRO_YEARLY       = var.polar_product_id_pro_yearly
       POLAR_APP_BASE_URL                = var.email_frontend_url
+      } : each.key == "gmail" ? {
+      GMAIL_IMPORT_QUEUE_URL = aws_sqs_queue.gmail_imports.url
+      GMAIL_OAUTH_SECRET_ARN = var.gmail_oauth_secret_arn
+      GMAIL_API_BASE_URL     = local.gmail_api_base_url
+      APP_FRONTEND_URL       = var.email_frontend_url
     } : {})
   }
 
@@ -244,8 +280,8 @@ resource "aws_apigatewayv2_route" "write_api" {
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.write_api[each.value].id}"
 
-  authorization_type = "CUSTOM"
-  authorizer_id      = aws_apigatewayv2_authorizer.cookie_or_bearer.id
+  authorization_type = contains(local.write_public_routes, each.key) ? "NONE" : "CUSTOM"
+  authorizer_id      = contains(local.write_public_routes, each.key) ? null : aws_apigatewayv2_authorizer.cookie_or_bearer.id
 }
 
 resource "aws_lambda_permission" "write_api" {

@@ -132,6 +132,10 @@ services:
       DB_USER: bflow_read_test
       DB_PASSWORD: local-only
       DB_SSL_MODE: disable
+      BASE_URL: http://monolith:8080
+      FRONTEND_URL: http://localhost:5173
+      GMAIL_CLIENT_ID: isolated-gmail-client
+      GMAIL_CLIENT_SECRET: isolated-gmail-secret
       COGNITO_ISSUER_URI: http://jwks:8080/test-issuer
       COGNITO_USER_POOL_ID: us-east-1_testpool
       COGNITO_WEB_CLIENT_ID: parity-web
@@ -195,6 +199,10 @@ services:
       DB_USER: bflow_read_test
       DB_PASSWORD: local-only
       DB_SSL_MODE: disable
+      BASE_URL: http://monolith-go:8080
+      FRONTEND_URL: http://localhost:5173
+      GMAIL_CLIENT_ID: isolated-gmail-client
+      GMAIL_CLIENT_SECRET: isolated-gmail-secret
       COGNITO_ISSUER_URI: http://jwks:8080/test-issuer
       COGNITO_USER_POOL_ID: us-east-1_testpool
       COGNITO_WEB_CLIENT_ID: parity-web
@@ -364,10 +372,12 @@ services:
       - |
         psql -v ON_ERROR_STOP=1 -f /seed.sql
         psql -v ON_ERROR_STOP=1 -f /subscription-reminder-migration.sql
+        psql -v ON_ERROR_STOP=1 -f /gmail-auto-sync-migration.sql
         psql -v ON_ERROR_STOP=1 -f /write-role-grants.sql
     volumes:
       - ../../testdata/seed/001-read-api.sql:/seed.sql:ro
       - ../../db/migrations/V47__subscription_reminder_fanout.sql:/subscription-reminder-migration.sql:ro
+      - ../../db/migrations/V48__gmail_auto_sync_jobs.sql:/gmail-auto-sync-migration.sql:ro
       - ../../docs/sql/bflow_go_rw.sql:/write-role-grants.sql:ro
     depends_on:
       db-go:

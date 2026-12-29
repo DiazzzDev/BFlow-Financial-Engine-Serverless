@@ -213,13 +213,14 @@ variable "write_lambda_zip_paths" {
     transfers        = "../dist/transfers-write.zip"
     "recurring-crud" = "../dist/recurring-crud.zip"
     subscriptions    = "../dist/subscriptions-write.zip"
+    gmail            = "../dist/gmail.zip"
   }
 
   validation {
     condition = length(setsubtract(toset(keys(var.write_lambda_zip_paths)), toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions", "gmail"
       ]))) == 0 && length(setsubtract(toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions", "gmail"
     ]), toset(keys(var.write_lambda_zip_paths)))) == 0
     error_message = "write_lambda_zip_paths must provide exactly the configured write API domain archives."
   }
@@ -252,17 +253,18 @@ variable "write_database_url_parameter_names" {
     transfers        = "/bflow/serverless/write/transfers/database-url"
     "recurring-crud" = "/bflow/serverless/write/recurring-crud/database-url"
     subscriptions    = "/bflow/serverless/write/subscriptions/database-url"
+    gmail            = "/bflow/serverless/write/gmail/database-url"
   }
 
   validation {
     condition = length(setsubtract(toset(keys(var.write_database_url_parameter_names)), toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions", "gmail"
       ]))) == 0 && length(setsubtract(toset([
-      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions"
+      "categories", "budgets", "wallets", "incomes", "expenses", "transfers", "recurring-crud", "subscriptions", "gmail"
       ]), toset(keys(var.write_database_url_parameter_names)))) == 0 && alltrue([
       for name in values(var.write_database_url_parameter_names) : startswith(name, "/") && !strcontains(name, "*")
     ])
-    error_message = "Write DB parameter names must contain exactly the seven domains and be absolute paths without wildcards."
+    error_message = "Write DB parameter names must contain exactly the configured domains and be absolute paths without wildcards."
   }
 }
 
@@ -350,6 +352,17 @@ variable "maintenance_database_url_parameter_name" {
     condition     = startswith(var.maintenance_database_url_parameter_name, "/") && !strcontains(var.maintenance_database_url_parameter_name, "*")
     error_message = "Maintenance database parameter name must be an absolute path without wildcards."
   }
+}
+
+variable "gmail_oauth_secret_arn" {
+  description = "ARN of the existing Secrets Manager secret used by the monolith for Gmail OAuth client credentials."
+  type        = string
+}
+
+variable "gmail_api_base_url" {
+  description = "Optional public API base URL for the Gmail OAuth callback; defaults to the configured HTTP API stage URL."
+  type        = string
+  default     = ""
 }
 
 variable "reserved_concurrent_executions" {

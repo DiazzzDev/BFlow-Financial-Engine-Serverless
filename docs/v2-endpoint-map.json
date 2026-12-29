@@ -335,7 +335,7 @@
       "externalEffects": [
         "Gmail"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/sync",
       "routeV1": "/api/v1/integrations/gmail/sync",
@@ -927,7 +927,7 @@
       "externalEffects": [
         "Gmail"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/status",
       "routeV1": "/api/v1/integrations/gmail/status",
@@ -939,7 +939,7 @@
       "externalEffects": [
         "Gmail"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/imports",
       "routeV1": "/api/v1/integrations/gmail/imports",
@@ -951,7 +951,7 @@
       "externalEffects": [
         "Gmail"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/connect",
       "routeV1": "/api/v1/integrations/gmail/connect",
@@ -963,7 +963,7 @@
       "externalEffects": [
         "Gmail"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/callback",
       "routeV1": "/api/v1/integrations/gmail/callback",
@@ -1097,7 +1097,7 @@
       "externalEffects": [
         "Gmail"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail",
       "routeV1": "/api/v1/integrations/gmail",

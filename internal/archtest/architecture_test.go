@@ -17,17 +17,23 @@ var domainPackages = map[string]bool{
 	"budgets": true, "categories": true, "contact": true, "dashboard": true,
 	"legal": true, "maintenance": true, "notifications": true, "plans": true, "polar": true, "subscriptions": true,
 	"files": true, "receipts": true, "recurring": true, "transactions": true, "transfers": true, "users": true,
-	"wallets": true,
+	"wallets": true, "gmail": true,
 }
 
 var commandDomains = map[string]string{
 	"auth": "session", "authz": "authn", "budgets": "budgets", "budgets-write": "budgets",
 	"categories": "categories", "categories-write": "categories", "contact": "contact",
 	"dashboard": "dashboard", "expenses-write": "transactions", "incomes-write": "transactions",
+	"gmail": "gmail", "gmail-auto-sync": "gmail", "gmail-import": "gmail", "gmail-jobs": "gmail",
 	"files": "files", "receipts": "receipts", "receipt-ocr-request": "receipts", "receipt-ocr-result": "receipts",
 	"legal": "legal", "maintenance": "maintenance", "notifications": "notifications",
 	"plans": "plans", "recurring": "recurring", "subscription-reminders": "subscriptions", "subscription-webhooks": "polar", "subscriptions-jobs": "subscriptions", "subscriptions-write": "subscriptions", "transactions": "transactions",
 	"transfers": "transfers", "transfers-write": "transfers", "users": "users", "wallets": "wallets", "wallets-write": "wallets",
+}
+
+var commandDomainBridges = map[string]map[string]bool{
+	// Receipt and Gmail OCR share the existing Textract completion queue.
+	"receipt-ocr-result": {"gmail": true},
 }
 
 func TestProductionImportBoundaries(t *testing.T) {
@@ -101,7 +107,7 @@ func inspectCommand(command, file string, imports []string) []string {
 	violations := make([]string, 0)
 	for _, imported := range imports {
 		importedDomain := internalDomain(imported)
-		if importedDomain == "" || importedDomain == domain || importedDomain == "platform" || importedDomain == "authz" || importedDomain == "authn" {
+		if importedDomain == "" || importedDomain == domain || importedDomain == "platform" || importedDomain == "authz" || importedDomain == "authn" || commandDomainBridges[command][importedDomain] {
 			continue
 		}
 		violations = append(violations, file+": command imports outside its domain/platform/authz set: "+imported)

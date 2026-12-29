@@ -1,7 +1,8 @@
 locals {
-  receipt_ocr_results_topic_arn = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-receipt-ocr-results"
-  alerts_topic_arn              = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-serverless-alerts"
-  cloudwatch_alarm_arn_pattern  = "arn:${data.aws_partition.current.partition}:cloudwatch:${var.aws_region}:${data.aws_caller_identity.current.account_id}:alarm:*"
+  receipt_ocr_results_topic_arn      = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-receipt-ocr-results"
+  receipt_ocr_database_parameter_arn = local.write_parameter_arns["gmail"]
+  alerts_topic_arn                   = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-serverless-alerts"
+  cloudwatch_alarm_arn_pattern       = "arn:${data.aws_partition.current.partition}:cloudwatch:${var.aws_region}:${data.aws_caller_identity.current.account_id}:alarm:*"
 }
 
 resource "aws_sqs_queue" "receipt_ocr_requests_dlq" {
@@ -256,7 +257,7 @@ resource "aws_iam_role_policy" "receipt_ocr" {
       {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
-        Resource = local.read_parameter_arns
+        Resource = [local.receipt_ocr_database_parameter_arn]
       },
       {
         Effect   = "Allow"
@@ -264,7 +265,7 @@ resource "aws_iam_role_policy" "receipt_ocr" {
         Resource = "*"
         Condition = {
           StringEquals               = { "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}" }
-          "ForAnyValue:StringEquals" = { "kms:EncryptionContext:PARAMETER_ARN" = local.read_parameter_arns }
+          "ForAnyValue:StringEquals" = { "kms:EncryptionContext:PARAMETER_ARN" = [local.receipt_ocr_database_parameter_arn] }
         }
       },
       {
@@ -289,9 +290,28 @@ resource "aws_iam_role_policy" "receipt_ocr" {
           "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.jpeg",
           "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.png",
           "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/*.pdf",
+          "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/tmp/gmail/*",
         ]
+      },
+      each.key == "result" ? {
+        Effect   = "Allow"
+        Action   = ["s3:DeleteObject"]
+        Resource = ["arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/tmp/gmail/*"]
+        } : {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = ["arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*"]
       }
     ]
+  })
+}
+
+resource "aws_iam_role_policy" "receipt_ocr_result_notifications" {
+  name = "bflow-receipt-ocr-result-notifications"
+  role = aws_iam_role.receipt_ocr["result"].id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = concat(local.notification_runtime_statements, [local.budget_email_statement])
   })
 }
 
@@ -311,13 +331,18 @@ resource "aws_lambda_function" "receipt_ocr" { # nosemgrep: terraform.aws.securi
   # Semgrep exception reviewed in docs/security-exceptions.md.
   environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
-      DATABASE_URL_PARAMETER_NAME    = var.database_url_parameter_name
-      DB_POOL_MAX_CONNS              = tostring(var.db_pool_max_conns)
-      RECEIPT_STORAGE_BUCKET         = var.receipt_storage_bucket
-      RECEIPT_OCR_REQUESTS_QUEUE_URL = aws_sqs_queue.receipt_ocr_requests.url
-      RECEIPT_OCR_RESULTS_TOPIC_ARN  = aws_sns_topic.receipt_ocr_results.arn
-      TEXTRACT_NOTIFICATION_ROLE_ARN = aws_iam_role.textract_notification.arn
-      LOG_LEVEL                      = "INFO"
+      DATABASE_URL_PARAMETER_NAME             = var.write_database_url_parameter_names["gmail"]
+      DB_POOL_MAX_CONNS                       = tostring(var.db_pool_max_conns)
+      RECEIPT_STORAGE_BUCKET                  = var.receipt_storage_bucket
+      RECEIPT_OCR_REQUESTS_QUEUE_URL          = aws_sqs_queue.receipt_ocr_requests.url
+      RECEIPT_OCR_RESULTS_TOPIC_ARN           = aws_sns_topic.receipt_ocr_results.arn
+      TEXTRACT_NOTIFICATION_ROLE_ARN          = aws_iam_role.textract_notification.arn
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
+      FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
+      APP_FRONTEND_URL                        = var.email_frontend_url
+      APP_EMAIL_LOGO_URL                      = var.email_logo_url
+      SUPPORT_EMAIL                           = var.support_email
+      LOG_LEVEL                               = "INFO"
     }
   }
   depends_on = [aws_cloudwatch_log_group.receipt_ocr]

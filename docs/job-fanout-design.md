@@ -1,6 +1,6 @@
-# Diseño futuro: fan-out de jobs con SQS
+# Fan-out de jobs con SQS
 
-Diseño solamente. No se crean colas, workers ni cambios de código en este bloque. Se aplicará cuando se migren `gmailAutoSync`, `accountHardDeletion` y `sendRenewalReminders`, después de documentar paridad y revisar los efectos externos de cada worker.
+Q25 implementa el fan-out de `gmailAutoSync`. El diseño de `accountHardDeletion` y `sendRenewalReminders` queda para sus slices, después de documentar paridad y revisar los efectos externos.
 
 ## Forma común
 
@@ -13,7 +13,7 @@ Diseño solamente. No se crean colas, workers ni cambios de código en este bloq
 
 ## Gmail auto sync
 
-Un mensaje por usuario con integración `CONNECTED` y wallet configurada. La clave lógica usa usuario, integración y ventana de sincronización; se mantiene el lookback de un día y el máximo actual de 100 mensajes por cuenta. Concurrencia máxima inicial: 5. Reusar la unicidad de importación por mensaje de Gmail para que una recepción repetida no cree transacciones duplicadas; enviar errores permanentes a DLQ y reintentar errores transitorios.
+Implementado en Q25: un mensaje FIFO por usuario con integración `CONNECTED` y wallet configurada. La clave persistente usa usuario, integración y `logical_run_id`; se mantiene el lookback de un día y máximo de 100 mensajes por cuenta. Concurrencia máxima: 5. Reutiliza la unicidad por mensaje de Gmail para no crear transacciones duplicadas. La cola tiene DLQ después de cinco recepciones. EventBridge sigue `DISABLED`.
 
 ## Hard deletion de cuenta
 

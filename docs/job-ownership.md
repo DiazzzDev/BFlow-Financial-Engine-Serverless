@@ -8,8 +8,9 @@ Este documento describe la propiedad en el código de este checkout; no represen
 | `idempotencyCleanup` | Lambda `bflow-maintenance` | `idempotencyCleanup` | `bflow-idempotency-cleanup`, `DISABLED` por defecto |
 | `rateLimitBucketCleanup` | Monolito hasta el corte; retiro propuesto | No se crea en Go | Sin schedule Go; API Gateway aplica throttling por ruta |
 | `accountHardDeletion` | Monolito | `accountHardDeletion` al migrar | Sin schedule Go en este bloque |
-| `gmailOAuthStateCleanup` | Monolito | `gmailOAuthStateCleanup` al migrar | Sin schedule Go en este bloque |
-| `gmailAutoSync` | Monolito | `gmailAutoSync` al migrar | Sin schedule Go en este bloque |
+| `gmailOAuthStateCleanup` | Lambda `bflow-gmail-jobs` | `gmailOAuthStateCleanup` | `bflow-gmail-oauth-state-cleanup`, `DISABLED` por defecto |
+| `gmailAutoSync` | Lambda `bflow-gmail-jobs` produce un mensaje por usuario; `bflow-gmail-auto-sync` consume FIFO | `gmailAutoSync` en el productor | `bflow-gmail-auto-sync`, `DISABLED` por defecto; concurrencia máxima 5 |
+| `gmailImport` | Consumidor `bflow-gmail-import` de `bflow-gmail-imports` | No usa ShedLock; deduplica por fila `gmail_imports` y claim transaccional | SQS con DLQ y máximo de cinco recepciones |
 | `walletInvitationCleanup` | Lambda `bflow-maintenance` | `walletInvitationCleanup` | `bflow-wallet-invitation-cleanup`, `DISABLED` por defecto |
 | `storedFileCleanup` | Lambda `bflow-maintenance` | `storedFileCleanup` | `bflow-stored-file-cleanup`, `DISABLED` por defecto |
 | `flagOverdueSubscriptions` | Lambda `bflow-subscriptions-jobs` | `flagOverdueSubscriptions` | `bflow-flag-overdue-subscriptions`, `DISABLED` por defecto |
@@ -18,7 +19,7 @@ Este documento describe la propiedad en el código de este checkout; no represen
 
 Go y Spring usan la tabla `shedlock` de la misma base y los nombres de la columna `name` deben coincidir exactamente. El rol runtime `bflow_go_rw` necesita `SELECT, INSERT, UPDATE` en esa tabla para adquirir y liberar locks; `docs/sql/bflow_go_rw.sql` concede esos permisos solo sobre `shedlock`. El lock es protección adicional para evitar solapamiento; no cambia quién es el dueño ni reemplaza el corte explícito de una schedule del monolito. `storedFileCleanup` solo selecciona archivos vencidos sin referencias a gastos, ingresos o `receipt_uploads`; la eliminación de cada archivo deja un `audit_records` con correlación por ID.
 
-Las schedules Terraform actuales están declaradas `DISABLED` en `terraform/recurring.tf`, `terraform/maintenance.tf` y `terraform/subscriptions.tf`. Permanecen así hasta que el dueño habilite cada schedule después de parar el scheduler equivalente del monolito y verificar que sus ejecuciones terminaron. No habilitar una schedule solo porque ya existe el lock compartido.
+Las schedules Terraform actuales están declaradas `DISABLED` en `terraform/recurring.tf`, `terraform/maintenance.tf`, `terraform/subscriptions.tf` y `terraform/gmail.tf`. Permanecen así hasta que el dueño habilite cada schedule después de parar el scheduler equivalente del monolito y verificar que sus ejecuciones terminaron. Los consumidores SQS pueden existir antes; la schedule apagada no produce mensajes nuevos. No habilitar una schedule solo porque ya existe el lock compartido.
 
 Antes de migrar cualquiera de los jobs o consumidores que siguen en el monolito:
 
@@ -28,6 +29,8 @@ Antes de migrar cualquiera de los jobs o consumidores que siguen en el monolito:
 4. Separar el cambio de arquitectura y su commit de los cambios de comportamiento autorizados.
 5. Habilitar EventBridge solo en el corte aprobado por el dueño.
 
-`rateLimitBucketCleanup` se mantiene en el monolito hasta cortar ECS; su retiro al corte es una propuesta porque API Gateway aplica cuotas agregadas por ruta, no cuotas por usuario. No se crea schedule Go para ese mapa en memoria. Quedan pendientes `accountHardDeletion`, `gmailOAuthStateCleanup`, `gmailAutoSync` y el consumidor `gmailImport`; la primera se aborda en Q26 y Gmail en Q25.
+El fan-out de Gmail auto-sync implementa una clave persistente por ejecución/usuario/integración en `gmail_auto_sync_jobs` (V48 serverless-only), SQS FIFO con `MessageGroupId=user_id`, DLQ a cinco recepciones y concurrencia máxima 5. El consumidor mantiene el lookback de un día y máximo de 100 mensajes, y `gmail_imports` impide dos importaciones financieras para el mismo correo. El estado de Gmail y AWS sigue **NO VERIFICADO**.
+
+`rateLimitBucketCleanup` se mantiene en el monolito hasta cortar ECS; su retiro al corte es una propuesta porque API Gateway aplica cuotas agregadas por ruta, no cuotas por usuario. No se crea schedule Go para ese mapa en memoria. Solo queda pendiente `accountHardDeletion`, que se aborda en Q26. El lock `gmailAutoSync` protege al productor; la ejecución por usuario se deduplica con estado persistente y la unicidad de importación por correo.
 
 Referencias: [ADR-0011](adr/0011-job-execution-model.md), [plan de cutover](cutover-plan.md), [ADR-0003](adr/0003-read-api-edge.md) y [diseño futuro SQS](job-fanout-design.md).
