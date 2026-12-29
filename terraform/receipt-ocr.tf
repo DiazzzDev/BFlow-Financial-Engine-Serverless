@@ -1,12 +1,18 @@
+locals {
+  receipt_ocr_results_topic_arn = "arn:${data.aws_partition.current.partition}:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:bflow-receipt-ocr-results"
+}
+
 resource "aws_sqs_queue" "receipt_ocr_requests_dlq" {
   name                      = "bflow-receipt-ocr-requests-dlq"
   message_retention_seconds = 1209600
+  sqs_managed_sse_enabled   = true
   tags                      = var.tags
 }
 
 resource "aws_sqs_queue" "receipt_ocr_requests" {
   name                       = "bflow-receipt-ocr-requests"
   visibility_timeout_seconds = 180
+  sqs_managed_sse_enabled    = true
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.receipt_ocr_requests_dlq.arn
     maxReceiveCount     = 5
@@ -17,12 +23,14 @@ resource "aws_sqs_queue" "receipt_ocr_requests" {
 resource "aws_sqs_queue" "receipt_ocr_results_dlq" {
   name                      = "bflow-receipt-ocr-results-dlq"
   message_retention_seconds = 1209600
+  sqs_managed_sse_enabled   = true
   tags                      = var.tags
 }
 
 resource "aws_sqs_queue" "receipt_ocr_results" {
   name                       = "bflow-receipt-ocr-results"
   visibility_timeout_seconds = 360
+  sqs_managed_sse_enabled    = true
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.receipt_ocr_results_dlq.arn
     maxReceiveCount     = 5
@@ -31,8 +39,51 @@ resource "aws_sqs_queue" "receipt_ocr_results" {
 }
 
 resource "aws_sns_topic" "receipt_ocr_results" {
-  name = "bflow-receipt-ocr-results"
-  tags = var.tags
+  name              = "bflow-receipt-ocr-results"
+  kms_master_key_id = aws_kms_key.receipt_ocr_sns.arn
+  tags              = var.tags
+}
+
+data "aws_iam_policy_document" "receipt_ocr_sns_kms" {
+  statement {
+    sid    = "EnableAccountIAMPermissions"
+    effect = "Allow"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "AllowReceiptTopicEncryption"
+    effect = "Allow"
+    principals {
+      type        = "Service"
+      identifiers = ["sns.amazonaws.com"]
+    }
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = ["*"]
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [local.receipt_ocr_results_topic_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:aws:sns:topicArn"
+      values   = [local.receipt_ocr_results_topic_arn]
+    }
+  }
+}
+
+resource "aws_kms_key" "receipt_ocr_sns" {
+  description             = "Encrypts the receipt OCR results topic."
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.receipt_ocr_sns_kms.json
+  tags                    = var.tags
 }
 
 resource "aws_s3_bucket_cors_configuration" "receipt_uploads" {
@@ -88,11 +139,18 @@ resource "aws_iam_role_policy" "textract_notification" {
   role = aws_iam_role.textract_notification.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["sns:Publish"]
-      Resource = aws_sns_topic.receipt_ocr_results.arn
-    }]
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["sns:Publish"]
+        Resource = aws_sns_topic.receipt_ocr_results.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:GenerateDataKey*", "kms:Decrypt"]
+        Resource = aws_kms_key.receipt_ocr_sns.arn
+      }
+    ]
   })
 }
 
