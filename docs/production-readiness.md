@@ -4,11 +4,10 @@ This matrix is derived from the current status fields in [`v2-endpoint-map.json`
 
 ## Pending HTTP operations
 
-There are 33 pending operations out of 101 logical operations in the endpoint map (68 are marked implemented). The paths below are canonical v2 routes; v1 aliases are listed in the map.
+There are 32 pending operations out of 101 logical operations in the endpoint map (69 are marked implemented). The paths below are canonical v2 routes; v1 aliases are listed in the map.
 
 | Area | Pending operation(s) | Count | Production work |
 | --- | --- | ---: | --- |
-| Authentication | `POST /api/v2/auth/password` | 1 | Implement Cognito password operation and verify authorization, validation, and response parity. |
 | Users and account lifecycle | `GET /api/v2/users/{userId}/picture`; `PATCH /api/v2/users/me/picture`; `GET /api/v2/users/me/export`; `DELETE /api/v2/users/me`; `POST /api/v2/users/me/deletion/cancel` | 5 | Complete S3 ownership checks, export format, deletion/cancel state transitions, Cognito/S3 effects, retention, and recovery tests. Account deletion is intentionally a separate high-risk rollout. |
 | Plans | `GET /api/v2/plans`; `GET /api/v2/plans/{id}` | 2 | Implement plan and feature reads with the current subscription contract and database authorization. |
 | Subscriptions | `GET /api/v2/subscriptions`; `GET /api/v2/subscriptions/current`; `POST /api/v2/subscriptions/checkout`; `POST /api/v2/subscriptions/portal`; `PATCH /api/v2/subscriptions/{id}/cancel` | 5 | Finish checkout, portal, cancellation, and current/history responses; test payment state transitions and idempotency with the chosen provider. The map labels Wompi effects, while the independence notes say Wompi is retired and Polar is current; resolve that stale provider label before implementing these routes. |
@@ -18,7 +17,7 @@ There are 33 pending operations out of 101 logical operations in the endpoint ma
 | CSV import | `POST /api/v2/import/csv` | 1 | Implement parsing, validation, transaction rollback, deduplication, and error parity for bulk financial writes. |
 | Gmail integration | `GET /api/v2/integrations/gmail/status`; `GET /api/v2/integrations/gmail/connect`; `GET /api/v2/integrations/gmail/callback`; `GET /api/v2/integrations/gmail/imports`; `POST /api/v2/integrations/gmail/sync`; `DELETE /api/v2/integrations/gmail` | 6 | Implement OAuth state/token storage, sync/import status, revoke, queue retry and deduplication; prove imported transactions cannot duplicate. |
 | Receipts | `POST /api/v2/receipts/upload` | 1 | Complete route wiring and validate presigned S3 upload through SQS, Textract result, confirmation, retries, and DLQ in stage. |
-| **Total** | **33 pending operations** | **33** | **Reconcile this inventory against the current OpenAPI contract before cutover.** |
+| **Total** | **32 pending operations** | **32** | **Reconcile this inventory against the current OpenAPI contract before cutover.** |
 
 ## Pending jobs and consumers
 

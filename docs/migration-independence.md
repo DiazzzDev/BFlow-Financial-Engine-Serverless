@@ -9,8 +9,8 @@ solo que el flujo esté completo: los servicios AWS/Supabase en producción y el
 cutover aún no se han verificado.
 
 La matriz describe el checkout serverless actual. `docs/v2-endpoint-map.json`
-se reconcilió durante Q18 y se actualizó para account deletion durante Q26:
-registra 101 operaciones lógicas (68 implementadas y 33 pendientes). Las tablas
+se reconcilió durante Q18 y se actualizó después para Authentication:
+registra 101 operaciones lógicas (69 implementadas y 32 pendientes). Las tablas
 HTTP de `docs/alcance4-inventario.md` conservan el snapshot histórico Q19; para
 estado HTTP usa el mapa v2 y para jobs usa las tablas actualizadas de ese
 inventario. Estos conteos describen cobertura en código, no despliegue ni
@@ -21,7 +21,7 @@ verificación de integraciones en producción.
 | Módulo | Cobertura que ya existe en serverless | Qué falta antes de quitar ECS | Prioridad / estado |
 | --- | --- | --- | --- |
 | API financiera: dashboard, wallets, categorías, budgets, ingresos, gastos, transferencias e historial | Lambdas de lectura/escritura, API Gateway y repositorios PostgreSQL. | Reconciliar todas las rutas y contratos v1/v2 con OpenAPI vigente; validar aislamiento/permisos en AWS, pruebas con canario y resultados financieros en stage. | Bloqueante de cutover: verificación real y mapa de rutas. |
-| Auth, sesión y perfil | Cognito authorizer; exchange/restore/logout con cookies HttpOnly; sync/bootstrap y GET/PATCH de perfil. | Terminar la integración frontend cookie-only; picture/export y operaciones de auth restantes. El borrado de cuenta se deja fuera de este alcance y requiere su E2E posterior. | Parcial. |
+| Auth, sesión y perfil | Cognito authorizer; establish/restore/logout con cookies HttpOnly; sync/bootstrap, password federada y GET/PATCH de perfil. | Completar picture/export y probar sesiones y password contra Cognito en stage. El borrado/cancelación de cuenta se mantiene en Q26. | Parcial; Authentication está implementada en código. |
 | Invitaciones de wallet y notificaciones | Lógica de invitaciones, notificaciones, plantillas y adapters SES/FCM en el código. | Verificar SES/FCM con cuentas de stage, configuración/secretos de runtime, retry y transición de estados; demostrar que no dependen del monolito. | Implementado en código; entrega real no verificada. |
 | Recibos y OCR | API de recibos, upload S3, Lambdas de request/result, SQS, SNS y Textract en Terraform. | Validar IAM, bucket/colas/tópicos, callbacks, reintentos/DLQ, deduplicación y ciclo completo en AWS con datos sintéticos. | Código e infraestructura presentes; stage no verificado. |
 | Files | Lambda y endpoints de presigned upload/complete/download. | Verificar autorización por usuario, CORS/S3, permisos mínimos y limpieza de objetos huérfanos; migrar el cleanup scheduler. | Parcial: endpoint existe, lifecycle/operación completa no demostrada. |

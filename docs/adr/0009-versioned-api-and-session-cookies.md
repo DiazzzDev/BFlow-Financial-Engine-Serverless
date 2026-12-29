@@ -18,8 +18,9 @@ para el handler de sesión. El código Java actual configura un path fijo con
 `app.auth.session-cookie-path` (por defecto `/api/v1/auth/session`) en
 `../BFlow-Backend/src/main/java/bflow/auth/services/CognitoSessionService.java:35`
 y lo aplica en `:189-193`; el path por solicitud es una decisión autorizada
-para permitir sesiones v1 y v2 durante el corte. El handler Go de sesión aún
-está pendiente en Q22.
+para permitir sesiones v1 y v2 durante el corte. `internal/session` implementa
+este contrato en Go; sus tests cubren emisión y restauración por prefijo. La
+operación de contraseña federada usa la autorización Cognito del request.
 
 El authorizer acepta los App Clients web, mobile y bflow-mcp. Terraform obtiene
 sus audiences de `TF_VAR_cognito_web_client_id`,

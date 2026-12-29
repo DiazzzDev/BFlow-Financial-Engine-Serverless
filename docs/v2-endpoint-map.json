@@ -529,7 +529,7 @@
       "externalEffects": [
         "Cognito"
       ],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/auth/password",
       "routeV1": "/api/v1/auth/password",

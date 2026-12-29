@@ -32,6 +32,21 @@ type CognitoAdmin interface {
 	SetPermanentPassword(context.Context, string, string) error
 }
 
+// SessionTokens contains the token values returned by a Cognito refresh call.
+type SessionTokens struct {
+	AccessToken  string
+	IDToken      string
+	RefreshToken string
+	ExpiresIn    int32
+	HasExpiry    bool
+}
+
+// CognitoSession refreshes and revokes user-pool sessions.
+type CognitoSession interface {
+	RefreshSession(context.Context, string, string) (SessionTokens, error)
+	RevokeSession(context.Context, string, string) error
+}
+
 type Recipient struct{ Email, Name, Language string }
 type DeviceToken struct{ ID, Token string }
 

@@ -113,4 +113,37 @@ Reformatted `internal/session/handler.go`, `internal/wallets/invitations_reposit
 
 H0-H7 and M1-M7 are not defined in `docs/agent-brief.md`, `docs/WIP-NOTES.md`, or the other repository documentation; the tracked plan uses Q1-Q28. Their implementation status cannot be mapped without the source list or a definition of those IDs.
 
-With Docker access enabled, `docker compose --profile test run --rm test` passes, `gofmt -l .` is empty, `go vet ./...` passes, and `bash scripts/check-go-size.sh` exits 0 (five files exceed the warning threshold but stay below 300 lines). The first test run exposed the invitation mailer method-name mismatch; the service and adapter now agree on `Send`, and the full suite passed again. `terraform fmt -check -recursive`, backend-disabled `terraform validate`, the Linux/ARM64 build of all 24 Lambda ZIPs, and all five migration-grant unit cases plus the grant checker pass. The generated `dist` and Terraform `.terraform` directories were removed after validation. The six requested noise paths were removed after their checks. GolangCI lint and govulncheck remain for GitHub CI.
+With Docker access enabled, `docker compose --profile test run --rm test` passes, `gofmt -l .` is empty, `go vet ./...` passes, and `bash scripts/check-go-size.sh` exits 0 (five files exceed the warning threshold but stay below 300 lines). The first test run exposed the invitation mailer method-name mismatch; the service and adapter now agree on `Send`, and the full suite passed again. `terraform fmt -check -recursive`, backend-disabled `terraform validate`, the Linux/ARM64 build of all 24 Lambda ZIPs, and all five migration-grant unit cases plus the grant checker pass. The generated `dist` and Terraform `.terraform` directories were removed after validation. The six requested noise paths were removed after their checks. Golangci lint v2.16.0 passed on Q22 Authentication; govulncheck remains for GitHub CI.
+
+## Q22 Authentication closed in code
+
+Read-only review of `AuthController.java`, `CognitoSessionService.java`,
+`SessionEstablishRequest.java`, `SetPasswordRequest.java`, and
+`CognitoAdminService.java` established the session/password contract. Go now
+routes `/auth/session` instead of the former OAuth `/auth/session/exchange`,
+checks the authorizer subject against the supplied ID token and Cognito's
+refreshed tokens, returns existing cookies while access is valid for more than
+30 seconds, and revokes/clears on logout. Restore/logout require an exact
+allowed Origin. Cookie scope follows ADR-0009's version prefix. Password uses
+the existing Cognito SDK module and the monolith's EXTERNAL_PROVIDER rule.
+
+Terraform protects establish/password with the existing API authorizer,
+registers restore/logout without it, and scopes `AdminGetUser` plus
+`AdminSetUserPassword` to the configured user pool. `GetTokensFromRefreshToken`
+and `RevokeToken` use the app client and refresh token; no additional IAM
+actions were added. ADR-0012 records the decision and limits.
+
+Fakes cover establishment, subject mismatch, refresh rotation, existing-token
+restore, missing-refresh cookie clearing, trusted origins, logout despite
+revocation failure, password validation/provider policy, and SDK adapter input
+mapping. Authentication is 5/5 in the endpoint map; total code coverage is 69
+implemented and 32 pending out of 101. Users remains 2/7: profile picture
+upload/read and export are pending; deletion/cancellation remain in Q26.
+Monolith HTTP parity using live Cognito tokens, deployed API Gateway authorizer,
+AWS IAM behavior, and live Cognito calls remain **NO VERIFICADO**. No plan,
+apply, deployment, or production connection was performed.
+
+Final gates: `gofmt -l .` empty; `go vet ./...` passed; `go test -count=1 ./...`
+passed, including `internal/archtest`; golangci-lint v2.16.0 formatter and
+`run --new-from-rev=HEAD --timeout=5m` passed with 0 issues; Terraform 1.17.3
+`fmt -check -recursive` and backend-disabled `validate` passed.

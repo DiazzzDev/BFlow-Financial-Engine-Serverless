@@ -65,14 +65,16 @@ locals {
 locals {
   public_api_domains = toset(["legal", "contact", "auth"])
   public_api_routes = {
-    "GET /api/v1/legal/{documentType}"   = { domain = "legal", auth = "NONE" }
-    "POST /api/v1/contact"               = { domain = "contact", auth = "CUSTOM" }
-    "POST /api/v1/auth/session/exchange" = { domain = "auth", auth = "NONE" }
-    "POST /api/v1/auth/session/restore"  = { domain = "auth", auth = "NONE" }
-    "POST /api/v1/auth/session/logout"   = { domain = "auth", auth = "NONE" }
-    "POST /api/v2/auth/session/exchange" = { domain = "auth", auth = "NONE" }
-    "POST /api/v2/auth/session/restore"  = { domain = "auth", auth = "NONE" }
-    "POST /api/v2/auth/session/logout"   = { domain = "auth", auth = "NONE" }
+    "GET /api/v1/legal/{documentType}"  = { domain = "legal", auth = "NONE" }
+    "POST /api/v1/contact"              = { domain = "contact", auth = "CUSTOM" }
+    "POST /api/v1/auth/session"         = { domain = "auth", auth = "CUSTOM" }
+    "POST /api/v1/auth/password"        = { domain = "auth", auth = "CUSTOM" }
+    "POST /api/v1/auth/session/restore" = { domain = "auth", auth = "NONE" }
+    "POST /api/v1/auth/session/logout"  = { domain = "auth", auth = "NONE" }
+    "POST /api/v2/auth/session"         = { domain = "auth", auth = "CUSTOM" }
+    "POST /api/v2/auth/password"        = { domain = "auth", auth = "CUSTOM" }
+    "POST /api/v2/auth/session/restore" = { domain = "auth", auth = "NONE" }
+    "POST /api/v2/auth/session/logout"  = { domain = "auth", auth = "NONE" }
   }
   public_api_log_group_names = {
     for domain in local.public_api_domains : domain => "/aws/lambda/bflow-${domain}"
@@ -101,6 +103,14 @@ locals {
       Resource = [var.ses_from_identity_arn]
     }
   ]
+  public_auth_statements = [
+    {
+      Sid      = "SetFederatedUserPassword"
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminSetUserPassword"]
+      Resource = "arn:${data.aws_partition.current.partition}:cognito-idp:${var.aws_region}:${data.aws_caller_identity.current.account_id}:userpool/${var.cognito_user_pool_id}"
+    }
+  ]
   public_api_environment = {
     contact = {
       AWS_SES_FROM_EMAIL_PARAMETER_NAME = var.ses_from_email_parameter_name
@@ -109,10 +119,11 @@ locals {
       LOG_LEVEL                         = "INFO"
     }
     auth = {
-      COGNITO_DOMAIN        = var.cognito_domain
       COGNITO_WEB_CLIENT_ID = var.cognito_web_client_id
-      COGNITO_REDIRECT_URI  = var.cognito_redirect_uri
+      COGNITO_USER_POOL_ID  = var.cognito_user_pool_id
+      COGNITO_CLIENT_IDS    = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
       ALLOWED_ORIGINS       = join(",", var.session_allowed_origins)
+      SECURE_COOKIES        = "true"
       LOG_LEVEL             = "INFO"
     }
   }
@@ -154,6 +165,7 @@ resource "aws_iam_role_policy" "public_api" {
         Resource = "${aws_cloudwatch_log_group.public_api[each.key].arn}:*"
       }],
       [for statement in local.public_contact_statements : statement if each.key == "contact"],
+      [for statement in local.public_auth_statements : statement if each.key == "auth"],
     )
   })
 }
