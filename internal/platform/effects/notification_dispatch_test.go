@@ -2,6 +2,7 @@ package effects
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -68,6 +69,19 @@ func TestNotificationDispatcherPreservesSimpleBudgetEmailSubjectAndBody(t *testi
 	}
 }
 
+func TestNotificationDispatcherDoesNotFailTransactionWhenSESRejectsEmail(t *testing.T) {
+	store := &fakeNotificationStore{recipient: Recipient{Email: "owner@example.test", Language: "EN"}}
+	email := &fakeEmailSender{err: errors.New("simulated SES rejection")}
+	dispatcher := NewNotificationDispatcher(store, email, nil, EmailSettings{})
+	notice := Notification{ID: "n", UserID: "u", Type: "BUDGET_EXCEEDED", Message: "You exceeded your budget"}
+	if err := dispatcher.BeforeCommit(context.Background(), notice); err != nil {
+		t.Fatalf("SES rejection must not abort the financial transaction: %v", err)
+	}
+	if email.email.To != "owner@example.test" || email.email.Subject != "Budget Exceeded" {
+		t.Fatalf("attempted email=%+v", email.email)
+	}
+}
+
 type fakeNotificationStore struct {
 	recipient Recipient
 	tokens    []DeviceToken
@@ -87,11 +101,14 @@ func (store *fakeNotificationStore) DisableToken(_ context.Context, id string) e
 	return nil
 }
 
-type fakeEmailSender struct{ email Email }
+type fakeEmailSender struct {
+	email Email
+	err   error
+}
 
 func (sender *fakeEmailSender) Send(_ context.Context, email Email) error {
 	sender.email = email
-	return nil
+	return sender.err
 }
 
 type fakePushSender struct {

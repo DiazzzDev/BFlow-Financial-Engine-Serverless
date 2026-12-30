@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 )
 
@@ -41,7 +42,15 @@ func (dispatcher *NotificationDispatcher) BeforeCommit(ctx context.Context, noti
 	if err != nil {
 		return fmt.Errorf("load notification recipient: %w", err)
 	}
-	return dispatcher.sendBudgetEmail(ctx, notification, recipient)
+	if err := dispatcher.sendBudgetEmail(ctx, notification, recipient); err != nil {
+		// The monolith keeps the in-app notification and financial write when
+		// SES rejects the email. A provider outage must not roll back the write.
+		slog.Warn("budget notification email delivery failed",
+			"notification_id", notification.ID,
+			"user_id", notification.UserID,
+			"error", err)
+	}
+	return nil
 }
 
 func (dispatcher *NotificationDispatcher) sendBudgetEmail(ctx context.Context, notification Notification, recipient Recipient) error {
