@@ -1,6 +1,6 @@
 # ADR-0003: Edge y agrupamiento de la API de lectura
 
-- **Estado:** PROPUESTO (throttling sujeto a aprobación y prueba en stage)
+- **Estado:** agrupamiento aceptado; reemplazo de rate limit pendiente de decisión del dueño
 - **Fecha:** 2026-12-16
 
 ## Decisión de agrupamiento
@@ -27,20 +27,40 @@ Lambda no genera costo fijo por estar inactiva.
 - El monolito aplica `AUTHENTICATED_API`: Bucket4j capacity 100, refill greedy
   de 100 tokens cada 3 minutos. El bucket es en memoria por instancia de
   monolito y claveado por `user:<Cognito sub>`; si no hay JWT, cae a IP.
-- **Propuesta:** configurar cada ruta GET con throttling de stage de
-  `100 / 180 = 0.555556` solicitudes/segundo y burst 100. API Gateway documenta
-  el token bucket como best-effort. La configuración de gateway es por ruta y
-  compartida entre consumidores, no por usuario; no replica la cuota efectiva
-  por usuario del monolito y puede limitar usuarios distintos entre sí. Esta
-  divergencia requiere aprobación y prueba de carga antes de producción. El
-  Terraform de Alcance 2 materializa esta propuesta en cada una de las 20 rutas
-  GET; la configuración no se ha desplegado ni aprobado para producción.
-- `rateLimitBucketCleanup` puede retirarse después del corte de ECS porque la
-  API Go no conserva buckets Bucket4j por instancia; el ingreso pasa por las
-  reglas de throttling del API Gateway. Esto conserva un límite best-effort
-  agregado por ruta, no los 100 tokens independientes por usuario del monolito.
-  Usuarios de rutas compartidas pueden competir por la misma cuota. Mantener el
-  job del monolito hasta ese corte y no crear una schedule Go para esta limpieza.
+- El Terraform actual contiene valores propuestos de throttle por ruta (`GET`
+  0.555556/segundo con burst 100; rutas de escritura 5/segundo con burst 10).
+  No se cambia aquí la configuración ni se toma una decisión de sustitución.
+  API Gateway describe esos límites como objetivos best-effort. Se comparten
+  por ruta, no por usuario, y por eso no igualan el bucket del monolito. La
+  configuración actual no está probada en stage ni aprobada como reemplazo.
+- `rateLimitBucketCleanup` se retira al apagar ECS y no se migra a Go. Hasta ese
+  corte el job del monolito sigue siendo su dueño. API Gateway HTTP API puede
+  aplicar throttling por stage o ruta con rate y burst; es best-effort y
+  compartido por ruta, por lo que usuarios distintos compiten por la cuota.
+  No conserva los 100 tokens por usuario que Bucket4j asigna durante 3 minutos,
+  ni su fallback por IP. API Gateway puede devolver 429, pero no restablece el
+  aislamiento de cuota por usuario. La política actual de ruta no se considera
+  verificada hasta medirla en stage. No crear schedule Go para este job.
+
+### Opciones de reemplazo por evaluar
+
+| Opción | Alcance | Costo | Riesgo | Esfuerzo |
+| --- | --- | --- | --- | --- |
+| Cloudflare por IP y ruta | Frena una IP para una ruta antes de llegar a AWS; no representa al usuario autenticado del bucket de Bucket4j. | **NO VERIFICADO**: depende del plan, add-ons, cantidad de reglas y zona del dueño. Cloudflare publica disponibilidad distinta por plan; falta revisar la cuenta real. | Usuarios detrás de NAT pueden compartir límite; la IP puede cambiar y la clave no mantiene los 100 tokens por usuario. | Bajo/medio si el plan ya permite las reglas; validar expresiones, ventana, acción, 429 y bypasses en stage. |
+| API Gateway por ruta | Aplica objetivos rate/burst a cada route key; configuración actual está en Terraform. | Costos ordinarios de solicitudes y transferencia; impacto marginal específico de throttling requiere confirmar la factura/configuración de la cuenta. | Best-effort y compartido entre usuarios de la ruta; no conserva cuota por usuario ni el fallback IP del monolito. | Bajo: infraestructura ya presente; falta prueba de stage y decisión del dueño. |
+| Contador por usuario en PostgreSQL | Bucket/token state atomizado por Cognito user ID; IP como fallback sin identidad. | Incrementa lecturas/escrituras y consumo/conexiones de la DB compartida; requiere medir capacidad y costo. | Carga por request, fila caliente por usuario, y disponibilidad del API acoplada a PostgreSQL. No existe una tabla de rate-limit del monolito: haría falta una tabla nueva, sin alterar las tablas financieras. | Alto: definir semántica de ventana/refill, SQL atómico, expiración, fallback IP, migración, observabilidad y pruebas de concurrencia/carga. |
+
+La documentación actual de Cloudflare describe rate limiting rules y disponibilidad
+dependiente del plan ([matriz de funciones WAF](https://developers.cloudflare.com/waf/),
+[rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/));
+esto no confirma qué plan ni cuántas reglas tiene esta zona. AWS documenta el
+throttling de HTTP API como best-effort y admite configuración por ruta
+([AWS HTTP API throttling](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html)).
+El dueño debe elegir una opción antes de cambiar la configuración o apagar el
+job del monolito. La inspección del plan de Cloudflare queda **NO VERIFICADO**.
+
+Fuentes adicionales: [pricing de API Gateway](https://aws.amazon.com/api-gateway/pricing/)
+y [comparación HTTP API/REST API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html).
 - Se difiere rate limiting distribuido por usuario: requeriría estado
   compartido/otro servicio y añade alcance/costo. No se añade caché: las
   respuestas dependen de datos financieros del usuario y no existe en el
@@ -84,4 +104,6 @@ Lambda no genera costo fijo por estar inactiva.
   se ejecuta en esa rama.
 - AWS describe el throttling de HTTP API como best-effort. La equivalencia de
   `rate=0.555556`, `burst=100`, el comportamiento de 429 y efecto de cuotas
-  por región deben medirse/confirmarse antes de activar tráfico.
+  por región deben medirse/confirmarse antes de activar tráfico. HTTP API no
+  ofrece el throttling por cliente que REST API vincula a API keys; no tratar
+  el límite por ruta como cuota individual.
