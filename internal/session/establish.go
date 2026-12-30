@@ -72,12 +72,12 @@ func parseEstablishRequest(body string) (establishRequest, []fieldValidation, bo
 
 func appendSessionFieldIssues(issues *[]fieldValidation, name, value string, maxLength int) {
 	if strings.TrimSpace(value) == "" {
-		*issues = append(*issues, fieldValidation{Field: name, Code: "NotBlank", Message: "must not be blank"})
+		*issues = append(*issues, fieldValidation{Field: name, Code: "jakarta.validation.constraints.NotBlank.message", Message: "must not be blank"})
 		return
 	}
 	if len(value) > maxLength {
 		message := fmt.Sprintf("size must be between 0 and %d", maxLength)
-		*issues = append(*issues, fieldValidation{Field: name, Code: "Size", Message: message})
+		*issues = append(*issues, fieldValidation{Field: name, Code: "jakarta.validation.constraints.Size.message", Message: message})
 	}
 }
 
@@ -97,10 +97,11 @@ func (handler *Handler) establishedResponse(
 		refreshToken = originalRefresh
 	}
 	maxAge := accessCookieAge(pair.accessExpiry, time.Now())
+	sessionPath, restorePath := sessionCookiePaths(prefix)
 	cookies := []string{
-		sessionCookie("bflow_access", tokens.AccessToken, prefix, maxAge, handler.config.SecureCookies),
-		sessionCookie("bflow_id", tokens.IDToken, prefix, maxAge, handler.config.SecureCookies),
-		sessionCookie("bflow_refresh", refreshToken, prefix, handler.config.RefreshTokenMaxAge, handler.config.SecureCookies),
+		sessionCookie("bflow_access", tokens.AccessToken, restorePath, maxAge, handler.config.SecureCookies),
+		sessionCookie("bflow_id", tokens.IDToken, restorePath, maxAge, handler.config.SecureCookies),
+		sessionCookie("bflow_refresh", refreshToken, sessionPath, handler.config.RefreshTokenMaxAge, handler.config.SecureCookies),
 	}
 	body := sessionTokensResponse{AccessToken: tokens.AccessToken, IDToken: tokens.IDToken}
 	return sessionResponse(http.StatusOK, body, cookies)

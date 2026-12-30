@@ -87,8 +87,8 @@ We may update this Cookie Policy from time to time to reflect changes in our tec
 
 If you believe that any cookie is being used differently than described in this policy, you may contact us through:
 
-**BFlow Studio**\
-support@bflow-studio.com\
+**BFlow Studio**<br>
+support@bflow-studio.com<br>
 El Salvador
 
 We are committed to transparency and will be happy to address your privacy concerns.

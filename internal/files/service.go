@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
@@ -40,6 +41,19 @@ func (service *Service) ResolveUser(ctx context.Context, subject string) (string
 }
 
 func (service *Service) Presign(ctx context.Context, userID string, input UploadInput) (UploadResponse, error) {
+	return service.presign(ctx, userID, input, func(ctx context.Context, file File) error {
+		return service.repository.CreatePending(ctx, file)
+	})
+}
+
+// PresignInTransaction creates a pending upload within an idempotency transaction.
+func (service *Service) PresignInTransaction(ctx context.Context, tx idempotency.Transaction, userID string, input UploadInput) (UploadResponse, error) {
+	return service.presign(ctx, userID, input, func(ctx context.Context, file File) error {
+		return service.repository.CreatePendingInTransaction(ctx, tx, file)
+	})
+}
+
+func (service *Service) presign(ctx context.Context, userID string, input UploadInput, createPending func(context.Context, File) error) (UploadResponse, error) {
 	contentType, extension, err := validateUpload(input)
 	if err != nil {
 		return UploadResponse{}, err
@@ -55,7 +69,7 @@ func (service *Service) Presign(ctx context.Context, userID string, input Upload
 	objectKey := "users/" + userID + "/" + keyID + extension
 	file := File{ID: fileID, UserID: userID, ObjectKey: objectKey, OriginalFilename: input.OriginalFilename,
 		ContentType: contentType, SizeBytes: input.SizeBytes, Status: "PENDING", CreatedAt: service.clock().UTC()}
-	if err := service.repository.CreatePending(ctx, file); err != nil {
+	if err := createPending(ctx, file); err != nil {
 		return UploadResponse{}, fmt.Errorf("create pending stored file: %w", err)
 	}
 	url, err := service.presigner.PresignUpload(ctx, objectKey, contentType, service.urlTTL)

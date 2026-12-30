@@ -87,8 +87,8 @@ Podemos actualizar esta Política de Cookies de vez en cuando para reflejar camb
 
 Si considera que alguna cookie está siendo utilizada de manera distinta a la descrita en esta política, puede comunicarse con nosotros mediante:
 
-**BFlow Studio**\
-support@bflow-studio.com\
+**BFlow Studio**<br>
+support@bflow-studio.com<br>
 El Salvador
 
 Estamos comprometidos con la transparencia y estaremos encantados de abordar sus inquietudes de privacidad.

@@ -61,6 +61,18 @@ INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
 SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, 8, true
 FROM features WHERE code = 'RECURRING_TRANSACTIONS'
 ON CONFLICT (plan_id, feature_id) DO NOTHING;
+INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
+SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, 2, true
+FROM features WHERE code = 'SHARED_WALLETS'
+ON CONFLICT (plan_id, feature_id) DO NOTHING;
+INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
+SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, 5, true
+FROM features WHERE code = 'WALLET_MEMBERS'
+ON CONFLICT (plan_id, feature_id) DO NOTHING;
+INSERT INTO plan_features (plan_id, feature_id, "limit", enabled)
+SELECT '00000000-0000-4000-8000-000000001101'::uuid, id, NULL, true
+FROM features WHERE code = 'CAN_CREATE_SHARED_WALLETS'
+ON CONFLICT (plan_id, feature_id) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role) VALUES
     ('00000000-0000-4000-8000-000000000101', 'ROLE_USER'),
@@ -92,6 +104,13 @@ ON CONFLICT (id) DO NOTHING;
 
 DELETE FROM wallet_users
 WHERE wallet_id = '00000000-0000-4000-8000-000000000209';
+
+DELETE FROM wallet_users
+WHERE wallet_id = '00000000-0000-4000-8000-000000000201'
+  AND user_id NOT IN (
+      '00000000-0000-4000-8000-000000000101',
+      '00000000-0000-4000-8000-000000000102'
+  );
 
 INSERT INTO wallet_users (id, wallet_id, user_id, role, created_at, is_default)
 VALUES

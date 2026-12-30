@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -51,12 +52,17 @@ func (repository *postgresRepository) ListNotifications(ctx context.Context, use
 	for rows.Next() {
 		var item Notification
 		var read sql.NullBool
+		var createdAt sql.NullTime
 		var referenceID pgtype.Text
-		if err := rows.Scan(&item.ID, &item.Title, &item.Message, &item.Type, &read, &item.CreatedAt, &referenceID); err != nil {
+		if err := rows.Scan(&item.ID, &item.Title, &item.Message, &item.Type, &read, &createdAt, &referenceID); err != nil {
 			return nil, &repositoryError{operation: "scan notification", cause: err}
 		}
 		if read.Valid {
 			item.Read = &read.Bool
+		}
+		if createdAt.Valid {
+			instant := timex.InstantTime(createdAt.Time)
+			item.CreatedAt = &instant
 		}
 		if referenceID.Valid {
 			item.ReferenceID = &referenceID.String

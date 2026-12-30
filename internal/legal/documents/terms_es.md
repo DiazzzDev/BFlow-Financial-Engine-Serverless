@@ -557,9 +557,9 @@ No hay relación de socio, empleo o agencia creada. Estos Términos no serán in
 
 Para preguntas, dudas o reclamaciones sobre los Servicios o estos Términos y Condiciones, contacta:
 
-**BFlow Studio**\
-San Salvador, El Salvador\
-Correo electrónico: [support@bflow-studio.com](mailto:support@bflow-studio.com)\
+**BFlow Studio**<br>
+San Salvador, El Salvador<br>
+Correo electrónico: [support@bflow-studio.com](mailto:support@bflow-studio.com)<br>
 Consultas Legales: [legal@bflow-studio.com](mailto:legal@bflow-studio.com)
 
 Nuestro backend de código abierto está disponible en [https://github.com/DiazzzDev/BFlow-Financial-Engine](https://github.com/DiazzzDev/BFlow-Financial-Engine) para transparencia y auditorías de código.

@@ -32,14 +32,13 @@ func TestTransactionWriteParityCRUD(t *testing.T) {
 	name := fmt.Sprintf("Q12-%d", time.Now().UnixNano())
 	cleanupQ12(t, ctx, mono, name)
 	cleanupQ12(t, ctx, goAdmin, name)
-	ensureWritePlan(t, ctx, mono)
-	ensureWritePlan(t, ctx, goAdmin)
+	t.Cleanup(ensureWritePlan(t, ctx, mono))
+	t.Cleanup(ensureWritePlan(t, ctx, goAdmin))
 	monoBalance, goBalance := walletBalance(t, ctx, mono), walletBalance(t, ctx, goDB)
 	if monoBalance != goBalance {
 		t.Fatalf("fixture wallet balances differ before Q12: monolith=%s Go=%s", monoBalance, goBalance)
 	}
 	t.Cleanup(func() { cleanupQ12(t, ctx, mono, name); cleanupQ12(t, ctx, goAdmin, name) })
-	t.Cleanup(func() { removeWritePlan(t, ctx, mono); removeWritePlan(t, ctx, goAdmin) })
 	token := accessToken(t, config, time.Now())
 	incomeHandler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "income", nil)
 	expenseHandler := transactions.NewWriteHandler(transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)), idempotency.Middleware{Pool: goDB}, "expense", nil)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/jackc/pgx/v5"
@@ -40,6 +41,15 @@ func (repository *postgresRepository) ResolveActiveUser(ctx context.Context, sub
 
 func (repository *postgresRepository) CreatePending(ctx context.Context, file File) error {
 	_, err := repository.database.Exec(ctx, insertStoredFileSQL, file.ID, file.UserID, file.ObjectKey,
+		file.OriginalFilename, file.ContentType, file.SizeBytes, file.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("insert pending stored file: %w", err)
+	}
+	return nil
+}
+
+func (repository *postgresRepository) CreatePendingInTransaction(ctx context.Context, tx idempotency.Transaction, file File) error {
+	_, err := tx.Exec(ctx, insertStoredFileSQL, file.ID, file.UserID, file.ObjectKey,
 		file.OriginalFilename, file.ContentType, file.SizeBytes, file.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("insert pending stored file: %w", err)

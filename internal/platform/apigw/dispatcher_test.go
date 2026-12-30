@@ -165,6 +165,20 @@ func TestDispatcherPreservesRawResponseHeaders(t *testing.T) {
 	}
 }
 
+func TestDispatcherPreservesBase64RawResponse(t *testing.T) {
+	dispatcher := Dispatcher{Domain: "binary", Routes: map[string]Route{
+		"GET /image": {Public: true, Handle: func(context.Context, Request, Identity) (any, error) {
+			return RawResponse{StatusCode: http.StatusOK, Body: "aW1hZ2U=", IsBase64Encoded: true, Headers: map[string]string{"content-type": "image/png"}}, nil
+		}},
+	}}
+	event := dispatcherTestRequest(http.MethodGet, "GET /image", false)
+	event.RawPath = "/image"
+	response, err := dispatcher.Handle(context.Background(), event)
+	if err != nil || response.StatusCode != http.StatusOK || !response.IsBase64Encoded || response.Body != "aW1hZ2U=" || response.Headers["content-type"] != "image/png" {
+		t.Fatalf("binary response = %+v, err=%v", response, err)
+	}
+}
+
 func dispatcherTestRequest(method, routeKey string, withClaims bool) events.APIGatewayV2HTTPRequest {
 	request := events.APIGatewayV2HTTPRequest{
 		RawPath: "/items",

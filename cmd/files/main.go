@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/diazzzdev/bflow-serverless/internal/files"
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/logging"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
@@ -50,6 +51,6 @@ func run() error {
 	storage := effects.NewS3ObjectStorage(s3Client, bucket)
 	presignClient := effects.NewS3PresignClient(awsConfig)
 	service := files.NewService(files.NewRepository(pool), receiptapp.UploadPresigner(effects.NewS3Adapter(presignClient, bucket)), receiptapp.FileObjectStore(storage), receiptapp.ImageModerator(effects.NewRekognitionModerator(rekognition.NewFromConfig(awsConfig), bucket)), 15*time.Minute)
-	lambda.Start(files.NewHandler(service, logging.New()).Handle)
+	lambda.Start(files.NewHandler(service, logging.New(), idempotency.Middleware{Pool: pool}).Handle)
 	return nil
 }

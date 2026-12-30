@@ -9,7 +9,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}/opening-balance",
       "routeV1": "/api/v1/wallets/{id}/opening-balance",
-      "suggestedFlag": "apiV2PutWalletsByIdOpeningBalance"
+      "suggestedFlag": "apiV2PutWalletsByIdOpeningBalance",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_rejections_test.go."
     },
     {
       "group": "Wallets",
@@ -19,7 +23,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}/default",
       "routeV1": "/api/v1/wallets/{id}/default",
-      "suggestedFlag": "apiV2PutWalletsByIdDefault"
+      "suggestedFlag": "apiV2PutWalletsByIdDefault",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_write_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -29,7 +37,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/{id}",
       "routeV1": "/api/v1/recurring/{id}",
-      "suggestedFlag": "apiV2GetRecurringById"
+      "suggestedFlag": "apiV2GetRecurringById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -39,7 +51,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/{id}",
       "routeV1": "/api/v1/recurring/{id}",
-      "suggestedFlag": "apiV2PutRecurringById"
+      "suggestedFlag": "apiV2PutRecurringById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -49,7 +65,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/{id}",
       "routeV1": "/api/v1/recurring/{id}",
-      "suggestedFlag": "apiV2DeleteRecurringById"
+      "suggestedFlag": "apiV2DeleteRecurringById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Income",
@@ -59,7 +79,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/incomes/{id}",
       "routeV1": "/api/v1/incomes/{id}",
-      "suggestedFlag": "apiV2PutIncomesById"
+      "suggestedFlag": "apiV2PutIncomesById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transactions_write_test.go."
     },
     {
       "group": "Income",
@@ -69,7 +93,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/incomes/{id}",
       "routeV1": "/api/v1/incomes/{id}",
-      "suggestedFlag": "apiV2DeleteIncomesById"
+      "suggestedFlag": "apiV2DeleteIncomesById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transactions_write_test.go."
     },
     {
       "group": "Expenses",
@@ -83,7 +111,11 @@
       "triggersNotifications": true,
       "routeV2": "/api/v2/expenses/{id}",
       "routeV1": "/api/v1/expenses/{id}",
-      "suggestedFlag": "apiV2PutExpensesById"
+      "suggestedFlag": "apiV2PutExpensesById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transactions_write_test.go."
     },
     {
       "group": "Expenses",
@@ -97,7 +129,11 @@
       "triggersNotifications": true,
       "routeV2": "/api/v2/expenses/{id}",
       "routeV1": "/api/v1/expenses/{id}",
-      "suggestedFlag": "apiV2DeleteExpensesById"
+      "suggestedFlag": "apiV2DeleteExpensesById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transactions_write_test.go."
     },
     {
       "group": "polar-webhook-controller",
@@ -109,7 +145,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/webhooks/polar",
       "routeV1": "/api/v1/webhooks/polar",
-      "suggestedFlag": "apiV2PostWebhooksPolar"
+      "suggestedFlag": "apiV2PostWebhooksPolar",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/subscriptions_integration_test.go."
     },
     {
       "group": "Wallets",
@@ -119,7 +159,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets",
       "routeV1": "/api/v1/wallets",
-      "suggestedFlag": "apiV2GetWallets"
+      "suggestedFlag": "apiV2GetWallets",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallets",
@@ -129,7 +173,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets",
       "routeV1": "/api/v1/wallets",
-      "suggestedFlag": "apiV2PostWallets"
+      "suggestedFlag": "apiV2PostWallets",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_rejections_test.go."
     },
     {
       "group": "Wallet Invitations",
@@ -142,7 +190,11 @@
       "triggersNotifications": true,
       "routeV2": "/api/v2/wallets/{walletId}/invitations",
       "routeV1": "/api/v1/wallets/{walletId}/invitations",
-      "suggestedFlag": "apiV2PostWalletsByWalletIdInvitations"
+      "suggestedFlag": "apiV2PostWalletsByWalletIdInvitations",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_rejection_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Wallet Invitations",
@@ -152,7 +204,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/invitations/{token}/reject",
       "routeV1": "/api/v1/wallets/invitations/{token}/reject",
-      "suggestedFlag": "apiV2PostWalletsInvitationsByTokenReject"
+      "suggestedFlag": "apiV2PostWalletsInvitationsByTokenReject",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_rejection_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Wallet Invitations",
@@ -162,7 +218,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/invitations/{token}/accept",
       "routeV1": "/api/v1/wallets/invitations/{token}/accept",
-      "suggestedFlag": "apiV2PostWalletsInvitationsByTokenAccept"
+      "suggestedFlag": "apiV2PostWalletsInvitationsByTokenAccept",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_rejection_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Wallet Invitations",
@@ -172,7 +232,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/invitations/id/{invitationId}/reject",
       "routeV1": "/api/v1/wallets/invitations/id/{invitationId}/reject",
-      "suggestedFlag": "apiV2PostWalletsInvitationsIdByInvitationIdReject"
+      "suggestedFlag": "apiV2PostWalletsInvitationsIdByInvitationIdReject",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_rejection_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Wallet Invitations",
@@ -182,7 +246,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/invitations/id/{invitationId}/accept",
       "routeV1": "/api/v1/wallets/invitations/id/{invitationId}/accept",
-      "suggestedFlag": "apiV2PostWalletsInvitationsIdByInvitationIdAccept"
+      "suggestedFlag": "apiV2PostWalletsInvitationsIdByInvitationIdAccept",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_rejection_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Users",
@@ -204,7 +272,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/transfers",
       "routeV1": "/api/v1/tranfers",
-      "suggestedFlag": "apiV2GetTransfers"
+      "suggestedFlag": "apiV2GetTransfers",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Transfers",
@@ -214,7 +286,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/transfers",
       "routeV1": "/api/v1/tranfers",
-      "suggestedFlag": "apiV2PostTransfers"
+      "suggestedFlag": "apiV2PostTransfers",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transfers_write_test.go."
     },
     {
       "group": "Subscriptions",
@@ -226,7 +302,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/portal",
       "routeV1": "/api/v1/subscriptions/portal",
-      "suggestedFlag": "apiV2PostSubscriptionsPortal"
+      "suggestedFlag": "apiV2PostSubscriptionsPortal",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/subscriptions_integration_test.go."
     },
     {
       "group": "Subscriptions",
@@ -238,7 +318,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/checkout",
       "routeV1": "/api/v1/subscriptions/checkout",
-      "suggestedFlag": "apiV2PostSubscriptionsCheckout"
+      "suggestedFlag": "apiV2PostSubscriptionsCheckout",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/subscriptions_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -248,7 +332,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring",
       "routeV1": "/api/v1/recurring",
-      "suggestedFlag": "apiV2GetRecurring"
+      "suggestedFlag": "apiV2GetRecurring",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -258,7 +346,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring",
       "routeV1": "/api/v1/recurring",
-      "suggestedFlag": "apiV2PostRecurring"
+      "suggestedFlag": "apiV2PostRecurring",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Receipts",
@@ -273,7 +365,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/receipts",
       "routeV1": "/api/v1/receipts",
-      "suggestedFlag": "apiV2PostReceipts"
+      "suggestedFlag": "apiV2PostReceipts",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/receipt_routes_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Receipts",
@@ -288,7 +384,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/receipts/{id}/confirm",
       "routeV1": "/api/v1/receipts/{id}/confirm",
-      "suggestedFlag": "apiV2PostReceiptsByIdConfirm"
+      "suggestedFlag": "apiV2PostReceiptsByIdConfirm",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/receipt_routes_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Receipts",
@@ -303,7 +403,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/receipts/upload",
       "routeV1": "/api/v1/receipts/upload",
-      "suggestedFlag": "apiV2PostReceiptsUpload"
+      "suggestedFlag": "apiV2PostReceiptsUpload",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/receipt_upload_integration_test.go."
     },
     {
       "group": "Notifications",
@@ -315,7 +419,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/notifications/devices",
       "routeV1": "/api/v1/notifications/devices",
-      "suggestedFlag": "apiV2PostNotificationsDevices"
+      "suggestedFlag": "apiV2PostNotificationsDevices",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/notification_writes_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Notifications",
@@ -327,7 +435,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/notifications/devices",
       "routeV1": "/api/v1/notifications/devices",
-      "suggestedFlag": "apiV2DeleteNotificationsDevices"
+      "suggestedFlag": "apiV2DeleteNotificationsDevices",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/notification_writes_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Gmail Integration",
@@ -339,7 +451,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/sync",
       "routeV1": "/api/v1/integrations/gmail/sync",
-      "suggestedFlag": "apiV2PostIntegrationsGmailSync"
+      "suggestedFlag": "apiV2PostIntegrationsGmailSync",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
     },
     {
       "group": "Income",
@@ -349,7 +465,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/incomes",
       "routeV1": "/api/v1/incomes",
-      "suggestedFlag": "apiV2PostIncomes"
+      "suggestedFlag": "apiV2PostIncomes",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transactions_write_test.go."
     },
     {
       "group": "quick-income-controller",
@@ -359,7 +479,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/incomes/quick",
       "routeV1": "/api/v1/incomes/quick",
-      "suggestedFlag": "apiV2PostIncomesQuick"
+      "suggestedFlag": "apiV2PostIncomesQuick",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/quick_write_test.go."
     },
     {
       "group": "Transaction Import",
@@ -369,7 +493,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/import/csv",
       "routeV1": "/api/v1/import/csv",
-      "suggestedFlag": "apiV2PostImportCsv"
+      "suggestedFlag": "apiV2PostImportCsv",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/csv_import_integration_test.go."
     },
     {
       "group": "Storage",
@@ -381,7 +509,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/files/{id}/complete",
       "routeV1": "/api/v1/files/{id}/complete",
-      "suggestedFlag": "apiV2PostFilesByIdComplete"
+      "suggestedFlag": "apiV2PostFilesByIdComplete",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/file_upload_lifecycle_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Storage",
@@ -393,7 +525,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/files/presigned-upload",
       "routeV1": "/api/v1/files/presigned-upload",
-      "suggestedFlag": "apiV2PostFilesPresignedUpload"
+      "suggestedFlag": "apiV2PostFilesPresignedUpload",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/file_upload_lifecycle_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Expenses",
@@ -407,7 +543,11 @@
       "triggersNotifications": true,
       "routeV2": "/api/v2/expenses",
       "routeV1": "/api/v1/expenses",
-      "suggestedFlag": "apiV2PostExpenses"
+      "suggestedFlag": "apiV2PostExpenses",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/transactions_write_test.go."
     },
     {
       "group": "Quick Expenses",
@@ -421,7 +561,11 @@
       "triggersNotifications": true,
       "routeV2": "/api/v2/expenses/quick",
       "routeV1": "/api/v1/expenses/quick",
-      "suggestedFlag": "apiV2PostExpensesQuick"
+      "suggestedFlag": "apiV2PostExpensesQuick",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/quick_expense_effect_test.go."
     },
     {
       "group": "contact-controller",
@@ -433,7 +577,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/contact",
       "routeV1": "/api/v1/contact",
-      "suggestedFlag": "apiV2PostContact"
+      "suggestedFlag": "apiV2PostContact",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/contact_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Categories",
@@ -443,7 +591,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/categories",
       "routeV1": "/api/v1/categories",
-      "suggestedFlag": "apiV2GetCategories"
+      "suggestedFlag": "apiV2GetCategories",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Categories",
@@ -453,7 +605,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/categories",
       "routeV1": "/api/v1/categories",
-      "suggestedFlag": "apiV2PostCategories"
+      "suggestedFlag": "apiV2PostCategories",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/categories_write_test.go."
     },
     {
       "group": "Budgets",
@@ -463,7 +619,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets",
       "routeV1": "/api/v1/budgets",
-      "suggestedFlag": "apiV2GetBudgets"
+      "suggestedFlag": "apiV2GetBudgets",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Budgets",
@@ -473,7 +633,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets",
       "routeV1": "/api/v1/budgets",
-      "suggestedFlag": "apiV2PostBudgets"
+      "suggestedFlag": "apiV2PostBudgets",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_rejections_test.go."
     },
     {
       "group": "Authentication",
@@ -485,7 +649,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/auth/sync",
       "routeV1": "/api/v1/auth/sync",
-      "suggestedFlag": "apiV2PostAuthSync"
+      "suggestedFlag": "apiV2PostAuthSync",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/auth_sync_integration_test.go."
     },
     {
       "group": "Authentication",
@@ -493,11 +661,14 @@
       "externalEffects": [
         "Cognito"
       ],
-      "status": "implementada",
+      "status": "pendiente",
       "triggersNotifications": false,
       "routeV2": "/api/v2/auth/session",
       "routeV1": "/api/v1/auth/session",
-      "suggestedFlag": "apiV2PostAuthSession"
+      "suggestedFlag": "apiV2PostAuthSession",
+      "implementationStatus": "implementada",
+      "parityStatus": "PARCIAL",
+      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
     },
     {
       "group": "Authentication",
@@ -505,11 +676,14 @@
       "externalEffects": [
         "Cognito"
       ],
-      "status": "implementada",
+      "status": "pendiente",
       "triggersNotifications": false,
       "routeV2": "/api/v2/auth/session/restore",
       "routeV1": "/api/v1/auth/session/restore",
-      "suggestedFlag": "apiV2PostAuthSessionRestore"
+      "suggestedFlag": "apiV2PostAuthSessionRestore",
+      "implementationStatus": "implementada",
+      "parityStatus": "PARCIAL",
+      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
     },
     {
       "group": "Authentication",
@@ -517,11 +691,14 @@
       "externalEffects": [
         "Cognito"
       ],
-      "status": "implementada",
+      "status": "pendiente",
       "triggersNotifications": false,
       "routeV2": "/api/v2/auth/session/logout",
       "routeV1": "/api/v1/auth/session/logout",
-      "suggestedFlag": "apiV2PostAuthSessionLogout"
+      "suggestedFlag": "apiV2PostAuthSessionLogout",
+      "implementationStatus": "implementada",
+      "parityStatus": "PARCIAL",
+      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
     },
     {
       "group": "Authentication",
@@ -529,11 +706,14 @@
       "externalEffects": [
         "Cognito"
       ],
-      "status": "implementada",
+      "status": "pendiente",
       "triggersNotifications": false,
       "routeV2": "/api/v2/auth/password",
       "routeV1": "/api/v1/auth/password",
-      "suggestedFlag": "apiV2PostAuthPassword"
+      "suggestedFlag": "apiV2PostAuthPassword",
+      "implementationStatus": "implementada",
+      "parityStatus": "PARCIAL",
+      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
     },
     {
       "group": "Wallets",
@@ -543,7 +723,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}",
       "routeV1": "/api/v1/wallets/{id}",
-      "suggestedFlag": "apiV2GetWalletsById"
+      "suggestedFlag": "apiV2GetWalletsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallets",
@@ -553,7 +737,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}",
       "routeV1": "/api/v1/wallets/{id}",
-      "suggestedFlag": "apiV2DeleteWalletsById"
+      "suggestedFlag": "apiV2DeleteWalletsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_write_test.go."
     },
     {
       "group": "Wallets",
@@ -563,7 +751,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}",
       "routeV1": "/api/v1/wallets/{id}",
-      "suggestedFlag": "apiV2PatchWalletsById"
+      "suggestedFlag": "apiV2PatchWalletsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_rejections_test.go."
     },
     {
       "group": "Users",
@@ -573,7 +765,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/users/me",
       "routeV1": "/api/v1/users/me",
-      "suggestedFlag": "apiV2GetUsersMe"
+      "suggestedFlag": "apiV2GetUsersMe",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/users_profile_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Users",
@@ -593,7 +789,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/users/me",
       "routeV1": "/api/v1/users/me",
-      "suggestedFlag": "apiV2PatchUsersMe"
+      "suggestedFlag": "apiV2PatchUsersMe",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/users_profile_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Users",
@@ -617,7 +817,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/{id}/cancel",
       "routeV1": "/api/v1/subscriptions/{id}/cancel",
-      "suggestedFlag": "apiV2PatchSubscriptionsByIdCancel"
+      "suggestedFlag": "apiV2PatchSubscriptionsByIdCancel",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/subscriptions_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -627,7 +831,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/{id}/end-date",
       "routeV1": "/api/v1/recurring/{id}/end-date",
-      "suggestedFlag": "apiV2PatchRecurringByIdEndDate"
+      "suggestedFlag": "apiV2PatchRecurringByIdEndDate",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -637,7 +845,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/{id}/deactivate",
       "routeV1": "/api/v1/recurring/{id}/deactivate",
-      "suggestedFlag": "apiV2PatchRecurringByIdDeactivate"
+      "suggestedFlag": "apiV2PatchRecurringByIdDeactivate",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -647,7 +859,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/{id}/activate",
       "routeV1": "/api/v1/recurring/{id}/activate",
-      "suggestedFlag": "apiV2PatchRecurringByIdActivate"
+      "suggestedFlag": "apiV2PatchRecurringByIdActivate",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Notifications",
@@ -657,7 +873,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/notifications/{id}/read",
       "routeV1": "/api/v1/notifications/{id}/read",
-      "suggestedFlag": "apiV2PatchNotificationsByIdRead"
+      "suggestedFlag": "apiV2PatchNotificationsByIdRead",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/notification_writes_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Budgets",
@@ -667,7 +887,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets/{id}",
       "routeV1": "/api/v1/budgets/{id}",
-      "suggestedFlag": "apiV2DeleteBudgetsById"
+      "suggestedFlag": "apiV2DeleteBudgetsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_write_test.go."
     },
     {
       "group": "Budgets",
@@ -677,7 +901,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets/{id}",
       "routeV1": "/api/v1/budgets/{id}",
-      "suggestedFlag": "apiV2PatchBudgetsById"
+      "suggestedFlag": "apiV2PatchBudgetsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_write_test.go."
     },
     {
       "group": "Financial History",
@@ -687,7 +915,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{walletId}/transactions",
       "routeV1": "/api/v1/wallets/{walletId}/transactions",
-      "suggestedFlag": "apiV2GetWalletsByWalletIdTransactions"
+      "suggestedFlag": "apiV2GetWalletsByWalletIdTransactions",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallet Invitations",
@@ -697,7 +929,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{walletId}/invitations/sent",
       "routeV1": "/api/v1/wallets/{walletId}/invitations/sent",
-      "suggestedFlag": "apiV2GetWalletsByWalletIdInvitationsSent"
+      "suggestedFlag": "apiV2GetWalletsByWalletIdInvitationsSent",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_read_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Wallet Invitations",
@@ -707,7 +943,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{walletId}/collaborators/search",
       "routeV1": "/api/v1/wallets/{walletId}/collaborators/search",
-      "suggestedFlag": "apiV2GetWalletsByWalletIdCollaboratorsSearch"
+      "suggestedFlag": "apiV2GetWalletsByWalletIdCollaboratorsSearch",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_read_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Wallets",
@@ -717,7 +957,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}/members",
       "routeV1": "/api/v1/wallets/{id}/members",
-      "suggestedFlag": "apiV2GetWalletsByIdMembers"
+      "suggestedFlag": "apiV2GetWalletsByIdMembers",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallets",
@@ -727,7 +971,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}/info",
       "routeV1": "/api/v1/wallets/{id}/info",
-      "suggestedFlag": "apiV2GetWalletsByIdInfo"
+      "suggestedFlag": "apiV2GetWalletsByIdInfo",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallets",
@@ -737,7 +985,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}/incomes",
       "routeV1": "/api/v1/wallets/{id}/incomes",
-      "suggestedFlag": "apiV2GetWalletsByIdIncomes"
+      "suggestedFlag": "apiV2GetWalletsByIdIncomes",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallets",
@@ -747,7 +999,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{id}/expenses",
       "routeV1": "/api/v1/wallets/{id}/expenses",
-      "suggestedFlag": "apiV2GetWalletsByIdExpenses"
+      "suggestedFlag": "apiV2GetWalletsByIdExpenses",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallet Invitations",
@@ -757,7 +1013,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/invitations",
       "routeV1": "/api/v1/wallets/invitations",
-      "suggestedFlag": "apiV2GetWalletsInvitations"
+      "suggestedFlag": "apiV2GetWalletsInvitations",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_read_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Users",
@@ -789,17 +1049,25 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/transactions",
       "routeV1": "/api/v1/transactions",
-      "suggestedFlag": "apiV2GetTransactions"
+      "suggestedFlag": "apiV2GetTransactions",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Transfers",
       "method": "GET",
       "externalEffects": [],
-      "status": "pendiente",
+      "status": "implementada",
       "triggersNotifications": false,
       "routeV2": "/api/v2/transfers/{id}",
       "routeV1": "/api/v1/tranfers/{id}",
-      "suggestedFlag": "apiV2GetTransfersById"
+      "suggestedFlag": "apiV2GetTransfersById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Transfers",
@@ -809,7 +1077,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/transfers/wallet/{walletId}",
       "routeV1": "/api/v1/tranfers/wallet/{walletId}",
-      "suggestedFlag": "apiV2GetTransfersWalletByWalletId"
+      "suggestedFlag": "apiV2GetTransfersWalletByWalletId",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Subscriptions",
@@ -819,7 +1091,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions",
       "routeV1": "/api/v1/subscriptions",
-      "suggestedFlag": "apiV2GetSubscriptions"
+      "suggestedFlag": "apiV2GetSubscriptions",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/subscriptions_integration_test.go."
     },
     {
       "group": "Subscriptions",
@@ -829,7 +1105,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/subscriptions/current",
       "routeV1": "/api/v1/subscriptions/current",
-      "suggestedFlag": "apiV2GetSubscriptionsCurrent"
+      "suggestedFlag": "apiV2GetSubscriptionsCurrent",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/subscriptions_integration_test.go."
     },
     {
       "group": "Recurring Movements",
@@ -839,7 +1119,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/recurring/wallet/{walletId}",
       "routeV1": "/api/v1/recurring/wallet/{walletId}",
-      "suggestedFlag": "apiV2GetRecurringWalletByWalletId"
+      "suggestedFlag": "apiV2GetRecurringWalletByWalletId",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/recurring_crud_integration_test.go."
     },
     {
       "group": "Receipts",
@@ -854,7 +1138,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/receipts/{id}",
       "routeV1": "/api/v1/receipts/{id}",
-      "suggestedFlag": "apiV2GetReceiptsById"
+      "suggestedFlag": "apiV2GetReceiptsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/receipt_routes_integration_test.go."
     },
     {
       "group": "Receipts",
@@ -869,7 +1157,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/receipts/{id}",
       "routeV1": "/api/v1/receipts/{id}",
-      "suggestedFlag": "apiV2DeleteReceiptsById"
+      "suggestedFlag": "apiV2DeleteReceiptsById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/receipt_routes_integration_test.go."
     },
     {
       "group": "Plans",
@@ -879,7 +1171,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/plans",
       "routeV1": "/api/v1/plans",
-      "suggestedFlag": "apiV2GetPlans"
+      "suggestedFlag": "apiV2GetPlans",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Plans",
@@ -889,7 +1185,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/plans/{id}",
       "routeV1": "/api/v1/plans/{id}",
-      "suggestedFlag": "apiV2GetPlansById"
+      "suggestedFlag": "apiV2GetPlansById",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Notifications",
@@ -899,7 +1199,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/notifications",
       "routeV1": "/api/v1/notifications",
-      "suggestedFlag": "apiV2GetNotifications"
+      "suggestedFlag": "apiV2GetNotifications",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Notifications",
@@ -909,7 +1213,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/notifications/unread-count",
       "routeV1": "/api/v1/notifications/unread-count",
-      "suggestedFlag": "apiV2GetNotificationsUnreadCount"
+      "suggestedFlag": "apiV2GetNotificationsUnreadCount",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Legal",
@@ -919,7 +1227,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/legal/{documentType}",
       "routeV1": "/api/v1/legal/{documentType}",
-      "suggestedFlag": "apiV2GetLegalByDocumentType"
+      "suggestedFlag": "apiV2GetLegalByDocumentType",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/legal_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Gmail Integration",
@@ -931,7 +1243,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/status",
       "routeV1": "/api/v1/integrations/gmail/status",
-      "suggestedFlag": "apiV2GetIntegrationsGmailStatus"
+      "suggestedFlag": "apiV2GetIntegrationsGmailStatus",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
     },
     {
       "group": "Gmail Integration",
@@ -943,7 +1259,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/imports",
       "routeV1": "/api/v1/integrations/gmail/imports",
-      "suggestedFlag": "apiV2GetIntegrationsGmailImports"
+      "suggestedFlag": "apiV2GetIntegrationsGmailImports",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
     },
     {
       "group": "Gmail Integration",
@@ -955,7 +1275,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/connect",
       "routeV1": "/api/v1/integrations/gmail/connect",
-      "suggestedFlag": "apiV2GetIntegrationsGmailConnect"
+      "suggestedFlag": "apiV2GetIntegrationsGmailConnect",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
     },
     {
       "group": "Gmail Integration",
@@ -967,7 +1291,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail/callback",
       "routeV1": "/api/v1/integrations/gmail/callback",
-      "suggestedFlag": "apiV2GetIntegrationsGmailCallback"
+      "suggestedFlag": "apiV2GetIntegrationsGmailCallback",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
     },
     {
       "group": "Storage",
@@ -979,7 +1307,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/files/{id}/download",
       "routeV1": "/api/v1/files/{id}/download",
-      "suggestedFlag": "apiV2GetFilesByIdDownload"
+      "suggestedFlag": "apiV2GetFilesByIdDownload",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Dashboard",
@@ -989,7 +1321,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/dashboard/recent-activity",
       "routeV1": "/api/v1/dashboard/recent-activity",
-      "suggestedFlag": "apiV2GetDashboardRecentActivity"
+      "suggestedFlag": "apiV2GetDashboardRecentActivity",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Dashboard",
@@ -999,7 +1335,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/dashboard/budgets-health",
       "routeV1": "/api/v1/dashboard/budgets-health",
-      "suggestedFlag": "apiV2GetDashboardBudgetsHealth"
+      "suggestedFlag": "apiV2GetDashboardBudgetsHealth",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Dashboard",
@@ -1009,7 +1349,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/dashboard/balance",
       "routeV1": "/api/v1/dashboard/balance",
-      "suggestedFlag": "apiV2GetDashboardBalance"
+      "suggestedFlag": "apiV2GetDashboardBalance",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Dashboard",
@@ -1019,7 +1363,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/dashboard/averages",
       "routeV1": "/api/v1/dashboard/averages",
-      "suggestedFlag": "apiV2GetDashboardAverages"
+      "suggestedFlag": "apiV2GetDashboardAverages",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Budgets",
@@ -1029,7 +1377,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets/{id}/status",
       "routeV1": "/api/v1/budgets/{id}/status",
-      "suggestedFlag": "apiV2GetBudgetsByIdStatus"
+      "suggestedFlag": "apiV2GetBudgetsByIdStatus",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Budgets",
@@ -1039,7 +1391,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets/{id}/detail",
       "routeV1": "/api/v1/budgets/{id}/detail",
-      "suggestedFlag": "apiV2GetBudgetsByIdDetail"
+      "suggestedFlag": "apiV2GetBudgetsByIdDetail",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Budgets",
@@ -1049,7 +1405,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets/wallet/{walletId}",
       "routeV1": "/api/v1/budgets/wallet/{walletId}",
-      "suggestedFlag": "apiV2GetBudgetsWalletByWalletId"
+      "suggestedFlag": "apiV2GetBudgetsWalletByWalletId",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Budgets",
@@ -1059,7 +1419,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/budgets/wallet/{walletId}/summary",
       "routeV1": "/api/v1/budgets/wallet/{walletId}/summary",
-      "suggestedFlag": "apiV2GetBudgetsWalletByWalletIdSummary"
+      "suggestedFlag": "apiV2GetBudgetsWalletByWalletIdSummary",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/read_api_integration_test.go."
     },
     {
       "group": "Wallet Invitations",
@@ -1069,7 +1433,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{walletId}/members/{memberId}",
       "routeV1": "/api/v1/wallets/{walletId}/members/{memberId}",
-      "suggestedFlag": "apiV2DeleteWalletsByWalletIdMembersByMemberId"
+      "suggestedFlag": "apiV2DeleteWalletsByWalletIdMembersByMemberId",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_rejections_test.go."
     },
     {
       "group": "Wallet Invitations",
@@ -1079,7 +1447,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/{walletId}/members/me",
       "routeV1": "/api/v1/wallets/{walletId}/members/me",
-      "suggestedFlag": "apiV2DeleteWalletsByWalletIdMembersMe"
+      "suggestedFlag": "apiV2DeleteWalletsByWalletIdMembersMe",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in tools/parity/budget_wallet_rejections_test.go."
     },
     {
       "group": "Wallet Invitations",
@@ -1089,7 +1461,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/wallets/invitations/{invitationId}",
       "routeV1": "/api/v1/wallets/invitations/{invitationId}",
-      "suggestedFlag": "apiV2DeleteWalletsInvitationsByInvitationId"
+      "suggestedFlag": "apiV2DeleteWalletsInvitationsByInvitationId",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/wallet_invitation_rejection_integration_test.go.",
+      "parityRunDate": "2026-12-30"
     },
     {
       "group": "Gmail Integration",
@@ -1101,7 +1477,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/integrations/gmail",
       "routeV1": "/api/v1/integrations/gmail",
-      "suggestedFlag": "apiV2DeleteIntegrationsGmail"
+      "suggestedFlag": "apiV2DeleteIntegrationsGmail",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityRunDate": "2026-12-30",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
     }
   ]
 }

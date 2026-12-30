@@ -2,6 +2,7 @@ package wallets
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,8 +14,8 @@ import (
 
 const searchCollaboratorsSQL = `
 	SELECT u.id::text, COALESCE(u.name, ''), u.email, u.picture_url,
-		CASE WHEN wu.user_id IS NOT NULL THEN 'MEMBER'
-			WHEN wi.id IS NOT NULL THEN 'INVITED' ELSE 'AVAILABLE' END
+		CASE WHEN wu.user_id IS NOT NULL THEN 'ALREADY_MEMBER'
+			WHEN wi.id IS NOT NULL THEN 'INVITATION_PENDING' ELSE 'INVITABLE' END
 	FROM users u
 	LEFT JOIN wallet_users wu ON wu.wallet_id=$1::uuid AND wu.user_id=u.id
 	LEFT JOIN wallet_invitations wi ON wi.wallet_id=$1::uuid
@@ -37,9 +38,9 @@ const createInvitationSQL = `
 		(id,wallet_id,invited_by_user_id,invited_user_id,invited_email,status,token,created_at,expires_at)
 	SELECT gen_random_uuid(),w.id,u.id,
 		(SELECT id FROM users WHERE lower(email)=lower($3)),lower($3),'PENDING',
-		encode(gen_random_bytes(32),'hex'),now(),now()+interval '7 days'
+		$4,now(),now()+interval '7 days'
 	FROM wallets w JOIN users u ON u.id=$2::uuid WHERE w.id=$1::uuid
-	RETURNING id::text,token,expires_at`
+	RETURNING id::text,token,expires_at::text`
 const createInvitationNoticeSQL = `
 	INSERT INTO notifications
 		(id,user_id,type,title,message,reference_id,"read",created_at)
@@ -61,9 +62,11 @@ const listInvitationsSQL = `
 const readInvitationSQL = `
 	SELECT i.id::text,i.wallet_id::text,w.name,i.invited_email,
 		COALESCE(owner.name,''),owner.email,owner.picture_url,i.status,
-		i.expires_at::text,i.created_at::text,i.responded_at::text,owner.language
+		i.expires_at::text,i.created_at::text,i.responded_at::text,COALESCE(invited_user.language,'ES')
 	FROM wallet_invitations i JOIN wallets w ON w.id=i.wallet_id
-	JOIN users owner ON owner.id=i.invited_by_user_id WHERE i.id=$1::uuid`
+	JOIN users owner ON owner.id=i.invited_by_user_id
+	LEFT JOIN users invited_user ON invited_user.id=i.invited_user_id
+	WHERE i.id=$1::uuid`
 const invitationForUpdateSQL = `SELECT id::text,wallet_id::text,invited_email,status
 	FROM wallet_invitations WHERE `
 const activeUserEmailSQL = `SELECT email FROM users
@@ -78,6 +81,12 @@ const cancelInvitationSQL = `
 	UPDATE wallet_invitations i SET status='CANCELED',responded_at=now()
 	FROM wallet_users wu WHERE i.id=$1::uuid AND wu.wallet_id=i.wallet_id
 	AND wu.user_id=$2::uuid AND wu.role='OWNER' AND i.status='PENDING'`
+
+type invitationFieldError struct {
+	Field   string `json:"field"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
 
 func (r *postgresWriteRepository) SearchCollaborators(ctx context.Context, uid, wid, q string) ([]Collaborator, error) {
 	err := requireWalletOwnerForQuery(ctx, r.database, wid, uid)
@@ -122,7 +131,11 @@ func requireWalletOwnerForQuery(ctx context.Context, q interface {
 func (r *postgresWriteRepository) Invite(ctx context.Context, uid, wid, email string) (out Invitation, err error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {
-		return out, httpx.NewAPIError(400, "BAD_REQUEST", "Invited email is required.", nil)
+		return out, httpx.ValidationFailure("invitedEmail: Invited email is required.", []invitationFieldError{{Field: "invitedEmail", Code: "NotBlank", Message: "Invited email is required."}})
+	}
+	token, tokenErr := newWalletInvitationToken()
+	if tokenErr != nil {
+		return out, tokenErr
 	}
 	err = pg.WithTx(ctx, r.beginner, func(tx pgx.Tx) error {
 		ownerErr := requireWalletOwner(ctx, tx, wid, uid)
@@ -144,7 +157,7 @@ func (r *postgresWriteRepository) Invite(ctx context.Context, uid, wid, email st
 		if count > 0 {
 			return httpx.NewAPIError(409, "CONFLICT", "A pending invitation already exists.", nil)
 		}
-		scanErr := tx.QueryRow(ctx, createInvitationSQL, wid, uid, email).Scan(
+		scanErr := tx.QueryRow(ctx, createInvitationSQL, wid, uid, email, token).Scan(
 			&out.ID, &out.Token, &out.ExpiresAt,
 		)
 		if scanErr != nil {
@@ -157,6 +170,16 @@ func (r *postgresWriteRepository) Invite(ctx context.Context, uid, wid, email st
 		return readInvitation(ctx, tx, out.ID, &out)
 	})
 	return
+}
+
+func newWalletInvitationToken() (string, error) {
+	var uuidBytes [16]byte
+	if _, err := cryptorand.Read(uuidBytes[:]); err != nil {
+		return "", fmt.Errorf("generate wallet invitation token: %w", err)
+	}
+	uuidBytes[6] = uuidBytes[6]&0x0f | 0x40
+	uuidBytes[8] = uuidBytes[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", uuidBytes[:4], uuidBytes[4:6], uuidBytes[6:8], uuidBytes[8:10], uuidBytes[10:]), nil
 }
 
 func (r *postgresWriteRepository) PendingInvitations(ctx context.Context, uid string) ([]Invitation, error) {
@@ -264,7 +287,8 @@ func (r *postgresWriteRepository) CancelInvitation(ctx context.Context, uid, id 
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return httpx.NewAPIError(404, "RESOURCE_NOT_FOUND", "Pending invitation not found.", nil)
+		return httpx.NewAPIError(404, "RESOURCE_NOT_FOUND", "Invitation not found.", nil)
 	}
+
 	return nil
 }

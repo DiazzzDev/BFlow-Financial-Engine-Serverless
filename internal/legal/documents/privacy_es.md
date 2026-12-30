@@ -319,7 +319,7 @@ Podemos actualizar esta Política ocasionalmente. La versión actualizada se ind
 Si tienes preguntas o comentarios sobre esta Política, puedes contactarnos por:
 
 **Correo Postal:**
-BFlow Studio\
+BFlow Studio<br>
 San Salvador, El Salvador
 
 **Correo Electrónico:**
@@ -371,10 +371,10 @@ Cualquier disputa o reclamación respecto a esta Política de Privacidad o nuest
 
 Para preguntas o dudas sobre esta Política de Privacidad, contacta a:
 
-**support@bflow-studio.com** (soporte general)\
+**support@bflow-studio.com** (soporte general)<br>
 **privacy@bflow-studio.com** (consultas de privacidad)
 
-**Sitio web:** [https://bflow-studio.com](https://bflow-studio.com)\
+**Sitio web:** [https://bflow-studio.com](https://bflow-studio.com)<br>
 **Repositorio abierto:** [https://github.com/DiazzzDev/BFlow-Financial-Engine](https://github.com/DiazzzDev/BFlow-Financial-Engine)
 
 ---

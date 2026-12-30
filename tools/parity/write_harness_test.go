@@ -25,6 +25,7 @@ type writeParityConfig struct {
 	issuer       string
 	clientID     string
 	privateKey   string
+	sesStubURL   string
 }
 
 func writeParityConfigFromEnv(t *testing.T) (writeParityConfig, bool) {
@@ -37,6 +38,7 @@ func writeParityConfigFromEnv(t *testing.T) (writeParityConfig, bool) {
 		issuer:       os.Getenv("PARITY_ISSUER_URI"),
 		clientID:     os.Getenv("PARITY_CLIENT_ID"),
 		privateKey:   os.Getenv("PARITY_PRIVATE_KEY_PATH"),
+		sesStubURL:   strings.TrimRight(os.Getenv("PARITY_SES_STUB_URL"), "/"),
 	}
 	if config.monolithURL == "" || config.monolithDB == "" || config.goDB == "" {
 		return writeParityConfig{}, false

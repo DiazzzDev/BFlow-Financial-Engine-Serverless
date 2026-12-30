@@ -39,8 +39,12 @@ func TestEstablishRefreshesTokensAndSetsVersionScopedCookies(t *testing.T) {
 	if body.AccessToken != "new-access" || body.IDToken != "new-id" || len(response.Cookies) != 3 {
 		t.Fatalf("response body=%+v cookies=%v", body, response.Cookies)
 	}
-	for _, value := range response.Cookies {
-		for _, want := range []string{"Path=/api/v2", "HttpOnly", "Secure", "SameSite=Lax"} {
+	for index, value := range response.Cookies {
+		path := "Path=/api/v2/auth/session/restore"
+		if index == 2 {
+			path = "Path=/api/v2/auth/session"
+		}
+		for _, want := range []string{path, "HttpOnly", "Secure", "SameSite=Lax"} {
 			if !strings.Contains(value, want) {
 				t.Errorf("cookie %q missing %q", value, want)
 			}
@@ -108,7 +112,7 @@ func TestRestoreRefreshesExpiredTokensAndUpdatesRotatedCookies(t *testing.T) {
 	if response.StatusCode != http.StatusOK || provider.refreshCalls != 1 || len(response.Cookies) != 3 {
 		t.Fatalf("status=%d refreshCalls=%d cookies=%v", response.StatusCode, provider.refreshCalls, response.Cookies)
 	}
-	if !strings.Contains(response.Cookies[2], "bflow_refresh=next-refresh") || !strings.Contains(response.Cookies[0], "Path=/api/v2") {
+	if !strings.Contains(response.Cookies[2], "bflow_refresh=next-refresh") || !strings.Contains(response.Cookies[0], "Path=/api/v2/auth/session/restore") {
 		t.Fatalf("rotated session cookies=%v", response.Cookies)
 	}
 }

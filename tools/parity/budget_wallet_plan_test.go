@@ -2,14 +2,28 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func ensureWritePlan(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+func ensureWritePlan(t *testing.T, ctx context.Context, pool *pgxpool.Pool) func() {
 	t.Helper()
-	_, err := pool.Exec(ctx, `
+	var previous json.RawMessage
+	err := pool.QueryRow(ctx, `SELECT to_jsonb(s) FROM subscriptions s
+WHERE user_id='00000000-0000-4000-8000-000000000101' AND status='ACTIVE'`).Scan(&previous)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatal(err)
+	}
+	if len(previous) > 0 {
+		if _, err := pool.Exec(ctx, `DELETE FROM subscriptions WHERE user_id='00000000-0000-4000-8000-000000000101' AND status='ACTIVE'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = pool.Exec(ctx, `
 		INSERT INTO subscriptions (id,user_id,plan_id,status,billing_amount,starts_at,ends_at,
 		 auto_renew,created_at,updated_at,provider)
 		SELECT '00000000-0000-4000-8000-000000000901'::uuid,
@@ -17,7 +31,18 @@ func ensureWritePlan(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 		 true,now(),now(),'test' FROM plans WHERE code='PRO_MONTHLY'
 		ON CONFLICT (id) DO UPDATE SET status='ACTIVE'`)
 	if err != nil {
+		if len(previous) > 0 {
+			_, _ = pool.Exec(ctx, `INSERT INTO subscriptions SELECT (jsonb_populate_record(NULL::subscriptions,$1::jsonb)).*`, string(previous))
+		}
 		t.Fatal(err)
+	}
+	return func() {
+		removeWritePlan(t, ctx, pool)
+		if len(previous) > 0 {
+			if _, err := pool.Exec(ctx, `INSERT INTO subscriptions SELECT (jsonb_populate_record(NULL::subscriptions,$1::jsonb)).*`, string(previous)); err != nil {
+				t.Errorf("restore previous active subscription fixture: %v", err)
+			}
+		}
 	}
 }
 

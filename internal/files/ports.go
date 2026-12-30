@@ -3,11 +3,14 @@ package files
 import (
 	"context"
 	"time"
+
+	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 )
 
 type Repository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	CreatePending(context.Context, File) error
+	CreatePendingInTransaction(context.Context, idempotency.Transaction, File) error
 	CreateUploaded(context.Context, File) (File, error)
 	FindForUser(context.Context, string, string) (File, error)
 	MarkStatus(context.Context, string, string) (File, error)

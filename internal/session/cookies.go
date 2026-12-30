@@ -48,7 +48,7 @@ func sessionValidationFailure(path string, issues []fieldValidation) events.APIG
 	return sessionResponse(http.StatusBadRequest, envelope, nil)
 }
 
-func sessionCookie(name, value, prefix string, maxAge time.Duration, secure bool) string {
+func sessionCookie(name, value, path string, maxAge time.Duration, secure bool) string {
 	seconds := int64(maxAge / time.Second)
 	if seconds < 0 {
 		seconds = 0
@@ -57,15 +57,21 @@ func sessionCookie(name, value, prefix string, maxAge time.Duration, secure bool
 	if secure {
 		secureValue = "; Secure"
 	}
-	return fmt.Sprintf("%s=%s; Path=%s; Max-Age=%d; HttpOnly%s; SameSite=Lax", name, value, prefix, seconds, secureValue)
+	return fmt.Sprintf("%s=%s; Path=%s; Max-Age=%d; HttpOnly%s; SameSite=Lax", name, value, path, seconds, secureValue)
 }
 
 func clearSessionCookies(prefix string, secure bool) []string {
+	sessionPath, restorePath := sessionCookiePaths(prefix)
 	return []string{
-		sessionCookie("bflow_access", "", prefix, 0, secure),
-		sessionCookie("bflow_id", "", prefix, 0, secure),
-		sessionCookie("bflow_refresh", "", prefix, 0, secure),
+		sessionCookie("bflow_access", "", restorePath, 0, secure),
+		sessionCookie("bflow_id", "", restorePath, 0, secure),
+		sessionCookie("bflow_refresh", "", sessionPath, 0, secure),
 	}
+}
+
+func sessionCookiePaths(prefix string) (string, string) {
+	sessionPath := strings.TrimSuffix(prefix, "/") + "/auth/session"
+	return sessionPath, sessionPath + "/restore"
 }
 
 func cookie(event events.APIGatewayV2HTTPRequest, name string) string {

@@ -67,20 +67,23 @@ func TestSubscriptionsAndJobsMatchMonolith(t *testing.T) {
 	goDB := recurringParityPool(t, ctx, goDBURL)
 	goAdmin := recurringParityPool(t, ctx, goAdminURL)
 	now := time.Now().UTC().Truncate(time.Second)
-	seedQ23SubscriptionData(t, ctx, monolithDB, now)
-	seedQ23SubscriptionData(t, ctx, goAdmin, now)
+	runID := fmt.Sprintf("%d", now.UnixNano())
+	ownerSubject, outsiderSubject := "parity-q23-subscriptions-"+runID, "parity-outsider-q23-"+runID
+	seedQ23SubscriptionData(t, ctx, monolithDB, now, runID)
+	seedQ23SubscriptionData(t, ctx, goAdmin, now, runID)
+	t.Cleanup(func() { restoreQ23Subjects(t, ctx, monolithDB, goAdmin) })
 	provider := &q23FakeProvider{}
 	handler := subscriptions.NewHandler(subscriptions.NewService(subscriptions.NewRepository(goDB), provider), goDB, nil)
 	httpClient := &http.Client{Timeout: 20 * time.Second}
 
 	for _, request := range []struct{ method, path, body, subject string }{
-		{http.MethodGet, "/api/v1/subscriptions", "", "parity-q23-subscriptions"},
-		{http.MethodGet, "/api/v1/subscriptions/current", "", "parity-q23-subscriptions"},
-		{http.MethodPost, "/api/v1/subscriptions/checkout", fmt.Sprintf(`{"planId":%q}`, q23PlanID), "parity-q23-subscriptions"},
-		{http.MethodPost, "/api/v1/subscriptions/portal", "{}", "parity-q23-subscriptions"},
-		{http.MethodPatch, "/api/v1/subscriptions/" + q23ActiveSubscriptionID + "/cancel", "", "parity-outsider"},
-		{http.MethodPatch, "/api/v1/subscriptions/00000000-0000-4000-8000-000000009999/cancel", "", "parity-q23-subscriptions"},
-		{http.MethodPost, "/api/v1/subscriptions/checkout", `{"planId":"00000000-0000-4000-8000-000000009999"}`, "parity-q23-subscriptions"},
+		{http.MethodGet, "/api/v1/subscriptions", "", ownerSubject},
+		{http.MethodGet, "/api/v1/subscriptions/current", "", ownerSubject},
+		{http.MethodPost, "/api/v1/subscriptions/checkout", fmt.Sprintf(`{"planId":%q}`, q23PlanID), ownerSubject},
+		{http.MethodPost, "/api/v1/subscriptions/portal", "{}", ownerSubject},
+		{http.MethodPatch, "/api/v1/subscriptions/" + q23ActiveSubscriptionID + "/cancel", "", outsiderSubject},
+		{http.MethodPatch, "/api/v1/subscriptions/00000000-0000-4000-8000-000000009999/cancel", "", ownerSubject},
+		{http.MethodPost, "/api/v1/subscriptions/checkout", `{"planId":"00000000-0000-4000-8000-000000009999"}`, ownerSubject},
 	} {
 		result := invokeSubscriptionBoth(t, ctx, httpClient, monolithURL, handler, privateKey, issuer, clientID, request.method, request.path, request.body, request.subject)
 		assertSubscriptionHTTPParity(t, result)
@@ -119,6 +122,22 @@ func TestSubscriptionsAndJobsMatchMonolith(t *testing.T) {
 		t.Fatalf("isolated monolith SES sends=%d, before=%d, want one send", afterSES, beforeSES)
 	}
 	assertReminderRowsEqual(t, ctx, monolithDB, goAdmin)
+}
+
+func restoreQ23Subjects(t *testing.T, ctx context.Context, pools ...*pgxpool.Pool) {
+	t.Helper()
+	for _, pool := range pools {
+		for _, user := range []struct{ id, subject string }{
+			{q23UserID, "parity-q23-subscriptions"},
+			{q23OverdueUserID, "parity-q23-overdue"},
+			{q23PendingUserID, "parity-q23-pending"},
+			{q23WebhookUserID, "parity-q23-webhook"},
+		} {
+			if _, err := pool.Exec(ctx, `UPDATE users SET cognito_sub=$1 WHERE id=$2::uuid`, user.subject, user.id); err != nil {
+				t.Errorf("restore Q23 test user subject %s: %v", user.id, err)
+			}
+		}
+	}
 }
 
 type q23FakeProvider struct{ checkoutCalls, portalCalls, cancelCalls int }
@@ -160,9 +179,14 @@ type q23Notifier struct{}
 
 func (q23Notifier) Dispatch(context.Context, effects.Notification) error { return nil }
 
-func seedQ23SubscriptionData(t *testing.T, ctx context.Context, database *pgxpool.Pool, now time.Time) {
+func seedQ23SubscriptionData(t *testing.T, ctx context.Context, database *pgxpool.Pool, now time.Time, runID string) {
 	t.Helper()
-	users := []struct{ id, email, subject string }{{q23UserID, "q23-monthly@example.test", "parity-q23-subscriptions"}, {q23OverdueUserID, "q23-overdue@example.test", "parity-q23-overdue"}, {q23PendingUserID, "q23-pending@example.test", "parity-q23-pending"}, {q23WebhookUserID, "q23-webhook@example.test", "parity-q23-webhook"}}
+	users := []struct{ id, email, subject string }{
+		{q23UserID, "q23-monthly@example.test", "parity-q23-subscriptions-" + runID},
+		{q23OverdueUserID, "q23-overdue@example.test", "parity-q23-overdue-" + runID},
+		{q23PendingUserID, "q23-pending@example.test", "parity-q23-pending-" + runID},
+		{q23WebhookUserID, "q23-webhook@example.test", "parity-q23-webhook-" + runID},
+	}
 	for _, user := range users {
 		_, err := database.Exec(ctx, `INSERT INTO users(id,email,name,name_source,picture_source,language,email_verified,cognito_sub,status,is_system_account,created_at,updated_at) VALUES($1::uuid,$2,'Parity Q23','USER','NONE','ES',true,$3,'ACTIVE',false,$4,$4) ON CONFLICT(id) DO UPDATE SET email=EXCLUDED.email,name=EXCLUDED.name,language=EXCLUDED.language,cognito_sub=EXCLUDED.cognito_sub,status='ACTIVE',updated_at=EXCLUDED.updated_at`, user.id, user.email, user.subject, now)
 		if err != nil {
@@ -192,7 +216,7 @@ func seedQ23SubscriptionData(t *testing.T, ctx context.Context, database *pgxpoo
 	}{
 		{q23ActiveSubscriptionID, q23UserID, "ACTIVE", now, now.Add(48 * time.Hour), "polar", "", "https://checkout.example.test/monthly"},
 		{q23DuplicatePendingID, q23UserID, "PENDING_ACTIVATION", now.Add(-time.Hour), time.Time{}, "polar", "q23-pending-checkout", "https://checkout.example.test/pending"},
-		{q23OverdueSubscriptionID, q23OverdueUserID, "ACTIVE", now, now.Add(-72 * time.Hour), "polar", "", ""},
+		{q23OverdueSubscriptionID, q23OverdueUserID, "ACTIVE", now, now.Add(-96 * time.Hour), "polar", "", ""},
 		{q23StalePendingID, q23PendingUserID, "PENDING_ACTIVATION", now.Add(-72 * time.Hour), time.Time{}, "polar", "", ""},
 		{q23WebhookSubscriptionID, q23WebhookUserID, "PENDING_ACTIVATION", now, time.Time{}, "polar", "", ""},
 	}
@@ -232,6 +256,7 @@ func invokeSubscriptionBoth(t *testing.T, ctx context.Context, client *http.Clie
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept-Language", "en")
+	request.Header.Set("X-Forwarded-For", parityTestSourceIP(method, path, subject))
 	response, err := client.Do(request)
 	if err != nil {
 		t.Fatalf("invoke monolith subscription route %s: %v", path, err)

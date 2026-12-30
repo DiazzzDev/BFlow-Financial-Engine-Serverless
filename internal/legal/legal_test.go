@@ -20,14 +20,12 @@ func TestGetLegalDocumentSupportsBothLanguages(t *testing.T) {
 		if response.StatusCode != 200 {
 			t.Fatalf("status = %d for %s, want 200", response.StatusCode, language)
 		}
-		var envelope struct {
-			Data Document `json:"data"`
-		}
-		if err := json.Unmarshal([]byte(response.Body), &envelope); err != nil {
+		var document Document
+		if err := json.Unmarshal([]byte(response.Body), &document); err != nil {
 			t.Fatal(err)
 		}
-		if envelope.Data.DocumentType != "privacy" || envelope.Data.Language != language || envelope.Data.Content == "" {
-			t.Fatalf("unexpected legal response: %+v", envelope.Data)
+		if document.DocumentType != "privacy" || document.Language != language || document.Content == "" {
+			t.Fatalf("unexpected legal response: %+v", document)
 		}
 	}
 }

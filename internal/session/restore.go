@@ -34,12 +34,14 @@ func (handler *Handler) restore(
 	if err != nil {
 		return sessionFailure(http.StatusUnauthorized, "Cognito returned mismatched tokens.", path, nil), nil
 	}
+	_, restorePath := sessionCookiePaths(prefix)
 	cookies := []string{
-		sessionCookie("bflow_access", tokens.AccessToken, prefix, accessCookieAge(pair.accessExpiry, time.Now()), handler.config.SecureCookies),
-		sessionCookie("bflow_id", tokens.IDToken, prefix, accessCookieAge(pair.accessExpiry, time.Now()), handler.config.SecureCookies),
+		sessionCookie("bflow_access", tokens.AccessToken, restorePath, accessCookieAge(pair.accessExpiry, time.Now()), handler.config.SecureCookies),
+		sessionCookie("bflow_id", tokens.IDToken, restorePath, accessCookieAge(pair.accessExpiry, time.Now()), handler.config.SecureCookies),
 	}
 	if tokens.RefreshToken != "" {
-		cookies = append(cookies, sessionCookie("bflow_refresh", tokens.RefreshToken, prefix, handler.config.RefreshTokenMaxAge, handler.config.SecureCookies))
+		sessionPath, _ := sessionCookiePaths(prefix)
+		cookies = append(cookies, sessionCookie("bflow_refresh", tokens.RefreshToken, sessionPath, handler.config.RefreshTokenMaxAge, handler.config.SecureCookies))
 	}
 	return sessionResponse(http.StatusOK, sessionTokensResponse{AccessToken: tokens.AccessToken, IDToken: tokens.IDToken}, cookies), nil
 }

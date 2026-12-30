@@ -33,10 +33,11 @@ type Route struct {
 // RawResponse carries an already encoded response when an endpoint must
 // persist and replay the exact status and body used by its upstream contract.
 type RawResponse struct {
-	StatusCode int
-	Body       string
-	Headers    map[string]string
-	SkipAfter  bool
+	StatusCode      int
+	Body            string
+	Headers         map[string]string
+	IsBase64Encoded bool
+	SkipAfter       bool
 }
 
 type Dispatcher struct {
@@ -101,7 +102,7 @@ func (dispatcher Dispatcher) successResponse(request Request, route Route, data 
 		for name, value := range raw.Headers {
 			headers[name] = value
 		}
-		return events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: headers}, raw.SkipAfter, nil
+		return events.APIGatewayV2HTTPResponse{StatusCode: raw.StatusCode, Body: raw.Body, Headers: headers, IsBase64Encoded: raw.IsBase64Encoded}, raw.SkipAfter, nil
 	}
 	if route.NoContent {
 		status := route.NoContentStatusCode

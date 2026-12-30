@@ -88,7 +88,7 @@ func (service *Service) Confirm(ctx context.Context, userID, receiptID string, i
 	}
 	updated, err := service.repository.Confirm(ctx, userID, receiptID, func(tx idempotency.Transaction, receipt Receipt) (Confirmation, error) {
 		if receipt.Status != StatusExtracted {
-			return Confirmation{}, httpx.NewAPIError(409, "CONFLICT", "Receipt is not ready to confirm.", nil)
+			return Confirmation{}, httpx.NewAPIError(409, "CONFLICT", fmt.Sprintf("Receipt cannot be confirmed from status %s.", receipt.Status), nil)
 		}
 		return service.creator.Create(ctx, tx, userID, receipt, input)
 	})

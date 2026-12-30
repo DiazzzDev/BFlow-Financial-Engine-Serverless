@@ -46,11 +46,11 @@ func (handler *Handler) setPassword(
 
 func passwordValidation(password string) []fieldValidation {
 	if strings.TrimSpace(password) == "" {
-		return []fieldValidation{{Field: "password", Code: "NotBlank", Message: "must not be blank"}}
+		return []fieldValidation{{Field: "password", Code: "jakarta.validation.constraints.NotBlank.message", Message: "must not be blank"}}
 	}
 	length := len(utf16.Encode([]rune(password)))
 	if length < 8 || length > 256 {
-		return []fieldValidation{{Field: "password", Code: "Size", Message: "size must be between 8 and 256"}}
+		return []fieldValidation{{Field: "password", Code: "jakarta.validation.constraints.Size.message", Message: "size must be between 8 and 256"}}
 	}
 	return nil
 }

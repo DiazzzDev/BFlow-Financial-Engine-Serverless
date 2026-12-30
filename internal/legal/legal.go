@@ -12,6 +12,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/apigw"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
+	"github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
 //go:embed documents/*.md
@@ -68,5 +69,10 @@ func (handler *Handler) get(_ context.Context, request apigw.Request, _ apigw.Id
 	if err != nil {
 		return nil, httpx.InternalError("read legal document", fmt.Errorf("read %s/%s: %w", typeName, language, err))
 	}
-	return Document{DocumentType: typeName, Language: language, LastUpdated: "2026-05-01", Content: string(content), ContactEmail: "support@bflow-studio.com"}, nil
+	document := Document{DocumentType: typeName, Language: language, LastUpdated: "2026-05-01", Content: string(content), ContactEmail: "support@bflow-studio.com"}
+	body, err := jsonx.Marshal(document)
+	if err != nil {
+		return nil, httpx.InternalError("marshal legal document", err)
+	}
+	return apigw.RawResponse{StatusCode: http.StatusOK, Body: string(body)}, nil
 }

@@ -58,7 +58,11 @@ func TestRecurringCRUDMatchesMonolith(t *testing.T) {
 	todayTime := time.Now().In(location)
 	today := time.Date(todayTime.Year(), todayTime.Month(), todayTime.Day(), 0, 0, 0, 0, location).Format("2006-01-02")
 	prefix := fmt.Sprintf("Parity Q-B %d", time.Now().UnixNano())
-	const subject = "parity-recurring"
+	subject := fmt.Sprintf("parity-recurring-%d", time.Now().UnixNano())
+	const outsiderSubject = "parity-outsider"
+	replaceRecurringSubject(t, ctx, monolithDB, subject)
+	replaceRecurringSubject(t, ctx, goAdmin, subject)
+	clearRecurringQBFix(t, ctx, monolithDB, goAdmin)
 	startBalance := recurringWalletBalance(t, ctx, monolithDB)
 	goStartBalance := recurringWalletBalance(t, ctx, goAdmin)
 
@@ -67,6 +71,7 @@ func TestRecurringCRUDMatchesMonolith(t *testing.T) {
 		http.MethodPost, "/api/v1/recurring", createBody)
 	assertRecurringStatus(t, created, http.StatusOK)
 	monolithID, goID := responseID(t, created.monolith.body), responseID(t, created.goResponse.Body)
+	t.Cleanup(func() { cleanupRecurringQBFix(t, ctx, monolithDB, goAdmin, monolithID, goID) })
 	assertRecurringJSONEqual(t, created.monolith.body, created.goResponse.Body, true)
 
 	updatedTitle := prefix + " updated"
@@ -120,7 +125,7 @@ func TestRecurringCRUDMatchesMonolith(t *testing.T) {
 		{method: http.MethodGet, path: "/api/v1/recurring/wallet/00000000-0000-4000-8000-000000000210"},
 	} {
 		goPath := strings.Replace(access.path, monolithID, goID, 1)
-		result := invokeRecurringBoth(t, ctx, client, monolithURL, handler, privateKey, issuer, clientID, "parity-outsider",
+		result := invokeRecurringBoth(t, ctx, client, monolithURL, handler, privateKey, issuer, clientID, outsiderSubject,
 			access.method, access.path, "", goPath)
 		assertRecurringStatus(t, result, http.StatusForbidden)
 	}
@@ -138,6 +143,44 @@ func TestRecurringCRUDMatchesMonolith(t *testing.T) {
 	assertRecurringCount(t, ctx, goAdmin, goID, 0)
 	assertRecurringMovementCount(t, ctx, monolithDB, prefix)
 	assertRecurringMovementCount(t, ctx, goAdmin, prefix)
+}
+
+func clearRecurringQBFix(t *testing.T, ctx context.Context, pools ...*pgxpool.Pool) {
+	t.Helper()
+	for _, pool := range pools {
+		if _, err := pool.Exec(ctx, `DELETE FROM recurring_transactions WHERE title LIKE 'Parity Q-B %'`); err != nil {
+			t.Fatalf("clear prior Q-B parity recurring fixture: %v", err)
+		}
+	}
+}
+
+func cleanupRecurringQBFix(t *testing.T, ctx context.Context, monolithDB, goDB *pgxpool.Pool, monolithID, goID string) {
+	t.Helper()
+	for _, fixture := range []struct {
+		pool *pgxpool.Pool
+		id   string
+	}{{monolithDB, monolithID}, {goDB, goID}} {
+		if _, err := fixture.pool.Exec(ctx, `DELETE FROM recurring_transactions WHERE id=$1::uuid`, fixture.id); err != nil {
+			t.Errorf("clean Q-B recurring fixture %s: %v", fixture.id, err)
+		}
+	}
+}
+
+func replaceRecurringSubject(t *testing.T, ctx context.Context, pool *pgxpool.Pool, subject string) {
+	t.Helper()
+	const recurringOwnerID = "00000000-0000-4000-8000-000000000107"
+	var previous string
+	if err := pool.QueryRow(ctx, `SELECT cognito_sub FROM users WHERE id=$1::uuid`, recurringOwnerID).Scan(&previous); err != nil {
+		t.Fatalf("read recurring parity owner subject: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET cognito_sub=$1 WHERE id=$2::uuid`, subject, recurringOwnerID); err != nil {
+		t.Fatalf("set recurring parity owner subject: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(ctx, `UPDATE users SET cognito_sub=$1 WHERE id=$2::uuid`, previous, recurringOwnerID); err != nil {
+			t.Errorf("restore recurring parity owner subject: %v", err)
+		}
+	})
 }
 
 type recurringInvocation struct {
@@ -167,6 +210,7 @@ func invokeRecurringBoth(t *testing.T, ctx context.Context, client *http.Client,
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Accept-Language", "en")
+	request.Header.Set("X-Forwarded-For", parityTestSourceIP(method, monolithPath, subject))
 	if body != "" {
 		request.Header.Set("Content-Type", "application/json")
 	}
