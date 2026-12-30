@@ -6,6 +6,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 )
 
+// Repository is the public type used by this package.
 type Repository interface {
 	BalanceTotals(context.Context, string, *string, MonthRange) (BalanceTotals, error)
 	AverageTotals(context.Context, string, AverageRanges) (AverageTotals, error)
@@ -17,6 +18,7 @@ type postgresRepository struct {
 	database pg.Queryer
 }
 
+// NewRepository constructs a new Repository.
 func NewRepository(database pg.Queryer) Repository {
 	return &postgresRepository{database: database}
 }

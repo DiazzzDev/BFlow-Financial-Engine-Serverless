@@ -17,6 +17,7 @@ type database interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }
 
+// Repository exposes the database operations used by maintenance jobs.
 type Repository interface {
 	PurgeExpiredKeys(context.Context, time.Time) (int64, error)
 	ExpireWalletInvitations(context.Context, time.Time) (int64, error)

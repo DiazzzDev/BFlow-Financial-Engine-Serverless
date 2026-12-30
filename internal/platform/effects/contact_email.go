@@ -14,6 +14,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/secrets"
 )
 
+// ContactMailer is the public type used by this package.
 type ContactMailer struct {
 	sender       EmailSender
 	supportEmail string
@@ -25,10 +26,12 @@ type contactEmailData struct {
 	Year                                   int
 }
 
+// NewContactMailer constructs a new ContactMailer.
 func NewContactMailer(sender EmailSender, supportEmail, logoURL string) *ContactMailer {
 	return &ContactMailer{sender: sender, supportEmail: supportEmail, logoURL: logoURL}
 }
 
+// NewAWSContactMailer constructs a new AWSContactMailer.
 func NewAWSContactMailer(ctx context.Context, config aws.Config) (*ContactMailer, error) {
 	fromValue, err := secrets.Value(ctx, "AWS_SES_FROM_EMAIL", "AWS_SES_FROM_EMAIL_PARAMETER_NAME")
 	if err != nil {
@@ -41,6 +44,7 @@ func NewAWSContactMailer(ctx context.Context, config aws.Config) (*ContactMailer
 	return NewContactMailer(NewSESAdapter(sesv2.NewFromConfig(config), from), os.Getenv("SUPPORT_EMAIL"), os.Getenv("APP_EMAIL_LOGO_URL")), nil
 }
 
+// SendContact performs the corresponding operation for this package.
 func (mailer *ContactMailer) SendContact(ctx context.Context, name, email, subject, message string) error {
 	source, err := emailTemplates.ReadFile("templates/email/en/contact-message.html")
 	if err != nil {

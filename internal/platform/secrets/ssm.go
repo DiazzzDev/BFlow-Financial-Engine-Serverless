@@ -10,12 +10,14 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 )
 
+// ParameterGetter is the public type used by this package.
 type ParameterGetter interface {
 	GetParameter(context.Context, *ssm.GetParameterInput, ...func(*ssm.Options)) (*ssm.GetParameterOutput, error)
 }
 
 var cache sync.Map
 
+// Value performs the corresponding operation for this package.
 func Value(_ context.Context, environmentName, parameterName string) (string, error) {
 	if value := os.Getenv(environmentName); value != "" {
 		return value, nil
@@ -26,6 +28,7 @@ func Value(_ context.Context, environmentName, parameterName string) (string, er
 	return "ssm:" + os.Getenv(parameterName), nil
 }
 
+// Resolve performs the corresponding operation for this package.
 func Resolve(ctx context.Context, client ParameterGetter, value string) (string, error) {
 	const prefix = "ssm:"
 	if len(value) < len(prefix) || value[:len(prefix)] != prefix {

@@ -11,6 +11,7 @@ import (
 
 type postgresNotificationStore struct{ database writeDatabase }
 
+// NewWriteNotificationStore constructs a new WriteNotificationStore.
 func NewWriteNotificationStore(database writeDatabase) effects.NotificationStore {
 	return &postgresNotificationStore{database: database}
 }

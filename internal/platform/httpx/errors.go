@@ -10,13 +10,19 @@ import (
 )
 
 var (
-	ErrUnmapped           = errors.New("HTTP error is not a typed API error")
-	ErrUserNotFound       = errors.New("user not found")
-	ErrAccountNotActive   = errors.New("user account is not active")
-	ErrWalletDenied       = errors.New("wallet access denied")
+	// ErrUnmapped indicates an error without an HTTP mapping.
+	ErrUnmapped = errors.New("HTTP error is not a typed API error")
+	// ErrUserNotFound indicates that a Cognito subject has no local account.
+	ErrUserNotFound = errors.New("user not found")
+	// ErrAccountNotActive indicates that the local account is inactive.
+	ErrAccountNotActive = errors.New("user account is not active")
+	// ErrWalletDenied indicates that wallet access is forbidden.
+	ErrWalletDenied = errors.New("wallet access denied")
+	// ErrWalletAccessDenied is the legacy wallet access error alias.
 	ErrWalletAccessDenied = errors.New("wallet access denied")
 )
 
+// APIError carries a typed, client-safe HTTP error and its internal cause.
 type APIError struct {
 	statusCode int
 	code       string
@@ -26,10 +32,12 @@ type APIError struct {
 	errors     any
 }
 
+// ValidationFailure constructs a 400 response with validation details.
 func ValidationFailure(message string, details any) *APIError {
 	return &APIError{statusCode: http.StatusBadRequest, code: "VALIDATION_ERROR", message: message, errors: details}
 }
 
+// NewAPIError constructs a typed HTTP error with the supplied status and code.
 func NewAPIError(statusCode int, code, message string, cause error) *APIError {
 	return &APIError{statusCode: statusCode, code: code, message: message, cause: cause}
 }
@@ -45,14 +53,17 @@ func (err *APIError) Unwrap() error {
 	return err.cause
 }
 
+// StatusCode returns the HTTP status associated with the error.
 func (err *APIError) StatusCode() int {
 	return err.statusCode
 }
 
+// Operation returns the internal operation that produced the error.
 func (err *APIError) Operation() string {
 	return err.operation
 }
 
+// InternalError constructs a generic 500 response.
 func InternalError(operation string, cause error) *APIError {
 	return &APIError{
 		statusCode: http.StatusInternalServerError,
@@ -63,6 +74,7 @@ func InternalError(operation string, cause error) *APIError {
 	}
 }
 
+// BadRequestError constructs a generic 400 response.
 func BadRequestError(cause error) *APIError {
 	return &APIError{
 		statusCode: http.StatusBadRequest,
@@ -72,6 +84,7 @@ func BadRequestError(cause error) *APIError {
 	}
 }
 
+// AuthorizationError maps a typed authorization failure to an HTTP error.
 func AuthorizationError(err error, headers map[string]string) (*APIError, bool, error) {
 	switch {
 	case errors.Is(err, ErrUserNotFound):
@@ -99,6 +112,7 @@ func AuthorizationError(err error, headers map[string]string) (*APIError, bool, 
 	}
 }
 
+// ErrorResponse maps a typed API error to an API Gateway response.
 func ErrorResponse(err error, path string) (events.APIGatewayV2HTTPResponse, error) {
 	var apiError *APIError
 	if !errors.As(err, &apiError) || apiError == nil {

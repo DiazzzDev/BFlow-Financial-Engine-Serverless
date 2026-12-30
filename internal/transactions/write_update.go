@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+//nolint:gocognit,gocyclo // Ordered update checks preserve transaction, ownership, and idempotency behavior.
 func (repository *postgresWriteRepository) Update(ctx context.Context, userID, id string, input WriteInput, kind string) (WriteResponse, error) {
 	var item WriteResponse
 	err := pg.WithTx(ctx, repository.beginner, func(tx pgx.Tx) error {

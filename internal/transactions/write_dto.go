@@ -6,6 +6,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 )
 
+// WriteInput is the public type used by this package.
 type WriteInput struct {
 	Title             string
 	Description       *string
@@ -19,11 +20,13 @@ type WriteInput struct {
 	RecurrencePattern *string
 }
 
+// QuickWriteInput is the public type used by this package.
 type QuickWriteInput struct {
 	Amount   string
 	Language string
 }
 
+// CategoryWriteResponse is the public type used by this package.
 type CategoryWriteResponse struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
@@ -32,6 +35,7 @@ type CategoryWriteResponse struct {
 	Color *string `json:"color"`
 }
 
+// WriteResponse is the public type used by this package.
 type WriteResponse struct {
 	Kind                   string                 `json:"-"`
 	Quick                  bool                   `json:"-"`

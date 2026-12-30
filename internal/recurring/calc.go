@@ -7,6 +7,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// Advance performs the corresponding operation for this package.
 func Advance(current, today time.Time, frequency string, interval int, endDate *time.Time) (ScheduleState, error) {
 	current = dateOnly(current)
 	today = dateOnly(today)

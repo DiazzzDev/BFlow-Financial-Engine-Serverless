@@ -12,6 +12,9 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
+// Complete performs the corresponding operation for this package.
+//
+//nolint:gocyclo // OCR completion preserves the existing notification, transaction, and retry sequence.
 func (service *OCRService) Complete(ctx context.Context, notification textractNotification) error {
 	if notification.API != "StartExpenseAnalysis" {
 		return fmt.Errorf("unexpected Textract API %q", notification.API)
@@ -55,6 +58,7 @@ func (service *OCRService) Complete(ctx context.Context, notification textractNo
 	return nil
 }
 
+// HandleResults performs the corresponding operation for this package.
 func (worker *OCRService) HandleResults(ctx context.Context, event events.SQSEvent) (events.SQSEventResponse, error) {
 	response := events.SQSEventResponse{BatchItemFailures: make([]events.SQSBatchItemFailure, 0)}
 	for _, message := range event.Records {

@@ -8,27 +8,33 @@ import (
 )
 
 const (
+	// DefaultPageSize is used when a request omits its page size.
 	DefaultPageSize = 20
-	MaxPageSize     = 2000
+	// MaxPageSize is the largest accepted page size.
+	MaxPageSize = 2000
 )
 
+// Request contains the normalized pagination and sort parameters.
 type Request struct {
 	Number int
 	Size   int
 	Sort   []SortOrder
 }
 
+// SortOrder is one validated sort column and direction.
 type SortOrder struct {
 	Property  string
 	Ascending bool
 }
 
+// SortState describes the selected sort column and direction in a page response.
 type SortState struct {
 	Empty    bool `json:"empty"`
 	Sorted   bool `json:"sorted"`
 	Unsorted bool `json:"unsorted"`
 }
 
+// Pageable describes the current page and total result count.
 type Pageable struct {
 	PageNumber int       `json:"pageNumber"`
 	PageSize   int       `json:"pageSize"`
@@ -38,6 +44,7 @@ type Pageable struct {
 	Unpaged    bool      `json:"unpaged"`
 }
 
+// PageResponse is the API-compatible page envelope.
 type PageResponse struct {
 	Content          any       `json:"content"`
 	Pageable         Pageable  `json:"pageable"`
@@ -52,6 +59,9 @@ type PageResponse struct {
 	Empty            bool      `json:"empty"`
 }
 
+// ParseRequest validates and normalizes pagination and sorting query values.
+//
+//nolint:gocyclo // Defaults, bounds, sorting, and legacy query aliases form one parsing contract.
 func ParseRequest(values url.Values) (Request, error) {
 	page := 0
 	size := DefaultPageSize
@@ -96,6 +106,7 @@ func ParseRequest(values url.Values) (Request, error) {
 	return request, nil
 }
 
+// NewResponse builds the standard page envelope from a query result.
 func NewResponse(content any, total int64, numberOfElements int, request Request) PageResponse {
 	totalPages := 0
 	if total > 0 {
@@ -128,6 +139,7 @@ func NewResponse(content any, total int64, numberOfElements int, request Request
 	}
 }
 
+// SQLOrder converts validated sort fields to a whitelisted SQL order clause.
 func SQLOrder(orders []SortOrder, columns map[string]string) (string, error) {
 	if len(orders) == 0 {
 		return "", nil

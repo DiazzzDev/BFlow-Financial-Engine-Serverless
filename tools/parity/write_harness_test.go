@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -96,9 +97,9 @@ func requestMonolith(baseURL, token, method, path string, body []byte) (httpWrit
 	if err != nil {
 		return httpWriteResponse{}, err
 	}
-	defer response.Body.Close()
 	responseBody, err := io.ReadAll(response.Body)
-	return httpWriteResponse{status: response.StatusCode, body: responseBody, headers: response.Header.Clone()}, err
+	closeErr := response.Body.Close()
+	return httpWriteResponse{status: response.StatusCode, body: responseBody, headers: response.Header.Clone()}, errors.Join(err, closeErr)
 }
 
 type httpWriteResponse struct {
@@ -126,9 +127,9 @@ func postMonolithWithHeaders(baseURL, token, path string, body []byte, headers m
 	if err != nil {
 		return httpWriteResponse{}, err
 	}
-	defer response.Body.Close()
 	responseBody, err := io.ReadAll(response.Body)
-	return httpWriteResponse{status: response.StatusCode, body: responseBody, headers: response.Header.Clone()}, err
+	closeErr := response.Body.Close()
+	return httpWriteResponse{status: response.StatusCode, body: responseBody, headers: response.Header.Clone()}, errors.Join(err, closeErr)
 }
 
 func assertSameWriteResponse(t *testing.T, monoStatus int, monoBody []byte, goStatus int, goBody []byte) {

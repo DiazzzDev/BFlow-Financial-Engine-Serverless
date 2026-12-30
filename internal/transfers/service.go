@@ -9,12 +9,14 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 )
 
+// Repository is the public type used by this package.
 type Repository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Create(context.Context, string, TransferInput) (TransferResponse, error)
 	CreateInTransaction(context.Context, idempotency.Transaction, string, TransferInput) (TransferResponse, error)
 }
 
+// Service is the public type used by this package.
 type Service interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, string, TransferInput) (TransferResponse, error)
@@ -23,6 +25,7 @@ type Service interface {
 
 type service struct{ repository Repository }
 
+// NewService constructs a new Service.
 func NewService(repository Repository) Service { return &service{repository: repository} }
 
 func (service *service) ResolveUser(ctx context.Context, subject string) (string, error) {

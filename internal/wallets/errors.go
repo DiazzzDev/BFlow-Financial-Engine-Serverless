@@ -9,12 +9,25 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
+// ErrWalletNotAccessible identifies an error condition reported by this package.
 var ErrWalletNotAccessible = errors.New("wallet is not accessible")
+
+// ErrWalletOwnerOnly identifies an error condition reported by this package.
 var ErrWalletOwnerOnly = errors.New("only wallet owners can update the wallet")
+
+// ErrWalletOwnerAction identifies an error condition reported by this package.
 var ErrWalletOwnerAction = errors.New("only wallet owners can manage members")
+
+// ErrWalletMemberNotFound identifies an error condition reported by this package.
 var ErrWalletMemberNotFound = errors.New("wallet member not found")
+
+// ErrWalletNotMember identifies an error condition reported by this package.
 var ErrWalletNotMember = errors.New("requester is not a wallet member")
+
+// ErrWalletOwnerCannotBeRemoved identifies an error condition reported by this package.
 var ErrWalletOwnerCannotBeRemoved = errors.New("wallet owner cannot be removed")
+
+// ErrWalletOwnerCannotLeave identifies an error condition reported by this package.
 var ErrWalletOwnerCannotLeave = errors.New("wallet owner cannot leave")
 
 type repositoryError struct {

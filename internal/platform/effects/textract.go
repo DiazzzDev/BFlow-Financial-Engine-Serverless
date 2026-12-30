@@ -9,17 +9,20 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/textract/types"
 )
 
+// TextractExpenseField is the public type used by this package.
 type TextractExpenseField struct {
 	Type       string
 	Value      *string
 	Confidence *float64
 }
 
+// TextractClient is the public type used by this package.
 type TextractClient interface {
 	StartExpenseAnalysis(context.Context, *textract.StartExpenseAnalysisInput, ...func(*textract.Options)) (*textract.StartExpenseAnalysisOutput, error)
 	GetExpenseAnalysis(context.Context, *textract.GetExpenseAnalysisInput, ...func(*textract.Options)) (*textract.GetExpenseAnalysisOutput, error)
 }
 
+// TextractAdapter is the public type used by this package.
 type TextractAdapter struct {
 	client   TextractClient
 	bucket   string
@@ -27,10 +30,12 @@ type TextractAdapter struct {
 	roleARN  string
 }
 
+// NewTextractAdapter constructs a new TextractAdapter.
 func NewTextractAdapter(client TextractClient, bucket, topicARN, roleARN string) *TextractAdapter {
 	return &TextractAdapter{client: client, bucket: bucket, topicARN: topicARN, roleARN: roleARN}
 }
 
+// StartExpenseAnalysis performs the corresponding operation for this package.
 func (adapter *TextractAdapter) StartExpenseAnalysis(ctx context.Context, key, requestToken string) (string, error) {
 	output, err := adapter.client.StartExpenseAnalysis(ctx, &textract.StartExpenseAnalysisInput{
 		DocumentLocation:    &types.DocumentLocation{S3Object: &types.S3Object{Bucket: aws.String(adapter.bucket), Name: aws.String(key)}},
@@ -41,11 +46,12 @@ func (adapter *TextractAdapter) StartExpenseAnalysis(ctx context.Context, key, r
 		return "", fmt.Errorf("start Textract AnalyzeExpense job: %w", err)
 	}
 	if output.JobId == nil || *output.JobId == "" {
-		return "", fmt.Errorf("Textract returned an empty job id")
+		return "", fmt.Errorf("textract returned an empty job id")
 	}
 	return *output.JobId, nil
 }
 
+// GetExpenseAnalysis performs the corresponding operation for this package.
 func (adapter *TextractAdapter) GetExpenseAnalysis(ctx context.Context, jobID string) ([]TextractExpenseField, error) {
 	fields := make([]TextractExpenseField, 0)
 	var nextToken *string
@@ -60,7 +66,7 @@ func (adapter *TextractAdapter) GetExpenseAnalysis(ctx context.Context, jobID st
 			return fields, nil
 		}
 		if seen[*output.NextToken] {
-			return nil, fmt.Errorf("Textract repeated pagination token")
+			return nil, fmt.Errorf("textract repeated pagination token")
 		}
 		seen[*output.NextToken] = true
 		nextToken = output.NextToken

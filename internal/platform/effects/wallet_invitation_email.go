@@ -8,6 +8,7 @@ import (
 	"strings"
 )
 
+// WalletInvitationMailer is the public type used by this package.
 type WalletInvitationMailer struct {
 	sender   EmailSender
 	logo     string
@@ -15,6 +16,7 @@ type WalletInvitationMailer struct {
 	frontend string
 }
 
+// NewWalletInvitationMailer constructs a new WalletInvitationMailer.
 func NewWalletInvitationMailer(
 	sender EmailSender,
 	logo, support, frontend string,
@@ -27,6 +29,7 @@ func NewWalletInvitationMailer(
 	}
 }
 
+// Send performs the corresponding operation for this package.
 func (m *WalletInvitationMailer) Send(
 	ctx context.Context,
 	to, inviter, wallet, token, expires, language string,
@@ -49,6 +52,7 @@ func (m *WalletInvitationMailer) sendRendered(ctx context.Context, parsed *templ
 	return m.sender.Send(ctx, Email{To: to, Subject: "BFlow wallet invitation", HTML: body.String()})
 }
 
+// NewAWSWalletInvitationMailer constructs a new AWSWalletInvitationMailer.
 func NewAWSWalletInvitationMailer(sender EmailSender) *WalletInvitationMailer {
 	return NewWalletInvitationMailer(
 		sender,

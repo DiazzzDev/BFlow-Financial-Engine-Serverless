@@ -7,6 +7,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 )
 
+// WriteRepository is the public type used by this package.
 type WriteRepository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error)
@@ -17,6 +18,7 @@ type WriteRepository interface {
 	RecordAudit(context.Context, string, string, string, string, int) error
 }
 
+// WriteService is the public type used by this package.
 type WriteService interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, idempotency.Transaction, string, WriteInput, string) (WriteResponse, error)
@@ -29,6 +31,7 @@ type WriteService interface {
 
 type writeService struct{ repository WriteRepository }
 
+// NewWriteService constructs a new WriteService.
 func NewWriteService(repository WriteRepository) WriteService {
 	return &writeService{repository: repository}
 }

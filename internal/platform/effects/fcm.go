@@ -17,8 +17,10 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// ErrDeviceUnregistered identifies an error condition reported by this package.
 var ErrDeviceUnregistered = errors.New("FCM device is unregistered")
 
+// FCMAdapter is the public type used by this package.
 type FCMAdapter struct {
 	account   serviceAccount
 	key       *rsa.PrivateKey
@@ -35,6 +37,7 @@ type tokenResponse struct {
 	ExpiresIn   int64  `json:"expires_in"`
 }
 
+// NewFCMAdapter constructs a new FCMAdapter.
 func NewFCMAdapter(credentials []byte, client *http.Client) (*FCMAdapter, error) {
 	account, key, err := parseServiceAccount(credentials)
 	if err != nil {
@@ -47,6 +50,7 @@ func NewFCMAdapter(credentials []byte, client *http.Client) (*FCMAdapter, error)
 		endpoint: "https://fcm.googleapis.com/v1/projects/" + url.PathEscape(account.ProjectID) + "/messages:send", wait: sleepContext}, nil
 }
 
+// Send performs the corresponding operation for this package.
 func (adapter *FCMAdapter) Send(ctx context.Context, token string, message PushMessage) error {
 	accessToken, err := adapter.accessToken(ctx)
 	if err != nil {
@@ -71,14 +75,18 @@ func (adapter *FCMAdapter) sendMessage(ctx context.Context, body []byte, accessT
 			return err
 		}
 		if response.StatusCode >= 200 && response.StatusCode < 300 {
-			response.Body.Close()
+			if err := response.Body.Close(); err != nil {
+				return fmt.Errorf("close FCM response body: %w", err)
+			}
 			return nil
 		}
 		delay, retry, advanceBackoff := retryDelay(response, backoffStep)
 		if !retry || attempt == 4 {
 			return responseError(response)
 		}
-		response.Body.Close()
+		if err := response.Body.Close(); err != nil {
+			return fmt.Errorf("close FCM retry response body: %w", err)
+		}
 		if advanceBackoff {
 			backoffStep++
 		}
@@ -133,10 +141,18 @@ func retryAfter(value string) (time.Duration, bool) {
 
 func responseError(response *http.Response) error {
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 64*1024))
+	closeErr := response.Body.Close()
 	if unregisteredDevice(response.StatusCode, body) {
-		return ErrDeviceUnregistered
+		return errors.Join(ErrDeviceUnregistered, closeResponseError(closeErr))
 	}
-	return fmt.Errorf("FCM returned status %d", response.StatusCode)
+	return errors.Join(fmt.Errorf("FCM returned status %d", response.StatusCode), closeResponseError(closeErr))
+}
+
+func closeResponseError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("close FCM response body: %w", err)
 }
 
 func unregisteredDevice(status int, body []byte) bool {
@@ -172,7 +188,7 @@ func sleepContext(ctx context.Context, delay time.Duration) error {
 	}
 }
 
-func (adapter *FCMAdapter) accessToken(ctx context.Context) (string, error) {
+func (adapter *FCMAdapter) accessToken(ctx context.Context) (access string, returnErr error) {
 	adapter.mu.Lock()
 	defer adapter.mu.Unlock()
 	if adapter.access != "" && time.Until(adapter.expiresAt) > time.Minute {
@@ -192,7 +208,12 @@ func (adapter *FCMAdapter) accessToken(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("request FCM access token: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			access = ""
+			returnErr = errors.Join(returnErr, fmt.Errorf("close FCM token response body: %w", closeErr))
+		}
+	}()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return "", fmt.Errorf("FCM token endpoint returned status %d", response.StatusCode)
 	}

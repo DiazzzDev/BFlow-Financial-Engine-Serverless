@@ -40,6 +40,7 @@ var (
 	amountPattern      = regexp.MustCompile(`^[0-9]{1,13}(?:\.[0-9]{1,2})?$`)
 )
 
+//nolint:gocyclo // Body decoding preserves the existing content-type and legacy form behavior.
 func decodeWriteBody(requestBody string, encoded bool, headers map[string]string) (WriteInput, error) {
 	body := []byte(requestBody)
 	if encoded {
@@ -103,6 +104,7 @@ func validateWriteInputLocalized(input WriteInput, headers map[string]string) er
 	return validateWriteFields(input, i18n.Language(headers))
 }
 
+//nolint:gocyclo // Field checks keep the localized validation order stable for all transaction variants.
 func validateWriteFields(input WriteInput, language string) error {
 	fields := make([]writeFieldError, 0, 4)
 	add := func(field, key string) {

@@ -25,6 +25,7 @@ func main() {
 	lambda.Start(authorize)
 }
 
+//nolint:funlen,gocognit,gocyclo // Preserve the ordered Cognito and origin checks for one authorizer request.
 func authorize(ctx context.Context, request events.APIGatewayV2CustomAuthorizerV2Request) (events.APIGatewayV2CustomAuthorizerSimpleResponse, error) {
 	var access, id string
 	for _, raw := range request.Cookies {

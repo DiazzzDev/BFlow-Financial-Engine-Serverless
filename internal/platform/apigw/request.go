@@ -8,6 +8,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/claims"
 )
 
+// Request is the normalized API Gateway HTTP request.
 type Request struct {
 	Method          string
 	Body            string
@@ -23,6 +24,7 @@ type Request struct {
 	queryErr error
 }
 
+// Normalize maps API Gateway fields and headers to the shared request shape.
 func Normalize(event events.APIGatewayV2HTTPRequest) Request {
 	path := event.RawPath
 	if path == "" {
@@ -48,6 +50,7 @@ func Normalize(event events.APIGatewayV2HTTPRequest) Request {
 	}
 }
 
+// SessionCookiePath returns the API version prefix used for session cookies.
 func (request Request) SessionCookiePath() string {
 	if strings.HasPrefix(request.Path, "/api/v1/") {
 		return "/api/v1"
@@ -72,10 +75,12 @@ func normalizeRouteKey(routeKey string) string {
 	return method + " " + path
 }
 
+// QueryValues decodes the normalized query-string parameters.
 func (request Request) QueryValues() (url.Values, error) {
 	return request.Query, request.queryErr
 }
 
+// CognitoClaims extracts the validated Cognito claims from the request.
 func (request Request) CognitoClaims() (claims.Cognito, error) {
 	return claims.FromHTTPAPI(request.event)
 }

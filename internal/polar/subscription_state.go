@@ -6,6 +6,7 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+//nolint:funlen,gocyclo // Provider event transitions keep status and timestamp precedence explicit.
 func applySubscription(current *subscription, eventType string, data map[string]json.RawMessage, eventAt, now time.Time) {
 	if eventType == "order.paid" {
 		return

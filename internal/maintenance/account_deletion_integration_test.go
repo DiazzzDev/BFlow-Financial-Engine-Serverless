@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/events"
+	"github.com/diazzzdev/bflow-serverless/internal/goroutineleak"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/joblock"
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,6 +48,7 @@ func (fake *accountDeletionObjectFake) Delete(ctx context.Context, key string) e
 }
 
 func TestAccountHardDeletionLocalDatabaseDryRunAndPartialFailure(t *testing.T) {
+	t.Cleanup(goroutineleak.Track(t))
 	databaseURL := os.Getenv("PARITY_WRITE_ADMIN_DATABASE_URL")
 	if databaseURL == "" {
 		if os.Getenv("REQUIRE_INTEGRATION") == "1" {
@@ -170,6 +172,7 @@ func assertAccountDeletionExternalOrder(t *testing.T, ctx context.Context, datab
 }
 
 func TestAccountDeletionGracePeriodBoundariesAcrossDST(t *testing.T) {
+	t.Cleanup(goroutineleak.Track(t))
 	databaseURL := os.Getenv("PARITY_WRITE_ADMIN_DATABASE_URL")
 	if databaseURL == "" {
 		if os.Getenv("REQUIRE_INTEGRATION") == "1" {

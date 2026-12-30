@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
+// Start performs the corresponding operation for this package.
 func (service *OCRService) Start(ctx context.Context, receiptID string) error {
 	receipt, err := service.repository.FindForRequest(ctx, receiptID)
 	if err != nil {
@@ -37,6 +38,7 @@ func validUUID(value string) bool {
 	return err == nil
 }
 
+// HandleRequests performs the corresponding operation for this package.
 func (worker *OCRService) HandleRequests(ctx context.Context, event events.SQSEvent) (events.SQSEventResponse, error) {
 	response := events.SQSEventResponse{BatchItemFailures: make([]events.SQSBatchItemFailure, 0)}
 	for _, message := range event.Records {

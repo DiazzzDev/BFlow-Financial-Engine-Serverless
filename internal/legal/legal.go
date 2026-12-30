@@ -18,6 +18,7 @@ import (
 //go:embed documents/*.md
 var documents embed.FS
 
+// Document is the localized legal text returned by the public endpoint.
 type Document struct {
 	DocumentType string `json:"documentType"`
 	Language     string `json:"language"`
@@ -26,8 +27,10 @@ type Document struct {
 	ContactEmail string `json:"contactEmail"`
 }
 
+// Handler serves the public legal document route.
 type Handler struct{ dispatcher apigw.Dispatcher }
 
+// NewHandler constructs the legal document HTTP handler.
 func NewHandler(logger *slog.Logger) *Handler {
 	handler := &Handler{}
 	handler.dispatcher = apigw.Dispatcher{Domain: "legal", Logger: logger, Routes: map[string]apigw.Route{
@@ -36,6 +39,7 @@ func NewHandler(logger *slog.Logger) *Handler {
 	return handler
 }
 
+// Handle dispatches a legal document request.
 func (handler *Handler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	return handler.dispatcher.Handle(ctx, event)
 }

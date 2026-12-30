@@ -20,6 +20,7 @@ type fileDatabase interface {
 
 type postgresRepository struct{ database fileDatabase }
 
+// NewRepository constructs the PostgreSQL-backed file repository.
 func NewRepository(database fileDatabase) Repository {
 	return &postgresRepository{database: database}
 }

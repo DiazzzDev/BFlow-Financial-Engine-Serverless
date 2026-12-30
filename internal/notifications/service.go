@@ -7,6 +7,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 )
 
+// Repository persists notification records and device registrations.
 type Repository interface {
 	ListNotifications(context.Context, string) ([]Notification, error)
 	UnreadCount(context.Context, string) (int64, error)
@@ -15,8 +16,10 @@ type Repository interface {
 	UnregisterDevice(context.Context, string, string) error
 }
 
+// UserResolver is the public type used by this package.
 type UserResolver func(context.Context, string, authz.ReadOperation) (string, error)
 
+// Service is the public type used by this package.
 type Service interface {
 	List(context.Context, string) ([]Notification, error)
 	UnreadCount(context.Context, string) (int64, error)
@@ -30,6 +33,7 @@ type service struct {
 	resolveUser UserResolver
 }
 
+// NewService constructs a new Service.
 func NewService(repository Repository, resolveUser UserResolver) Service {
 	return &service{repository: repository, resolveUser: resolveUser}
 }

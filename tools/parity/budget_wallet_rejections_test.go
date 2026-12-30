@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//nolint:funlen,gocognit // Shared fixtures compare every rejection response and both database states.
 func TestWriteParityBudgetWalletRejections(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {

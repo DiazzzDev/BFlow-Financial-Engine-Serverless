@@ -15,11 +15,13 @@ type s3Presigner interface {
 	PresignGetObject(context.Context, *s3.GetObjectInput, ...func(*s3.PresignOptions)) (*v4.PresignedHTTPRequest, error)
 }
 
+// S3Adapter is the public type used by this package.
 type S3Adapter struct {
 	client s3Presigner
 	bucket string
 }
 
+// NewS3Adapter constructs a new S3Adapter.
 func NewS3Adapter(client s3Presigner, bucket string) *S3Adapter {
 	return &S3Adapter{client: client, bucket: bucket}
 }
@@ -34,6 +36,7 @@ func NewS3PresignClient(configuration aws.Config) *s3.PresignClient {
 	return s3.NewPresignClient(client)
 }
 
+// PresignUpload performs the corresponding operation for this package.
 func (adapter *S3Adapter) PresignUpload(ctx context.Context, key, contentType string, expiry time.Duration) (PresignedRequest, error) {
 	request, err := adapter.client.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket: aws.String(adapter.bucket), Key: aws.String(key), ContentType: aws.String(contentType),
@@ -44,6 +47,7 @@ func (adapter *S3Adapter) PresignUpload(ctx context.Context, key, contentType st
 	return PresignedRequest{URL: request.URL, Method: request.Method}, nil
 }
 
+// PresignDownload performs the corresponding operation for this package.
 func (adapter *S3Adapter) PresignDownload(ctx context.Context, key string, expiry time.Duration) (PresignedRequest, error) {
 	request, err := adapter.client.PresignGetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(adapter.bucket), Key: aws.String(key),

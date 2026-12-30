@@ -12,14 +12,20 @@ import (
 )
 
 var (
-	ErrUserNotFound     = httpx.ErrUserNotFound
+	// ErrUserNotFound is returned when a Cognito subject has no local account.
+	ErrUserNotFound = httpx.ErrUserNotFound
+	// ErrAccountNotActive is returned when the local account is not active.
 	ErrAccountNotActive = httpx.ErrAccountNotActive
+	// ErrWalletMembership is returned when the user is not a wallet member.
 	ErrWalletMembership = errors.New("user does not belong to wallet")
-	ErrBudgetNotOwned   = errors.New("budget not found")
+	// ErrBudgetNotOwned is returned when the budget is not owned by the user.
+	ErrBudgetNotOwned = errors.New("budget not found")
 )
 
+// ReadOperation identifies a protected read operation.
 type ReadOperation string
 
+// Read operations identify the permissions resolved for each API endpoint.
 const (
 	DashboardBalance       ReadOperation = "dashboard.balance"
 	DashboardAverages      ReadOperation = "dashboard.averages"
@@ -44,6 +50,7 @@ const (
 	NotificationsUnread    ReadOperation = "notifications.unread-count"
 )
 
+// RequiresActiveAccount reports whether the read requires an active account.
 func RequiresActiveAccount(operation ReadOperation) bool {
 	switch operation {
 	case DashboardBalance, DashboardAverages, DashboardRecent,
@@ -57,9 +64,10 @@ func RequiresActiveAccount(operation ReadOperation) bool {
 	}
 }
 
+// ResolveUserID maps a Cognito subject to a local user after account checks.
 func ResolveUserID(ctx context.Context, db pg.QueryRower, subject string, operation ReadOperation) (string, error) {
 	if subject == "" {
-		return "", fmt.Errorf("Cognito subject is required")
+		return "", fmt.Errorf("cognito subject is required")
 	}
 
 	var userID, status string
@@ -80,6 +88,7 @@ func ResolveUserID(ctx context.Context, db pg.QueryRower, subject string, operat
 	return userID, nil
 }
 
+// WalletIDs returns the wallet identifiers visible to a user.
 func WalletIDs(ctx context.Context, db pg.Queryer, userID string) ([]pgtype.UUID, error) {
 	rows, err := db.Query(ctx, `
 		SELECT wallet_id
@@ -105,6 +114,7 @@ func WalletIDs(ctx context.Context, db pg.Queryer, userID string) ([]pgtype.UUID
 	return walletIDs, nil
 }
 
+// RequireWalletMember checks that a user belongs to the requested wallet.
 func RequireWalletMember(ctx context.Context, db pg.QueryRower, userID, walletID string) error {
 	var exists bool
 	err := db.QueryRow(ctx, `
@@ -124,6 +134,7 @@ func RequireWalletMember(ctx context.Context, db pg.QueryRower, userID, walletID
 	return nil
 }
 
+// RequireBudgetOwner checks that a user owns the requested budget.
 func RequireBudgetOwner(ctx context.Context, db pg.QueryRower, userID, budgetID string) error {
 	var exists bool
 	err := db.QueryRow(ctx, `

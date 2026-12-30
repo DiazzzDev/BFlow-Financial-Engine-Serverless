@@ -4,6 +4,7 @@ import (
 	"time"
 )
 
+// Scheduled is the public type used by this package.
 type Scheduled struct {
 	ID          string
 	UserID      string
@@ -21,11 +22,13 @@ type Scheduled struct {
 	EndDate     *time.Time
 }
 
+// ScheduleState is the public type used by this package.
 type ScheduleState struct {
 	NextDate time.Time
 	Active   bool
 }
 
+// FailureNotification is the public type used by this package.
 type FailureNotification struct {
 	To, UserName, Title, Amount, Reason, Language string
 	Attempts                                      int

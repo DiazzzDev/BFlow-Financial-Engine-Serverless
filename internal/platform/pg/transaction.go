@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// WithTx runs an operation in a transaction and commits or rolls it back.
 func WithTx(ctx context.Context, beginner Beginner, operation func(pgx.Tx) error) error {
 	tx, err := beginner.Begin(ctx)
 	if err != nil {

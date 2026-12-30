@@ -101,6 +101,7 @@ func loadBudgetWriteRow(ctx context.Context, query interface {
 	return row, nil
 }
 
+//nolint:gocyclo // Each nullable update field follows the existing SQL patch semantics.
 func mergeBudgetWrite(current Row, input BudgetWriteInput) BudgetWriteInput {
 	if input.Amount == "" {
 		input.Amount = current.Amount

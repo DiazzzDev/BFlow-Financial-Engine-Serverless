@@ -12,23 +12,39 @@ import (
 )
 
 var (
-	ErrEmailRequired          = errors.New("Cognito email claim is required")
-	ErrEmailInvalid           = errors.New("Cognito email claim is invalid")
-	ErrProfileNameTooLong     = errors.New("name must be at most 120 characters")
-	ErrProfileEmailInvalid    = errors.New("email is invalid")
+	// ErrEmailRequired identifies an error condition reported by this package.
+	ErrEmailRequired = errors.New("cognito email claim is required")
+	// ErrEmailInvalid indicates that the identity provider supplied an invalid email.
+	ErrEmailInvalid = errors.New("cognito email claim is invalid")
+	// ErrProfileNameTooLong indicates that a profile name exceeds its limit.
+	ErrProfileNameTooLong = errors.New("name must be at most 120 characters")
+	// ErrProfileEmailInvalid indicates that the submitted profile email is invalid.
+	ErrProfileEmailInvalid = errors.New("email is invalid")
+	// ErrProfileLanguageInvalid indicates that the submitted language is unsupported.
 	ErrProfileLanguageInvalid = errors.New("language must be EN or ES")
-	ErrTokenSubjectMismatch   = errors.New("Cognito token subject mismatch")
-	ErrIDTokenInvalid         = errors.New("Cognito ID token is invalid")
-	ErrUserNotFound           = errors.New("user not found")
-	ErrAccountNotActive       = errors.New("user account is not active")
-	ErrEmailTaken             = errors.New("email already exists")
-	ErrPictureNotFound        = errors.New("profile picture not found")
-	ErrDeletionNotPending     = errors.New("account deletion is not pending")
-	ErrAvatarInvalid          = errors.New("profile picture is invalid")
-	ErrAvatarTooLarge         = errors.New("profile picture exceeds the maximum size")
+	// ErrTokenSubjectMismatch indicates that the token subject does not match the user.
+	ErrTokenSubjectMismatch = errors.New("cognito token subject mismatch")
+	// ErrIDTokenInvalid indicates that the Cognito ID token is invalid.
+	ErrIDTokenInvalid = errors.New("cognito id token is invalid")
+	// ErrUserNotFound indicates that the requested user does not exist.
+	ErrUserNotFound = errors.New("user not found")
+	// ErrAccountNotActive indicates that the account is not active.
+	ErrAccountNotActive = errors.New("user account is not active")
+	// ErrEmailTaken indicates that another account already uses the email.
+	ErrEmailTaken = errors.New("email already exists")
+	// ErrPictureNotFound indicates that the profile picture does not exist.
+	ErrPictureNotFound = errors.New("profile picture not found")
+	// ErrDeletionNotPending indicates that no account deletion is pending.
+	ErrDeletionNotPending = errors.New("account deletion is not pending")
+	// ErrAvatarInvalid indicates that the uploaded profile picture is unsupported.
+	ErrAvatarInvalid = errors.New("profile picture is invalid")
+	// ErrAvatarTooLarge indicates that the uploaded profile picture exceeds its limit.
+	ErrAvatarTooLarge = errors.New("profile picture exceeds the maximum size")
+	// ErrAccountServicesMissing indicates that lifecycle dependencies are unavailable.
 	ErrAccountServicesMissing = errors.New("account lifecycle services are not configured")
 )
 
+// Service is the public type used by this package.
 type Service struct {
 	repository Repository
 	verifier   *authn.Verifier
@@ -51,10 +67,11 @@ func NewService(repository Repository, verifier *authn.Verifier, dependencies ..
 	return service
 }
 
+// Sync performs the corresponding operation for this package.
 func (service *Service) Sync(ctx context.Context, identity Identity, idToken string) (any, error) {
 	if idToken != "" {
 		if service.verifier == nil {
-			return nil, errors.New("Cognito token verifier is not configured")
+			return nil, errors.New("cognito token verifier is not configured")
 		}
 		claims, err := service.verifier.Verify(ctx, idToken, "id")
 		if err != nil {
@@ -85,10 +102,12 @@ func (service *Service) Sync(ctx context.Context, identity Identity, idToken str
 	return result, nil
 }
 
+// Profile performs the corresponding operation for this package.
 func (service *Service) Profile(ctx context.Context, subject string) (Profile, error) {
 	return service.repository.Profile(ctx, subject, true)
 }
 
+// UpdateProfile performs the corresponding operation for this package.
 func (service *Service) UpdateProfile(ctx context.Context, subject string, patch ProfilePatch) (Profile, error) {
 	if patch.Name != nil && utf8.RuneCountInString(*patch.Name) > 120 {
 		return Profile{}, ErrProfileNameTooLong

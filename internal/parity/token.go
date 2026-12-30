@@ -16,6 +16,7 @@ import (
 
 const parityKeyID = "bflow-parity-test"
 
+// SignAccessToken creates a Cognito-shaped access token for isolated parity tests.
 func SignAccessToken(privatePEM []byte, issuer, subject, clientID string, now time.Time) (string, error) {
 	if issuer == "" || subject == "" || clientID == "" {
 		return "", fmt.Errorf("issuer, subject, and client id are required")

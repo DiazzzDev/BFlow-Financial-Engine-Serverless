@@ -11,6 +11,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 )
 
+// Config is the public type used by this package.
 type Config struct {
 	ClientID           string
 	AllowedOrigins     []string

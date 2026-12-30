@@ -17,12 +17,14 @@ import (
 
 const routePath = "/api/v1/tranfers"
 
+// WriteHandler is the public type used by this package.
 type WriteHandler struct {
 	service  Service
 	idem     idempotency.Middleware
 	dispatch apigw.Dispatcher
 }
 
+// NewWriteHandler constructs a new WriteHandler.
 func NewWriteHandler(service Service, idem idempotency.Middleware, logger *slog.Logger) *WriteHandler {
 	handler := &WriteHandler{service: service, idem: idem}
 	resolve := apigw.ResolveUser("transfers.write", func(ctx context.Context, subject, _ string) (string, error) {
@@ -34,6 +36,7 @@ func NewWriteHandler(service Service, idem idempotency.Middleware, logger *slog.
 	return handler
 }
 
+// Handle handles a request using this package.
 func (handler *WriteHandler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	return handler.dispatch.Handle(ctx, event)
 }

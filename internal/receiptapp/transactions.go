@@ -11,6 +11,7 @@ import (
 
 type transactionCreator struct{ writer transactions.WriteService }
 
+// NewTransactionCreator constructs a new TransactionCreator.
 func NewTransactionCreator(writer transactions.WriteService) receipts.TransactionCreator {
 	return transactionCreator{writer: writer}
 }
@@ -30,11 +31,9 @@ func (creator transactionCreator) Create(ctx context.Context, tx idempotency.Tra
 	if err != nil {
 		return receipts.Confirmation{}, err
 	}
-	query := "UPDATE " + kind + "s SET receipt_file_id=$1::uuid WHERE id=$2::uuid AND user_id=$3::uuid"
+	query := "UPDATE expenses SET receipt_file_id=$1::uuid WHERE id=$2::uuid AND user_id=$3::uuid"
 	if kind == "income" {
 		query = "UPDATE incomes SET receipt_file_id=$1::uuid WHERE id=$2::uuid AND user_id=$3::uuid"
-	} else {
-		query = "UPDATE expenses SET receipt_file_id=$1::uuid WHERE id=$2::uuid AND user_id=$3::uuid"
 	}
 	if _, err := tx.Exec(ctx, query, receipt.FileID, created.ID, userID); err != nil {
 		return receipts.Confirmation{}, fmt.Errorf("link receipt file to transaction: %w", err)

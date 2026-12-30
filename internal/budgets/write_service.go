@@ -10,6 +10,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// WriteRepository is the public type used by this package.
 type WriteRepository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	CreateBudget(context.Context, string, BudgetWriteInput) (Row, error)
@@ -18,6 +19,7 @@ type WriteRepository interface {
 	RecordAudit(context.Context, string, string, string, int) error
 }
 
+// WriteService is the public type used by this package.
 type WriteService interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, string, BudgetWriteInput) (Budget, error)
@@ -28,6 +30,7 @@ type WriteService interface {
 
 type writeService struct{ repository WriteRepository }
 
+// NewWriteService constructs a new WriteService.
 func NewWriteService(repository WriteRepository) WriteService {
 	return &writeService{repository: repository}
 }
@@ -67,6 +70,7 @@ func (service *writeService) RecordAudit(ctx context.Context, userID, method, pa
 	return service.repository.RecordAudit(ctx, userID, method, path, status)
 }
 
+//nolint:gocognit,gocyclo // Validation order and create/update differences are part of the API contract.
 func validateBudgetWrite(input BudgetWriteInput, create bool) error {
 	amount, ok := new(big.Rat).SetString(string(input.Amount))
 	if !ok || amount.Cmp(big.NewRat(1, 1)) < 0 {

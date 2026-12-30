@@ -6,20 +6,28 @@ import (
 	"math/big"
 )
 
+// RoundingMode selects how exact rational values are rounded.
 type RoundingMode uint8
 
 const (
+	// HalfUp rounds ties away from zero, matching the monolith's money rules.
 	HalfUp RoundingMode = iota + 1
+	// HalfEven rounds ties toward the nearest even integer.
 	HalfEven
 )
 
 var (
+	// ErrDivisionByZero reports that a decimal division used a zero divisor.
 	ErrDivisionByZero = errors.New("division by zero")
-	ErrInvalidMode    = errors.New("invalid rounding mode")
-	ErrInvalidScale   = errors.New("scale must be non-negative")
-	ErrOutOfRange     = errors.New("rounded integer is out of range")
+	// ErrInvalidMode reports that a rounding operation used an unknown mode.
+	ErrInvalidMode = errors.New("invalid rounding mode")
+	// ErrInvalidScale reports that a decimal scale was negative.
+	ErrInvalidScale = errors.New("scale must be non-negative")
+	// ErrOutOfRange identifies an error condition reported by this package.
+	ErrOutOfRange = errors.New("rounded integer is out of range")
 )
 
+// Round rounds an exact rational value to the requested decimal scale.
 func Round(value *big.Rat, scale int, mode RoundingMode) (Decimal, error) {
 	if value == nil {
 		return "", fmt.Errorf("round decimal: value is nil")
@@ -37,6 +45,7 @@ func Round(value *big.Rat, scale int, mode RoundingMode) (Decimal, error) {
 	return Decimal(result.FloatString(scale)), nil
 }
 
+// Divide divides an exact rational value and rounds it to the requested scale.
 func Divide(value *big.Rat, divisor, scale int, mode RoundingMode) (Decimal, error) {
 	if divisor == 0 {
 		return "", ErrDivisionByZero
@@ -48,6 +57,7 @@ func Divide(value *big.Rat, divisor, scale int, mode RoundingMode) (Decimal, err
 	return Round(quotient, scale, mode)
 }
 
+// RoundToInt rounds an exact rational value to an integer.
 func RoundToInt(value *big.Rat, mode RoundingMode) (int, error) {
 	if value == nil {
 		return 0, fmt.Errorf("round integer: value is nil")

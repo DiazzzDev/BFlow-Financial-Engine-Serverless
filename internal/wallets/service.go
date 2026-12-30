@@ -10,6 +10,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// Repository is the public type used by this package.
 type Repository interface {
 	ListWallets(context.Context, string, Filter, paging.Request) (Page[Wallet], error)
 	WalletDetail(context.Context, string, string) (Wallet, error)
@@ -17,14 +18,19 @@ type Repository interface {
 	WalletInfo(context.Context, WalletInfoQuery) (WalletInfo, error)
 }
 
+// ActivityRepository is the public type used by this package.
 type ActivityRepository interface {
 	WalletExpenses(context.Context, string, string, paging.Request) (Page[Expense], error)
 	WalletIncomes(context.Context, string, string, paging.Request) (Page[Income], error)
 }
 
+// UserResolver is the public type used by this package.
 type UserResolver func(context.Context, string, authz.ReadOperation) (string, error)
+
+// WalletMembershipChecker is the public type used by this package.
 type WalletMembershipChecker func(context.Context, string, string) error
 
+// Service is the public type used by this package.
 type Service interface {
 	ResolveUser(context.Context, string, authz.ReadOperation) (string, error)
 	RequireWalletMember(context.Context, string, string) error
@@ -43,6 +49,7 @@ type service struct {
 	member     WalletMembershipChecker
 }
 
+// NewService constructs a new Service.
 func NewService(repository Repository, activity ActivityRepository, resolve UserResolver, member WalletMembershipChecker) Service {
 	return &service{repository: repository, activity: activity, resolve: resolve, member: member}
 }

@@ -14,10 +14,12 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/response"
 )
 
+// Processor applies a verified provider webhook to subscription state.
 type Processor interface {
 	Process(context.Context, string, string) (bool, error)
 }
 
+// Handler verifies and dispatches Polar webhook requests.
 type Handler struct {
 	processor Processor
 	secret    string
@@ -25,6 +27,7 @@ type Handler struct {
 	now       func() time.Time
 }
 
+// NewHandler constructs the Polar webhook handler.
 func NewHandler(processor Processor, secret string, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.Default()
@@ -32,6 +35,7 @@ func NewHandler(processor Processor, secret string, logger *slog.Logger) *Handle
 	return &Handler{processor: processor, secret: secret, logger: logger, now: time.Now}
 }
 
+// Handle verifies and processes one Polar webhook request.
 func (h *Handler) Handle(ctx context.Context, request events.LambdaFunctionURLRequest) (events.LambdaFunctionURLResponse, error) {
 	path := request.RawPath
 	if path == "" {

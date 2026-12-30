@@ -17,6 +17,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
+// Handler maps file routes to the file service.
 type Handler struct {
 	service *Service
 	logger  *slog.Logger
@@ -37,6 +38,7 @@ func NewHandler(service *Service, logger *slog.Logger, middleware ...idempotency
 	return handler
 }
 
+// Handle dispatches a file request.
 func (handler *Handler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	return handler.api.Handle(ctx, event)
 }

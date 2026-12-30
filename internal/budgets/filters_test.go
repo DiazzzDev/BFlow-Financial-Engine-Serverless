@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+//nolint:gocognit,gocyclo // Keep one table-driven filter contract and its edge assertions together.
 func TestParseFilter(t *testing.T) {
 	tests := []struct {
 		name       string

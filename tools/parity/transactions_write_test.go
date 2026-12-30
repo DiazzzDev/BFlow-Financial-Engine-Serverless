@@ -21,6 +21,7 @@ const (
 	writeParityUser            = "00000000-0000-4000-8000-000000000101"
 )
 
+//nolint:funlen,gocyclo // This parity flow shares fixtures and checks each CRUD result against both databases.
 func TestTransactionWriteParityCRUD(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {

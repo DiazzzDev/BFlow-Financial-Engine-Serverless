@@ -9,16 +9,19 @@ import (
 	"time"
 )
 
+// RecurringFailureEmail is the public type used by this package.
 type RecurringFailureEmail struct {
 	To, UserName, TransactionTitle, Amount, Reason, Language string
 	Attempts                                                 int
 	Deactivated                                              bool
 }
 
+// RecurringFailureMailer is the public type used by this package.
 type RecurringFailureMailer interface {
 	SendRecurringFailure(context.Context, RecurringFailureEmail) error
 }
 
+// TemplateMailer is the public type used by this package.
 type TemplateMailer struct {
 	sender   EmailSender
 	settings EmailSettings
@@ -32,10 +35,12 @@ type recurringFailureData struct {
 	Year                                                     int
 }
 
+// NewTemplateMailer constructs a new TemplateMailer.
 func NewTemplateMailer(sender EmailSender, settings EmailSettings) *TemplateMailer {
 	return &TemplateMailer{sender: sender, settings: settings}
 }
 
+// SendRecurringFailure performs the corresponding operation for this package.
 func (mailer *TemplateMailer) SendRecurringFailure(ctx context.Context, message RecurringFailureEmail) error {
 	body, err := renderRecurringFailure(message, mailer.settings)
 	if err != nil {

@@ -10,12 +10,18 @@ import (
 )
 
 var (
-	ErrWriteNotFound    = errors.New("financial transaction not found")
+	// ErrWriteNotFound identifies an error condition reported by this package.
+	ErrWriteNotFound = errors.New("financial transaction not found")
+	// ErrCategoryNotFound indicates that the requested category does not exist.
 	ErrCategoryNotFound = errors.New("category not found")
-	ErrWalletNotFound   = errors.New("wallet not found")
-	ErrCategoryType     = errors.New("financial transaction category has wrong type")
+	// ErrWalletNotFound indicates that the requested wallet does not exist.
+	ErrWalletNotFound = errors.New("wallet not found")
+	// ErrCategoryType indicates that the category does not match the transaction type.
+	ErrCategoryType = errors.New("financial transaction category has wrong type")
+	// ErrRecurrenceNeeded indicates that a recurring transaction needs a pattern.
 	ErrRecurrenceNeeded = errors.New("recurrence pattern is required")
-	ErrNoOwnedWallet    = errors.New("user has no owned wallet")
+	// ErrNoOwnedWallet indicates that the user has no owned wallet.
+	ErrNoOwnedWallet = errors.New("user has no owned wallet")
 )
 
 type categoryTypeError struct {

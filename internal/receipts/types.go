@@ -6,17 +6,25 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// Status is the public type used by this package.
 type Status string
 
 const (
-	StatusReceived   Status = "RECEIVED"
+	// StatusReceived records a package-level value.
+	StatusReceived Status = "RECEIVED"
+	// StatusProcessing indicates that the receipt is being processed.
 	StatusProcessing Status = "PROCESSING"
-	StatusExtracted  Status = "EXTRACTED"
-	StatusConfirmed  Status = "CONFIRMED"
-	StatusFailed     Status = "FAILED"
-	StatusDiscarded  Status = "DISCARDED"
+	// StatusExtracted indicates that OCR extraction completed.
+	StatusExtracted Status = "EXTRACTED"
+	// StatusConfirmed indicates that a user confirmed the extracted data.
+	StatusConfirmed Status = "CONFIRMED"
+	// StatusFailed indicates that OCR processing failed.
+	StatusFailed Status = "FAILED"
+	// StatusDiscarded indicates that a user discarded the receipt.
+	StatusDiscarded Status = "DISCARDED"
 )
 
+// Receipt is the public type used by this package.
 type Receipt struct {
 	ID                     string
 	UserID                 string
@@ -36,12 +44,14 @@ type Receipt struct {
 	CreatedAt              time.Time
 }
 
+// ExpenseField is the public type used by this package.
 type ExpenseField struct {
 	Type       string   `json:"type"`
 	Value      *string  `json:"value"`
 	Confidence *float64 `json:"confidence"`
 }
 
+// Extraction is the public type used by this package.
 type Extraction struct {
 	Type           string
 	Title          *string
@@ -51,6 +61,7 @@ type Extraction struct {
 	RawPayloadJSON string
 }
 
+// RegisterInput is the public type used by this package.
 type RegisterInput struct {
 	FileID   string `json:"fileId"`
 	WalletID string `json:"walletId"`
@@ -64,6 +75,7 @@ type DirectUploadInput struct {
 	WalletID    string
 }
 
+// ConfirmInput is the public type used by this package.
 type ConfirmInput struct {
 	Type        string      `json:"type"`
 	Title       string      `json:"title"`
@@ -73,6 +85,7 @@ type ConfirmInput struct {
 	Date        *string     `json:"date"`
 }
 
+// Response is the public type used by this package.
 type Response struct {
 	ID                  string       `json:"id"`
 	FileID              string       `json:"fileId"`
@@ -89,6 +102,7 @@ type Response struct {
 	CreatedAt           time.Time    `json:"createdAt"`
 }
 
+// Confirmation is the public type used by this package.
 type Confirmation struct {
 	Type string
 	ID   string

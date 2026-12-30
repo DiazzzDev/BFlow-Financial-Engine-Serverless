@@ -26,6 +26,7 @@ type runtimeDatabase interface {
 
 type uploadPresigner struct{ adapter *effects.S3Adapter }
 
+// UploadPresigner performs the corresponding operation for this package.
 func UploadPresigner(adapter *effects.S3Adapter) files.Presigner {
 	return uploadPresigner{adapter: adapter}
 }
@@ -42,6 +43,7 @@ func (presigner uploadPresigner) PresignDownload(ctx context.Context, key, dispo
 
 type fileObjectStore struct{ storage *effects.S3ObjectStorage }
 
+// FileObjectStore performs the corresponding operation for this package.
 func FileObjectStore(storage *effects.S3ObjectStorage) files.ObjectStore {
 	return fileObjectStore{storage: storage}
 }
@@ -65,6 +67,7 @@ func (store fileObjectStore) Delete(ctx context.Context, key string) error {
 
 type receiptObjectCleaner struct{ storage *effects.S3ObjectStorage }
 
+// ReceiptObjectCleaner performs the corresponding operation for this package.
 func ReceiptObjectCleaner(storage *effects.S3ObjectStorage) interface {
 	Delete(context.Context, string) error
 } {
@@ -77,6 +80,7 @@ func (cleaner receiptObjectCleaner) Delete(ctx context.Context, key string) erro
 
 type imageModerator struct{ moderator *effects.RekognitionModerator }
 
+// ImageModerator performs the corresponding operation for this package.
 func ImageModerator(moderator *effects.RekognitionModerator) files.Moderator {
 	return imageModerator{moderator: moderator}
 }
@@ -102,6 +106,7 @@ func (moderator imageModerator) Moderate(ctx context.Context, key string) error 
 
 type textractAdapter struct{ adapter *effects.TextractAdapter }
 
+// Textract performs the corresponding operation for this package.
 func Textract(adapter *effects.TextractAdapter) receipts.Textract {
 	return textractAdapter{adapter: adapter}
 }
@@ -122,6 +127,7 @@ func (textract textractAdapter) GetExpenseAnalysis(ctx context.Context, jobID st
 	return result, nil
 }
 
+// NewReceiptHandler constructs a new ReceiptHandler.
 func NewReceiptHandler(ctx context.Context, pool runtimeDatabase, beginner pg.Beginner, awsConfig aws.Config, bucket, queueURL string, logger *slog.Logger) (*receipts.Handler, error) {
 	storage := effects.NewS3ObjectStorage(s3.NewFromConfig(awsConfig), bucket)
 	fileService := files.NewService(files.NewRepository(pool), UploadPresigner(effects.NewS3Adapter(effects.NewS3PresignClient(awsConfig), bucket)), FileObjectStore(storage), ImageModerator(effects.NewRekognitionModerator(rekognition.NewFromConfig(awsConfig), bucket)), 15*time.Minute)

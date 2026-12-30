@@ -13,6 +13,7 @@ import (
 
 const writeParitySecondWallet = "00000000-0000-4000-8000-000000000202"
 
+//nolint:funlen,gocyclo // Setup, concurrent transfer execution, and balance invariants form one test.
 func TestConcurrentCrossTransfersDoNotDeadlockOrLoseBalance(t *testing.T) {
 	defer goroutineleak.Track(t)()
 	config, ready := writeParityConfigFromEnv(t)

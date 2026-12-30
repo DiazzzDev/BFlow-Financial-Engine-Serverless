@@ -7,6 +7,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// Wallet is the public type used by this package.
 type Wallet struct {
 	ID           string             `json:"id"`
 	Name         string             `json:"name"`
@@ -21,6 +22,7 @@ type Wallet struct {
 	MemberCount  int32              `json:"memberCount"`
 }
 
+// Member is the public type used by this package.
 type Member struct {
 	ID         string            `json:"id"`
 	Email      string            `json:"email"`
@@ -30,6 +32,7 @@ type Member struct {
 	JoinedAt   timex.InstantTime `json:"joinedAt"`
 }
 
+// Expense is the public type used by this package.
 type Expense struct {
 	ID                     string            `json:"id"`
 	Title                  string            `json:"title"`
@@ -52,6 +55,7 @@ type Expense struct {
 	ReceiptFileID          any               `json:"receiptFileId"`
 }
 
+// Income is the public type used by this package.
 type Income struct {
 	ID                     string            `json:"id"`
 	Title                  string            `json:"title"`
@@ -73,6 +77,7 @@ type Income struct {
 	RecurringTransactionID any               `json:"recurringTransactionId"`
 }
 
+// WalletInfo is the public type used by this package.
 type WalletInfo struct {
 	LastActivity         *timex.InstantTime `json:"lastActivity"`
 	HighestExpense       *string            `json:"highestExpense"`
@@ -83,6 +88,7 @@ type WalletInfo struct {
 	Upcoming             []Upcoming         `json:"upcoming"`
 }
 
+// Upcoming is the public type used by this package.
 type Upcoming struct {
 	Title             string        `json:"title"`
 	Amount            money.Decimal `json:"amount"`
@@ -90,17 +96,20 @@ type Upcoming struct {
 	NextExecutionDate string        `json:"nextExecutionDate"`
 }
 
+// Filter is the public type used by this package.
 type Filter struct {
 	Query string
 	Role  *string
 	Scope *string
 }
 
+// Page is the public type used by this package.
 type Page[T any] struct {
 	Items []T
 	Total int64
 }
 
+// WalletInfoQuery is the public type used by this package.
 type WalletInfoQuery struct {
 	UserID   string
 	WalletID string

@@ -9,13 +9,20 @@ import (
 )
 
 var (
+	// ErrTransferWalletDenied identifies an error condition reported by this package.
 	ErrTransferWalletDenied = errors.New("transfer wallet access denied")
-	ErrTransferNotFound     = errors.New("transfer not found or not authorized")
+	// ErrTransferNotFound indicates the transfer is missing or belongs to another user.
+	ErrTransferNotFound = errors.New("transfer not found or not authorized")
+	// ErrOriginWalletNotFound indicates that the source wallet does not exist.
 	ErrOriginWalletNotFound = errors.New("origin wallet not found")
+	// ErrTargetWalletNotFound indicates that the destination wallet does not exist.
 	ErrTargetWalletNotFound = errors.New("target wallet not found")
-	ErrTransferSameWallet   = errors.New("transfer uses the same wallet")
-	ErrCurrencyMismatch     = errors.New("wallet currency mismatch")
-	ErrInsufficientBalance  = errors.New("insufficient transfer balance")
+	// ErrTransferSameWallet indicates that both sides of a transfer use one wallet.
+	ErrTransferSameWallet = errors.New("transfer uses the same wallet")
+	// ErrCurrencyMismatch indicates that the wallets use different currencies.
+	ErrCurrencyMismatch = errors.New("wallet currency mismatch")
+	// ErrInsufficientBalance indicates that a wallet cannot fund the transfer.
+	ErrInsufficientBalance = errors.New("insufficient transfer balance")
 )
 
 func mapError(err error, language string) error {

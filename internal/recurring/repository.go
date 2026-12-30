@@ -13,8 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// ExecuteOperation is the public type used by this package.
 type ExecuteOperation func(context.Context, idempotency.Transaction, Scheduled) (ScheduleState, error)
 
+// Repository is the public type used by this package.
 type Repository interface {
 	DueIDs(context.Context, time.Time, int) ([]string, int, error)
 	ExecuteDue(context.Context, string, time.Time, ExecuteOperation) error
@@ -31,6 +33,7 @@ type postgresRepository struct {
 	beginner pg.Beginner
 }
 
+// NewRepository constructs a new Repository.
 func NewRepository(database queryDatabase, beginner pg.Beginner) Repository {
 	return &postgresRepository{database: database, beginner: beginner}
 }

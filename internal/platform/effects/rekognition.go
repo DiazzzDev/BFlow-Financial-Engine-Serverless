@@ -10,19 +10,23 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/rekognition/types"
 )
 
+// RekognitionClient is the public type used by this package.
 type RekognitionClient interface {
 	DetectModerationLabels(context.Context, *rekognition.DetectModerationLabelsInput, ...func(*rekognition.Options)) (*rekognition.DetectModerationLabelsOutput, error)
 }
 
+// RekognitionModerator is the public type used by this package.
 type RekognitionModerator struct {
 	client RekognitionClient
 	bucket string
 }
 
+// NewRekognitionModerator constructs a new RekognitionModerator.
 func NewRekognitionModerator(client RekognitionClient, bucket string) *RekognitionModerator {
 	return &RekognitionModerator{client: client, bucket: bucket}
 }
 
+// Moderate performs the corresponding operation for this package.
 func (moderator *RekognitionModerator) Moderate(ctx context.Context, key string) error {
 	output, err := moderator.client.DetectModerationLabels(ctx, &rekognition.DetectModerationLabelsInput{
 		Image:         &types.Image{S3Object: &types.S3Object{Bucket: aws.String(moderator.bucket), Name: aws.String(key)}},

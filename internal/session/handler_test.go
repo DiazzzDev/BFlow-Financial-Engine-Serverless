@@ -15,6 +15,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 )
 
+//nolint:gocyclo // One session test verifies token refresh and all version-scoped cookie attributes.
 func TestEstablishRefreshesTokensAndSetsVersionScopedCookies(t *testing.T) {
 	provider := &fakeSessionProvider{tokens: sessionTokens("new-access", "new-id", "rotated-refresh")}
 	verifier := fakeVerifier{

@@ -7,8 +7,10 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/idempotency"
 )
 
+// ErrReceiptNotFound identifies an error condition reported by this package.
 var ErrReceiptNotFound = errors.New("receipt not found")
 
+// Repository is the public type used by this package.
 type Repository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Register(context.Context, string, RegisterInput) (Receipt, error)
@@ -23,14 +25,17 @@ type Repository interface {
 	MarkFailed(context.Context, string, string) error
 }
 
+// RequestPublisher is the public type used by this package.
 type RequestPublisher interface {
 	Publish(context.Context, string) error
 }
 
+// ObjectCleaner is the public type used by this package.
 type ObjectCleaner interface {
 	Delete(context.Context, string) error
 }
 
+// TransactionCreator is the public type used by this package.
 type TransactionCreator interface {
 	Create(context.Context, idempotency.Transaction, string, Receipt, ConfirmInput) (Confirmation, error)
 }
@@ -53,16 +58,19 @@ type DirectFileUploader interface {
 	Upload(context.Context, string, DirectFileInput) (UploadedFile, error)
 }
 
+// Textract is the public type used by this package.
 type Textract interface {
 	StartExpenseAnalysis(context.Context, string, string) (string, error)
 	GetExpenseAnalysis(context.Context, string) ([]ExpenseField, error)
 }
 
+// OCRService is the public type used by this package.
 type OCRService struct {
 	repository Repository
 	textract   Textract
 }
 
+// NewOCRService constructs a new OCRService.
 func NewOCRService(repository Repository, textract Textract) *OCRService {
 	return &OCRService{repository: repository, textract: textract}
 }

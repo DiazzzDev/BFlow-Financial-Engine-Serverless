@@ -13,10 +13,16 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
+// Endpoint handles a normalized API Gateway request.
 type Endpoint func(context.Context, Request, Identity) (any, error)
+
+// ErrorMapper maps a domain error to its transport error.
 type ErrorMapper func(error) error
+
+// AfterResponse runs after a route has produced a response.
 type AfterResponse func(context.Context, Request, Identity, int) error
 
+// Route configures one API Gateway method and path.
 type Route struct {
 	Middleware          []Middleware
 	MessageKey          string
@@ -40,12 +46,14 @@ type RawResponse struct {
 	SkipAfter       bool
 }
 
+// Dispatcher normalizes, authorizes, and routes API Gateway requests.
 type Dispatcher struct {
 	Domain string
 	Logger *slog.Logger
 	Routes map[string]Route
 }
 
+// Handle dispatches one API Gateway request to its configured route.
 func (dispatcher Dispatcher) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	request := Normalize(event)
 	route, exists := dispatcher.Routes[request.RouteKey]

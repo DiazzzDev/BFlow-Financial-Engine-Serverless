@@ -7,6 +7,8 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
+	"io"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -72,6 +74,39 @@ func TestVerifierRejectsInvalidClaimsAndSignature(t *testing.T) {
 		t.Fatal("Verify() accepted an invalid signature")
 	}
 }
+
+func TestVerifierReportsJWKSBodyCloseFailure(t *testing.T) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeErr := errors.New("body close failed")
+	verifier := NewVerifier("us-east-1", "pool", []string{"web-client"})
+	verifier.http = &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       closeFailureBody{Reader: strings.NewReader(jwksJSON(&privateKey.PublicKey, "test-key")), err: closeErr},
+		}, nil
+	})}
+	key, err := verifier.key(context.Background(), "test-key")
+	if key != nil || !errors.Is(err, closeErr) {
+		t.Fatalf("key() = (%v, %v), want nil key and close error", key, err)
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (roundTripper roundTripperFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return roundTripper(request)
+}
+
+type closeFailureBody struct {
+	io.Reader
+	err error
+}
+
+func (body closeFailureBody) Close() error { return body.err }
 
 func signToken(t *testing.T, key *rsa.PrivateKey, claims map[string]any) string {
 	t.Helper()

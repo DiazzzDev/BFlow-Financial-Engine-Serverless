@@ -5,6 +5,7 @@ import (
 	"math/big"
 )
 
+// Percentage computes part/total as a decimal percentage at the requested scale.
 func Percentage(part, total *big.Rat, scale int, mode RoundingMode) (Decimal, error) {
 	if part == nil || total == nil {
 		return "", fmt.Errorf("calculate percentage: values must not be nil")

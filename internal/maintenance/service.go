@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// Service coordinates scheduled maintenance operations.
 type Service struct {
 	repository                Repository
 	objectDeleter             ObjectDeleter
@@ -38,6 +39,7 @@ func NewServiceWithAccountDeletion(repository Repository, objectDeleter ObjectDe
 	return service
 }
 
+// PurgeExpiredKeys deletes idempotency keys older than the supplied cutoff.
 func (service *Service) PurgeExpiredKeys(ctx context.Context, cutoff time.Time) (int64, error) {
 	deleted, err := service.repository.PurgeExpiredKeys(ctx, cutoff)
 	if err != nil {

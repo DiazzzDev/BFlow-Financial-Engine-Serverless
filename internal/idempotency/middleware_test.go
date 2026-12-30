@@ -88,6 +88,7 @@ type fakeTx struct {
 	savedHash    string
 	saved        Result
 	savedTTL     time.Duration
+	rollbackErr  error
 }
 
 func (tx *fakeTx) PGTx() Transaction { return tx }
@@ -138,6 +139,19 @@ func TestExecutePersistsMonolithContract(t *testing.T) {
 	}
 }
 
+func TestExecuteReportsDeferredRollbackFailure(t *testing.T) {
+	operationErr := errors.New("operation failed")
+	rollbackErr := errors.New("rollback failed")
+	store := &fakeStore{}
+	store.tx.rollbackErr = rollbackErr
+	_, err := execute(context.Background(), store, Request{Key: "key", UserID: "user", Endpoint: "create"}, func(context.Context, Transaction) (Result, error) {
+		return Result{}, operationErr
+	}, time.Hour)
+	if !errors.Is(err, operationErr) || !errors.Is(err, rollbackErr) {
+		t.Fatalf("execute() error = %v, want operation and rollback errors", err)
+	}
+}
+
 func TestExpiredRecordIsNotRefreshed(t *testing.T) {
 	old := &record{requestHash: "old", result: Result{StatusCode: 201, Body: []byte("old")}}
 	store := &fakeStore{cached: old}
@@ -154,7 +168,7 @@ func TestExpiredRecordIsNotRefreshed(t *testing.T) {
 	}
 }
 func (tx *fakeTx) Commit(context.Context) error   { tx.committed = true; return nil }
-func (tx *fakeTx) Rollback(context.Context) error { return nil }
+func (tx *fakeTx) Rollback(context.Context) error { return tx.rollbackErr }
 
 func TestReplayReturnsCachedResponseOrConflict(t *testing.T) {
 	cached := &record{

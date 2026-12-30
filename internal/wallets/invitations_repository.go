@@ -231,6 +231,7 @@ func readInvitation(ctx context.Context, q interface {
 		&item.Status, &item.ExpiresAt, &item.CreatedAt, &item.RespondedAt, &item.Language)
 }
 
+//nolint:gocognit // Invitation resolution keeps token, expiry, and membership checks in lock order.
 func (r *postgresWriteRepository) RespondInvitation(
 	ctx context.Context,
 	uid, key, byID string,

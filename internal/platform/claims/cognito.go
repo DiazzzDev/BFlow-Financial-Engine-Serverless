@@ -6,12 +6,14 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
+// Cognito contains identity and profile claims extracted from an access token.
 type Cognito struct {
 	Subject string
 	Email   string
 	Raw     map[string]string
 }
 
+// FromHTTPAPI extracts the Cognito identity from an API Gateway request.
 func FromHTTPAPI(request events.APIGatewayV2HTTPRequest) (Cognito, error) {
 	authorizer := request.RequestContext.Authorizer
 	if authorizer == nil {
@@ -32,6 +34,7 @@ func FromHTTPAPI(request events.APIGatewayV2HTTPRequest) (Cognito, error) {
 	return Cognito{}, fmt.Errorf("Cognito authorizer context is missing")
 }
 
+// FromJWTClaims extracts the Cognito identity from validated JWT claims.
 func FromJWTClaims(values map[string]string) (Cognito, error) {
 	subject := values["sub"]
 	if subject == "" {

@@ -8,8 +8,10 @@ import (
 	"strings"
 )
 
+// EmailSettings is the public type used by this package.
 type EmailSettings struct{ FrontendURL, LogoURL, SupportEmail string }
 
+// NotificationDispatcher is the public type used by this package.
 type NotificationDispatcher struct {
 	store    NotificationStore
 	email    EmailSender
@@ -17,10 +19,12 @@ type NotificationDispatcher struct {
 	settings EmailSettings
 }
 
+// NewNotificationDispatcher constructs a new NotificationDispatcher.
 func NewNotificationDispatcher(store NotificationStore, email EmailSender, push PushSender, settings EmailSettings) *NotificationDispatcher {
 	return &NotificationDispatcher{store: store, email: email, push: push, settings: settings}
 }
 
+// Dispatch performs the corresponding operation for this package.
 func (dispatcher *NotificationDispatcher) Dispatch(ctx context.Context, notification Notification) error {
 	if dispatcher.store == nil {
 		return nil
@@ -34,6 +38,7 @@ func (dispatcher *NotificationDispatcher) Dispatch(ctx context.Context, notifica
 	return errors.Join(failures...)
 }
 
+// BeforeCommit performs the corresponding operation for this package.
 func (dispatcher *NotificationDispatcher) BeforeCommit(ctx context.Context, notification Notification) error {
 	if dispatcher.store == nil || dispatcher.email == nil || !strings.HasPrefix(notification.Type, "BUDGET_") {
 		return nil

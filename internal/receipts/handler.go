@@ -21,18 +21,21 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
+// Handler is the public type used by this package.
 type Handler struct {
 	service  *Service
 	dispatch apigw.Dispatcher
 	notifier effects.Notifier
 }
 
+// NewHandler constructs a new Handler.
 func NewHandler(service *Service, logger *slog.Logger, notifier effects.Notifier) *Handler {
 	handler := &Handler{service: service, notifier: notifier}
 	handler.dispatch = apigw.Dispatcher{Domain: "receipts", Logger: logger, Routes: handler.routes()}
 	return handler
 }
 
+// Handle handles a request using this package.
 func (handler *Handler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	ctx = effects.WithBeforeCommitNotifier(ctx, handler.notifier)
 	ctx, _ = effects.WithBatch(ctx)

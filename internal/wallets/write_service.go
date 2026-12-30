@@ -16,6 +16,7 @@ type walletWriteService struct {
 	invitationMailer *effects.WalletInvitationMailer
 }
 
+// NewWriteService constructs a new WriteService.
 func NewWriteService(repository WalletWriteRepository, mailers ...*effects.WalletInvitationMailer) WalletWriteService {
 	service := &walletWriteService{repository: repository}
 	if len(mailers) > 0 {

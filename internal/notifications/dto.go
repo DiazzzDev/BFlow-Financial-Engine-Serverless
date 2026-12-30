@@ -2,6 +2,7 @@ package notifications
 
 import "github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 
+// Notification is the public type used by this package.
 type Notification struct {
 	ID          string             `json:"id"`
 	Title       string             `json:"title"`

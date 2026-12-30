@@ -12,6 +12,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/joblock"
 )
 
+// Handler is the public type used by this package.
 type Handler struct {
 	service                    *Service
 	logger                     *slog.Logger
@@ -19,6 +20,7 @@ type Handler struct {
 	accountHardDeletionEnabled bool
 }
 
+// NewHandler constructs the scheduled maintenance handler.
 func NewHandler(service *Service, logger *slog.Logger, locks ...*joblock.Store) *Handler {
 	var lockStore *joblock.Store
 	if len(locks) > 0 {

@@ -9,6 +9,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// PeriodWindow is the public type used by this package.
 type PeriodWindow struct {
 	End         time.Time
 	RangeEnd    time.Time
@@ -17,6 +18,7 @@ type PeriodWindow struct {
 	TotalDays   int
 }
 
+// Projection is the public type used by this package.
 type Projection struct {
 	AverageDailySpend       money.Decimal
 	ProjectedRemainingSpend money.Decimal

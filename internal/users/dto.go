@@ -7,6 +7,7 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// Identity is the public type used by this package.
 type Identity struct {
 	Subject       string
 	Email         string
@@ -15,6 +16,7 @@ type Identity struct {
 	EmailVerified bool
 }
 
+// Profile is the public type used by this package.
 type Profile struct {
 	ID         string   `json:"id"`
 	Email      string   `json:"email"`
@@ -25,12 +27,14 @@ type Profile struct {
 	Language   string   `json:"language"`
 }
 
+// ProfilePatch is the public type used by this package.
 type ProfilePatch struct {
 	Email    *string `json:"email"`
 	Name     *string `json:"name"`
 	Language *string `json:"language"`
 }
 
+// Wallet is the public type used by this package.
 type Wallet struct {
 	ID           string      `json:"id"`
 	Name         string      `json:"name"`
@@ -45,6 +49,7 @@ type Wallet struct {
 	MemberCount  int         `json:"memberCount"`
 }
 
+// Subscription is the public type used by this package.
 type Subscription struct {
 	ID                string      `json:"id"`
 	PlanName          string      `json:"planName"`
@@ -60,6 +65,7 @@ type Subscription struct {
 	CancelAtPeriodEnd bool        `json:"cancelAtPeriodEnd"`
 }
 
+// Plan is the public type used by this package.
 type Plan struct {
 	PlanCode          string          `json:"planCode"`
 	PlanName          string          `json:"planName"`
@@ -73,6 +79,7 @@ type Plan struct {
 	CancelAtPeriodEnd bool            `json:"cancelAtPeriodEnd"`
 }
 
+// SyncResponse is the public type used by this package.
 type SyncResponse struct {
 	ID                     string        `json:"id"`
 	Email                  string        `json:"email"`
@@ -86,6 +93,7 @@ type SyncResponse struct {
 	DeletionDaysRemaining  *int64        `json:"deletionDaysRemaining"`
 }
 
+// Repository is the public type used by this package.
 type Repository interface {
 	Sync(context.Context, Identity) (string, bool, error)
 	SyncResponse(context.Context, string, bool) (any, error)

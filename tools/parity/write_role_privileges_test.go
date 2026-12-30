@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+//nolint:funlen,gocognit,gocyclo // This test asserts the complete role/table privilege matrix from one catalog snapshot.
 func TestWriteRoleHasOnlyRequiredTablePrivileges(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready || config.writeAdminDB == "" {

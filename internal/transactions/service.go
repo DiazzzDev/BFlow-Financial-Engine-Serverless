@@ -7,9 +7,13 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 )
 
+// UserResolver is the public type used by this package.
 type UserResolver func(context.Context, string, authz.ReadOperation) (string, error)
+
+// WalletMembershipChecker is the public type used by this package.
 type WalletMembershipChecker func(context.Context, string, string) error
 
+// Service is the public type used by this package.
 type Service interface {
 	ResolveUser(context.Context, string, authz.ReadOperation) (string, error)
 	RequireWalletMember(context.Context, string, string) error
@@ -22,6 +26,7 @@ type service struct {
 	member     WalletMembershipChecker
 }
 
+// NewService constructs a new Service.
 func NewService(repository Repository, resolve UserResolver, member WalletMembershipChecker) Service {
 	return &service{repository: repository, resolve: resolve, member: member}
 }

@@ -15,6 +15,7 @@ const updateUserProfileSQL = `UPDATE users SET email=COALESCE($2,email),
 	name_source=CASE WHEN $3::text IS NULL THEN name_source ELSE 'USER' END,
 	language=COALESCE($4,language),updated_at=now() WHERE id=$1::uuid AND status='ACTIVE' RETURNING id`
 
+// Profile performs the corresponding operation for this package.
 func (repository *PostgresRepository) Profile(ctx context.Context, subject string, requireActive bool) (Profile, error) {
 	var result Profile
 	var name, pictureURL *string
@@ -34,6 +35,7 @@ func (repository *PostgresRepository) Profile(ctx context.Context, subject strin
 	return result, err
 }
 
+// UpdateProfile performs the corresponding operation for this package.
 func (repository *PostgresRepository) UpdateProfile(ctx context.Context, subject string, patch ProfilePatch) (Profile, error) {
 	current, err := repository.Profile(ctx, subject, true)
 	if err != nil {

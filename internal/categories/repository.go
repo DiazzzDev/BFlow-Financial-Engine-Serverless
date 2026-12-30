@@ -22,6 +22,7 @@ type postgresRepository struct {
 	database pg.Queryer
 }
 
+// NewRepository constructs a new Repository.
 func NewRepository(database pg.Queryer) Repository {
 	return &postgresRepository{database: database}
 }

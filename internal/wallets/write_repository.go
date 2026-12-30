@@ -27,6 +27,7 @@ type postgresWriteRepository struct {
 	beginner pg.Beginner
 }
 
+// NewWriteRepository constructs a new WriteRepository.
 func NewWriteRepository(database writeDatabase, beginner pg.Beginner) WalletWriteRepository {
 	return &postgresWriteRepository{database: database, beginner: beginner}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// Budget is the public type used by this package.
 type Budget struct {
 	ID                string            `json:"id"`
 	WalletID          *string           `json:"walletId"`
@@ -28,6 +29,7 @@ type Budget struct {
 	UpdatedAt         timex.InstantTime `json:"updatedAt,omitempty"`
 }
 
+// ListItem is the public type used by this package.
 type ListItem struct {
 	ID                string            `json:"id"`
 	WalletID          *string           `json:"walletId"`
@@ -48,6 +50,7 @@ type ListItem struct {
 	UpdatedAt         timex.InstantTime `json:"updatedAt"`
 }
 
+// Detail is the public type used by this package.
 type Detail struct {
 	ID                      string               `json:"id"`
 	WalletID                *string              `json:"walletId"`
@@ -76,6 +79,7 @@ type Detail struct {
 	RecentActivity          []RecentActivityItem `json:"recentActivity"`
 }
 
+// Summary is the public type used by this package.
 type Summary struct {
 	Total          int           `json:"total"`
 	OK             int           `json:"ok"`
@@ -88,12 +92,14 @@ type Summary struct {
 	HighestUsage   *Budget       `json:"highestUsage"`
 }
 
+// SpendingTrendPoint is the public type used by this package.
 type SpendingTrendPoint struct {
 	DayIndex         int           `json:"dayIndex"`
 	Date             string        `json:"date"`
 	CumulativeAmount money.Decimal `json:"cumulativeAmount"`
 }
 
+// RecentActivityItem is the public type used by this package.
 type RecentActivityItem struct {
 	ID          string        `json:"id"`
 	Description string        `json:"description"`
@@ -101,6 +107,7 @@ type RecentActivityItem struct {
 	Amount      money.Decimal `json:"amount"`
 }
 
+// Row is the public type used by this package.
 type Row struct {
 	ID                string
 	WalletID          *string
@@ -120,6 +127,7 @@ type Row struct {
 	Spent             money.Decimal
 }
 
+// Filter is the public type used by this package.
 type Filter struct {
 	Query      string
 	WalletID   *string
@@ -129,17 +137,20 @@ type Filter struct {
 	Status     *string
 }
 
+// Page is the public type used by this package.
 type Page struct {
 	Items []ListItem
 	Total int64
 }
 
+// Activity is the public type used by this package.
 type Activity struct {
 	DailyAmounts     map[string]money.Decimal
 	TransactionCount int
 	Recent           []RecentActivityItem
 }
 
+// DetailRequest is the public type used by this package.
 type DetailRequest struct {
 	Row      Row
 	Base     Budget

@@ -56,6 +56,7 @@ func loadWriteResponse(ctx context.Context, queryer interface {
 	return item, nil
 }
 
+// MarshalJSON performs the corresponding operation for this package.
 func (item WriteResponse) MarshalJSON() ([]byte, error) { return marshalWriteResponse(item) }
 
 func marshalWriteResponse(item WriteResponse) ([]byte, error) {

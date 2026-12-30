@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//nolint:funlen,gocognit,gocyclo // Keep transfer creation, replay, and cross-database balance checks in one parity case.
 func TestTransferCreateParityOnMonolithRoute(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {

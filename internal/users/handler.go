@@ -17,11 +17,13 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
+// Handler is the public type used by this package.
 type Handler struct {
 	service    *Service
 	dispatcher apigw.Dispatcher
 }
 
+// NewHandler constructs a new Handler.
 func NewHandler(service *Service, logger *slog.Logger) *Handler {
 	handler := &Handler{service: service}
 	handler.dispatcher = apigw.Dispatcher{Domain: "users", Logger: logger, Routes: map[string]apigw.Route{
@@ -37,6 +39,7 @@ func NewHandler(service *Service, logger *slog.Logger) *Handler {
 	return handler
 }
 
+// Handle handles a request using this package.
 func (handler *Handler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	return handler.dispatcher.Handle(ctx, event)
 }

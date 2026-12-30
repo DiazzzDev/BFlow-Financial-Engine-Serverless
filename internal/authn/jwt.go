@@ -17,6 +17,7 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// Claims contains the validated claims from a Cognito JWT.
 type Claims map[string]any
 type keySet struct {
 	Keys []struct {
@@ -28,6 +29,8 @@ type keySet struct {
 		E   string `json:"e"`
 	} `json:"keys"`
 }
+
+// Verifier validates Cognito JWTs against the pool's signing keys and audiences.
 type Verifier struct {
 	issuer    string
 	audiences map[string]bool
@@ -38,6 +41,7 @@ type Verifier struct {
 	loaded    time.Time
 }
 
+// NewVerifier creates a verifier for one Cognito pool and its allowed clients.
 func NewVerifier(region, poolID string, audiences []string) *Verifier {
 	return NewVerifierWithIssuer("https://cognito-idp."+region+".amazonaws.com/"+poolID, audiences)
 }
@@ -53,6 +57,7 @@ func NewVerifierWithIssuer(issuer string, audiences []string) *Verifier {
 	return &Verifier{issuer: strings.TrimRight(issuer, "/"), audiences: allowed, clientIDs: allowed, http: &http.Client{Timeout: 5 * time.Second}, keys: map[string]*rsa.PublicKey{}}
 }
 
+// Verify validates a signed token and checks its use, audience, and expiry.
 func (v *Verifier) Verify(ctx context.Context, raw, tokenUse string) (Claims, error) {
 	parts, err := splitJWT(raw)
 	if err != nil {
@@ -162,7 +167,8 @@ func decodeJWTPart(encoded string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(encoded)
 }
 
-func (v *Verifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
+//nolint:gocyclo // Key refresh and validation preserve the JWKS cache and signature contract.
+func (v *Verifier) key(ctx context.Context, kid string) (publicKey *rsa.PublicKey, returnErr error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if key := v.keys[kid]; key != nil && time.Since(v.loaded) < time.Hour {
@@ -173,7 +179,12 @@ func (v *Verifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) 
 	if err != nil {
 		return nil, fmt.Errorf("load Cognito JWKS: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			publicKey = nil
+			returnErr = errors.Join(returnErr, fmt.Errorf("close Cognito JWKS response body: %w", closeErr))
+		}
+	}()
 	if response.StatusCode != 200 {
 		return nil, fmt.Errorf("load Cognito JWKS: status %d", response.StatusCode)
 	}
@@ -196,7 +207,7 @@ func (v *Verifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) 
 	if key := keys[kid]; key != nil {
 		return key, nil
 	}
-	return nil, errors.New("Cognito signing key not found")
+	return nil, errors.New("cognito signing key not found")
 }
 func decodeInt(value string) *big.Int {
 	b, err := base64.RawURLEncoding.DecodeString(value)

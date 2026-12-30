@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// Repository is the public type used by this package.
 type Repository interface {
 	List(context.Context, ListRequest) (Page, error)
 }
@@ -17,6 +18,7 @@ type postgresRepository struct {
 	database pg.Queryer
 }
 
+// NewRepository constructs a new Repository.
 func NewRepository(database pg.Queryer) Repository {
 	return &postgresRepository{database: database}
 }

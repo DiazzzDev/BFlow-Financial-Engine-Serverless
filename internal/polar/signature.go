@@ -12,20 +12,24 @@ import (
 
 const signatureMaxAge = 5 * time.Minute
 
-var ErrInvalidSignature = errors.New("Invalid Polar webhook signature")
+// ErrInvalidSignature indicates that the webhook signature is invalid.
+var ErrInvalidSignature = errors.New("invalid Polar webhook signature")
 
+// VerifySignature validates the timestamp and HMAC of a Polar webhook.
+//
+//nolint:gocyclo // Timestamp and HMAC checks remain ordered to preserve webhook rejection semantics.
 func VerifySignature(secret, body, eventID, timestamp, signature string, now time.Time) error {
 	if secret == "" || eventID == "" || timestamp == "" || signature == "" {
 		return ErrInvalidSignature
 	}
 	sentAt, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil {
-		return errors.New("Invalid Polar webhook timestamp")
+		return errors.New("invalid Polar webhook timestamp")
 	}
 	nowSeconds := now.Unix()
 	if sentAt < nowSeconds-int64(signatureMaxAge.Seconds()) ||
 		sentAt > nowSeconds+int64(signatureMaxAge.Seconds()) {
-		return errors.New("Expired Polar webhook signature")
+		return errors.New("expired Polar webhook signature")
 	}
 
 	message := []byte(eventID + "." + timestamp + "." + body)

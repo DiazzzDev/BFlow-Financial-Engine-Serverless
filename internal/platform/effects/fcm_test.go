@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+//nolint:gocognit,gocyclo // The single flow verifies OAuth signing and the exact outbound message contract.
 func TestFCMAdapterSignsOAuthAssertionAndSendsHTTPv1Message(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 1024)
 	if err != nil {
@@ -130,6 +132,33 @@ func TestFCMAdapterRetriesOnly503AndHonorsRetryAfter(t *testing.T) {
 		t.Fatal("FCM 500 was retried; monolith retries only 503")
 	}
 }
+
+func TestFCMAdapterReportsResponseBodyCloseFailure(t *testing.T) {
+	closeErr := errors.New("close failed")
+	adapter := &FCMAdapter{client: &http.Client{Transport: fcmRoundTripper(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       fcmCloseErrorBody{Reader: strings.NewReader(""), err: closeErr},
+			Header:     make(http.Header),
+		}, nil
+	})}}
+	if err := adapter.sendMessage(context.Background(), []byte(`{}`), "token"); !errors.Is(err, closeErr) {
+		t.Fatalf("sendMessage() error = %v, want body close failure", err)
+	}
+}
+
+type fcmRoundTripper func(*http.Request) (*http.Response, error)
+
+func (roundTrip fcmRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	return roundTrip(request)
+}
+
+type fcmCloseErrorBody struct {
+	io.Reader
+	err error
+}
+
+func (body fcmCloseErrorBody) Close() error { return body.err }
 
 func newTestFCMAdapter(t *testing.T, endpoint string, key *rsa.PrivateKey) *FCMAdapter {
 	t.Helper()

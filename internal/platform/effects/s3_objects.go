@@ -12,6 +12,7 @@ import (
 	"github.com/aws/smithy-go"
 )
 
+// S3ObjectClient is the public type used by this package.
 type S3ObjectClient interface {
 	PutObject(context.Context, *s3.PutObjectInput, ...func(*s3.Options)) (*s3.PutObjectOutput, error)
 	HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error)
@@ -19,20 +20,24 @@ type S3ObjectClient interface {
 	DeleteObject(context.Context, *s3.DeleteObjectInput, ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
 }
 
+// ObjectMetadata is the public type used by this package.
 type ObjectMetadata struct {
 	ContentType string
 	SizeBytes   int64
 }
 
+// S3ObjectStorage is the public type used by this package.
 type S3ObjectStorage struct {
 	client S3ObjectClient
 	bucket string
 }
 
+// NewS3ObjectStorage constructs a new S3ObjectStorage.
 func NewS3ObjectStorage(client S3ObjectClient, bucket string) *S3ObjectStorage {
 	return &S3ObjectStorage{client: client, bucket: bucket}
 }
 
+// Head performs the corresponding operation for this package.
 func (storage *S3ObjectStorage) Head(ctx context.Context, key string) (ObjectMetadata, bool, error) {
 	output, err := storage.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key)})
 	if isMissingObject(err) {
@@ -74,6 +79,7 @@ func (storage *S3ObjectStorage) Download(ctx context.Context, key string) ([]byt
 	return content, aws.ToString(output.ContentType), aws.ToInt64(output.ContentLength), true, nil
 }
 
+// Signature performs the corresponding operation for this package.
 func (storage *S3ObjectStorage) Signature(ctx context.Context, key string) ([]byte, error) {
 	output, err := storage.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(storage.bucket), Key: aws.String(key), Range: aws.String("bytes=0-11"),
@@ -94,6 +100,7 @@ func (storage *S3ObjectStorage) Signature(ctx context.Context, key string) ([]by
 	return data, nil
 }
 
+// Delete performs the corresponding operation for this package.
 func (storage *S3ObjectStorage) Delete(ctx context.Context, key string) error {
 	if _, err := storage.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key)}); err != nil {
 		return fmt.Errorf("delete S3 object: %w", err)

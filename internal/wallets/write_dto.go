@@ -6,6 +6,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 )
 
+// WalletCreateInput is the public type used by this package.
 type WalletCreateInput struct {
 	Name         string
 	Description  *string
@@ -13,11 +14,13 @@ type WalletCreateInput struct {
 	InitialValue money.Decimal
 }
 
+// WalletUpdateInput is the public type used by this package.
 type WalletUpdateInput struct {
 	Name        string
 	Description string
 }
 
+// Invitation is the public type used by this package.
 type Invitation struct {
 	ID                  string  `json:"id"`
 	WalletID            string  `json:"walletId"`
@@ -35,6 +38,8 @@ type Invitation struct {
 	Token               string  `json:"-"`
 	Language            string  `json:"-"`
 }
+
+// Collaborator is the public type used by this package.
 type Collaborator struct {
 	ID         string  `json:"id"`
 	Name       string  `json:"name"`
@@ -43,6 +48,7 @@ type Collaborator struct {
 	Status     string  `json:"status"`
 }
 
+// WalletWriteRepository is the public type used by this package.
 type WalletWriteRepository interface {
 	ResolveActiveUser(context.Context, string) (string, error)
 	Create(context.Context, string, WalletCreateInput) (Wallet, error)
@@ -60,6 +66,7 @@ type WalletWriteRepository interface {
 	CancelInvitation(context.Context, string, string) error
 }
 
+// WalletWriteService is the public type used by this package.
 type WalletWriteService interface {
 	ResolveUser(context.Context, string) (string, error)
 	Create(context.Context, string, WalletCreateInput) (Wallet, error)

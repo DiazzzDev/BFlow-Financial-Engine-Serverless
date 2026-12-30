@@ -2,12 +2,14 @@ package files
 
 import "time"
 
+// UploadInput describes the requested presigned upload.
 type UploadInput struct {
 	OriginalFilename string `json:"originalFilename"`
 	ContentType      string `json:"contentType"`
 	SizeBytes        int64  `json:"sizeBytes"`
 }
 
+// UploadResponse contains the upload URL and its object metadata.
 type UploadResponse struct {
 	FileID          string            `json:"fileId"`
 	UploadURL       string            `json:"uploadUrl"`
@@ -26,6 +28,7 @@ type DownloadResponse struct {
 	ExpiresAt        time.Time `json:"expiresAt"`
 }
 
+// File is the persisted metadata for a stored object.
 type File struct {
 	ID               string
 	UserID           string
@@ -37,6 +40,7 @@ type File struct {
 	CreatedAt        time.Time
 }
 
+// Response is the public representation of a stored file.
 type Response struct {
 	ID               string    `json:"id"`
 	ObjectKey        string    `json:"objectKey"`

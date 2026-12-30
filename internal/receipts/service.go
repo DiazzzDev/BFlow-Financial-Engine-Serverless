@@ -16,6 +16,7 @@ import (
 
 var receiptAmountPattern = regexp.MustCompile(`^[+-]?[0-9]{1,13}(?:\.[0-9]{1,2})?$`)
 
+// Service is the public type used by this package.
 type Service struct {
 	repository Repository
 	publisher  RequestPublisher
@@ -29,6 +30,7 @@ func NewService(repository Repository, publisher RequestPublisher, storage Objec
 	return &Service{repository: repository, publisher: publisher, storage: storage, creator: creator, uploader: uploader}
 }
 
+// ResolveUser performs the corresponding operation for this package.
 func (service *Service) ResolveUser(ctx context.Context, subject string) (string, error) {
 	userID, err := service.repository.ResolveActiveUser(ctx, subject)
 	if err != nil {
@@ -37,6 +39,7 @@ func (service *Service) ResolveUser(ctx context.Context, subject string) (string
 	return userID, nil
 }
 
+// Register performs the corresponding operation for this package.
 func (service *Service) Register(ctx context.Context, userID string, input RegisterInput) (Response, error) {
 	if !validUUID(input.FileID) || input.WalletID != "" && !validUUID(input.WalletID) {
 		return Response{}, httpx.NewAPIError(400, "BAD_REQUEST", "File and wallet identifiers must be UUIDs.", nil)
@@ -70,6 +73,7 @@ func (service *Service) UploadDirect(ctx context.Context, userID string, input D
 	return receipt, nil
 }
 
+// Get performs the corresponding operation for this package.
 func (service *Service) Get(ctx context.Context, userID, receiptID string) (Response, error) {
 	receipt, err := service.repository.Get(ctx, userID, receiptID)
 	if err != nil {
@@ -78,6 +82,7 @@ func (service *Service) Get(ctx context.Context, userID, receiptID string) (Resp
 	return response(receipt), nil
 }
 
+// Confirm performs the corresponding operation for this package.
 func (service *Service) Confirm(ctx context.Context, userID, receiptID string, input ConfirmInput) (Response, error) {
 	if err := validateConfirmation(input); err != nil {
 		return Response{}, err
@@ -98,6 +103,7 @@ func (service *Service) Confirm(ctx context.Context, userID, receiptID string, i
 	return response(updated), nil
 }
 
+// Discard performs the corresponding operation for this package.
 func (service *Service) Discard(ctx context.Context, userID, receiptID string) error {
 	if !validUUID(receiptID) {
 		return httpx.NewAPIError(400, "BAD_REQUEST", "Receipt id must be a UUID.", nil)
@@ -107,6 +113,7 @@ func (service *Service) Discard(ctx context.Context, userID, receiptID string) e
 	})
 }
 
+// RecordAudit performs the corresponding operation for this package.
 func (service *Service) RecordAudit(ctx context.Context, userID, method, path string, status int) error {
 	return service.repository.RecordAudit(ctx, userID, method, path, status)
 }

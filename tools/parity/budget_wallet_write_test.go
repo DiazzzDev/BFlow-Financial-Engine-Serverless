@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//nolint:funlen // The complete create/read/update/delete parity flow shares fixture state and assertions.
 func TestWriteParityBudgetCRUD(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {
@@ -81,6 +82,7 @@ func TestWriteParityBudgetCRUD(t *testing.T) {
 	t.Log("write parity cases: declared=3 executed=3 passed=3")
 }
 
+//nolint:funlen,gocyclo // The wallet CRUD flow compares sequential mutations against shared state in both databases.
 func TestWriteParityWalletCRUD(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {

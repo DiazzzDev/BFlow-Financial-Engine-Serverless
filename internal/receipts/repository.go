@@ -24,6 +24,7 @@ type postgresRepository struct {
 	beginner pg.Beginner
 }
 
+// NewRepository constructs a new Repository.
 func NewRepository(database receiptDatabase, beginner pg.Beginner) Repository {
 	return &postgresRepository{database: database, beginner: beginner}
 }

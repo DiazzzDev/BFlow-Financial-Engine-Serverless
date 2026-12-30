@@ -37,6 +37,7 @@ type postgresRepository struct {
 	database notificationDatabase
 }
 
+// NewRepository constructs a new Repository.
 func NewRepository(database notificationDatabase) Repository {
 	return &postgresRepository{database: database}
 }

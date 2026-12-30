@@ -8,6 +8,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
+// Envelope is the standard JSON response shape used by HTTP handlers.
 type Envelope struct {
 	Success   bool      `json:"success"`
 	Message   string    `json:"message"`
@@ -18,14 +19,17 @@ type Envelope struct {
 	Errors    any       `json:"errors,omitempty"`
 }
 
+// Success constructs a successful response envelope.
 func Success(message string, data any, path string) Envelope {
 	return Envelope{Success: true, Message: message, Data: data, Timestamp: time.Now().UTC(), Path: path}
 }
 
+// Failure constructs a failed response envelope.
 func Failure(message, path, code string) Envelope {
 	return Envelope{Success: false, Message: message, Timestamp: time.Now().UTC(), Path: path, Code: code}
 }
 
+// JSON serializes a value into an API Gateway response.
 func JSON(status int, value any) (events.APIGatewayV2HTTPResponse, error) {
 	body, err := Marshal(value)
 	if err != nil {
@@ -38,6 +42,7 @@ func JSON(status int, value any) (events.APIGatewayV2HTTPResponse, error) {
 	}, nil
 }
 
+// Marshal encodes a value with the shared JSON compatibility rules.
 func Marshal(value any) ([]byte, error) {
 	return json.Marshal(value)
 }

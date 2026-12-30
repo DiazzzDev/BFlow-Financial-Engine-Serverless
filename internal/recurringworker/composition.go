@@ -15,8 +15,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// EventHandler is the public type used by this package.
 type EventHandler func(context.Context, events.CloudWatchEvent) error
 
+// NewHandler constructs a new Handler.
 func NewHandler(ctx context.Context, pool *pgxpool.Pool, config aws.Config, emailSettings effects.EmailSettings) (EventHandler, error) {
 	limits, err := recurring.ExecutionLimitsFromEnvironment()
 	if err != nil {

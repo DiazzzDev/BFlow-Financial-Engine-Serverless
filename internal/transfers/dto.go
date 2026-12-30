@@ -2,6 +2,7 @@ package transfers
 
 import "github.com/diazzzdev/bflow-serverless/internal/platform/money"
 
+// TransferInput is the public type used by this package.
 type TransferInput struct {
 	FromWalletID string
 	ToWalletID   string
@@ -10,6 +11,7 @@ type TransferInput struct {
 	Language     string
 }
 
+// TransferResponse is the public type used by this package.
 type TransferResponse struct {
 	ID             string        `json:"id"`
 	FromWalletID   string        `json:"fromWalletId"`

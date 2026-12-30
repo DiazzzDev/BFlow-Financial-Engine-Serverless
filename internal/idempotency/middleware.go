@@ -15,10 +15,13 @@ import (
 )
 
 var (
+	// ErrKeyRequired indicates that a write request omitted its idempotency key.
 	ErrKeyRequired = errors.New("Idempotency-Key header is required")
-	ErrConflict    = errors.New("Idempotency-Key already used with a different request body")
+	// ErrConflict indicates that a key was reused with a different request body.
+	ErrConflict = errors.New("Idempotency-Key already used with a different request body")
 )
 
+// Request is the canonical input used to scope and persist an idempotent write.
 type Request struct {
 	Key      string
 	UserID   string
@@ -26,30 +29,36 @@ type Request struct {
 	Body     []byte
 }
 
+// Result is the original HTTP result saved for replay.
 type Result struct {
 	StatusCode int
 	Body       []byte
 	Replayed   bool
 }
 
+// Transaction exposes the database operations needed by a business write.
 type Transaction interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+// Operation performs one business write inside the idempotency transaction.
 type Operation func(context.Context, Transaction) (Result, error)
 
+// Middleware persists request keys and responses around business writes.
 type Middleware struct {
 	Pool *pgxpool.Pool
 	TTL  time.Duration
 }
 
+// RequestHash returns the SHA-256 digest of the raw request body.
 func RequestHash(body []byte) string {
 	hash := sha256.Sum256(body)
 	return hex.EncodeToString(hash[:])
 }
 
+// Execute replays a matching request or commits the operation and its response atomically.
 func (m Middleware) Execute(ctx context.Context, request Request, operation Operation) (Result, error) {
 	if err := validate(request, operation); err != nil {
 		return Result{}, err

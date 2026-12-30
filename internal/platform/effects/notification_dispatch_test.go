@@ -20,6 +20,7 @@ func TestBatchDeduplicatesPersistedNotifications(t *testing.T) {
 	}
 }
 
+//nolint:gocyclo // The integration-style test checks dispatch, template, retry, and FCM outcomes together.
 func TestNotificationDispatcherUsesMonolithBudgetTemplateAndFCMContract(t *testing.T) {
 	store := &fakeNotificationStore{recipient: Recipient{Email: "member@example.test", Name: "Member & One", Language: "EN"}, tokens: []DeviceToken{{ID: "device-1", Token: "dead"}, {ID: "device-2", Token: "live"}}}
 	email, push := &fakeEmailSender{}, &fakePushSender{unregistered: "dead"}

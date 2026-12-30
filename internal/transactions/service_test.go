@@ -39,6 +39,7 @@ func TestServiceListDelegatesRequest(t *testing.T) {
 	}
 }
 
+//nolint:gocognit // Keep the authorization failure matrix and repository non-call assertion together.
 func TestServiceAuthorizationStopsBeforeRepository(t *testing.T) {
 	tests := []struct {
 		name          string

@@ -8,8 +8,10 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// InstantTime stores a timestamp serialized in UTC with stable fractional precision.
 type InstantTime time.Time
 
+// MarshalJSON writes the timestamp as a UTC RFC3339-compatible JSON string.
 func (value InstantTime) MarshalJSON() ([]byte, error) {
 	instant := time.Time(value).UTC()
 	nanoseconds := instant.Nanosecond()
@@ -26,6 +28,7 @@ func (value InstantTime) MarshalJSON() ([]byte, error) {
 	return json.Marshal(instant.Format(layout))
 }
 
+// Scan accepts PostgreSQL timestamps supplied as time values or RFC3339 text.
 func (value *InstantTime) Scan(source any) error {
 	switch typed := source.(type) {
 	case time.Time:

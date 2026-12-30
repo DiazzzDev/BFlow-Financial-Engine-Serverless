@@ -13,15 +13,18 @@ type sesClient interface {
 	SendEmail(context.Context, *sesv2.SendEmailInput, ...func(*sesv2.Options)) (*sesv2.SendEmailOutput, error)
 }
 
+// SESAdapter is the public type used by this package.
 type SESAdapter struct {
 	client sesClient
 	from   string
 }
 
+// NewSESAdapter constructs a new SESAdapter.
 func NewSESAdapter(client sesClient, from string) *SESAdapter {
 	return &SESAdapter{client: client, from: from}
 }
 
+// Send performs the corresponding operation for this package.
 func (adapter *SESAdapter) Send(ctx context.Context, email Email) error {
 	input := &sesv2.SendEmailInput{
 		FromEmailAddress: aws.String(adapter.from),

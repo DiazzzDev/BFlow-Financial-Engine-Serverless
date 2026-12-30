@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//nolint:funlen,gocognit,gocyclo // Both quick-write variants share fixture setup and persisted-row assertions.
 func TestQuickIncomeAndExpenseParity(t *testing.T) {
 	config, ready := writeParityConfigFromEnv(t)
 	if !ready {
@@ -196,6 +197,7 @@ func writeDirectResponseID(t *testing.T, body []byte) string {
 	return response.ID
 }
 
+//nolint:gocyclo // The assertion compares nullable fields from two independently persisted rows.
 func assertQuickTransactionRows(t *testing.T, ctx context.Context, mono *pgxpool.Pool, monoID string, goDB *pgxpool.Pool, goID, title, amount, source, confidence string) {
 	t.Helper()
 	read := func(pool *pgxpool.Pool, id, table string) []string {

@@ -19,11 +19,13 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
 )
 
+// WriteHandler is the public type used by this package.
 type WriteHandler struct {
 	service    WalletWriteService
 	dispatcher apigw.Dispatcher
 }
 
+// NewWriteHandler constructs a new WriteHandler.
 func NewWriteHandler(service WalletWriteService, logger *slog.Logger) *WriteHandler {
 	if logger == nil {
 		logger = slog.Default()
@@ -33,6 +35,7 @@ func NewWriteHandler(service WalletWriteService, logger *slog.Logger) *WriteHand
 	return handler
 }
 
+// Handle handles a request using this package.
 func (handler *WriteHandler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	return handler.dispatcher.Handle(ctx, event)
 }
@@ -284,7 +287,7 @@ func validWalletDescription(value string) bool {
 		return false
 	}
 	for _, char := range strings.TrimSpace(value) {
-		if !(unicode.IsLetter(char) || unicode.IsDigit(char) || strings.ContainsRune(" .,'-()", char)) {
+		if !unicode.IsLetter(char) && !unicode.IsDigit(char) && !strings.ContainsRune(" .,'-()", char) {
 			return false
 		}
 	}

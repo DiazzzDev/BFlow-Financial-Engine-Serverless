@@ -2,17 +2,24 @@ package idempotency
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
-func execute(ctx context.Context, store executionStore, request Request, operation Operation, ttl time.Duration) (Result, error) {
+func execute(ctx context.Context, store executionStore, request Request, operation Operation, ttl time.Duration) (result Result, returnErr error) {
 	hash := RequestHash(request.Body)
 	tx, err := store.Begin(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("begin idempotency transaction: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() {
+		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
+			returnErr = errors.Join(returnErr, fmt.Errorf("rollback idempotency transaction: %w", rollbackErr))
+		}
+	}()
 	if err := tx.Lock(ctx, request); err != nil {
 		return Result{}, err
 	}
@@ -30,7 +37,7 @@ func execute(ctx context.Context, store executionStore, request Request, operati
 		return result, nil
 	}
 
-	result, err := operation(ctx, tx.PGTx())
+	result, err = operation(ctx, tx.PGTx())
 	if err != nil {
 		return Result{}, err
 	}

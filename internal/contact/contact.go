@@ -17,6 +17,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
+// Message is the validated contact form content sent by the user.
 type Message struct {
 	Name    string `json:"name"`
 	Email   string `json:"email"`
@@ -24,15 +25,18 @@ type Message struct {
 	Message string `json:"message"`
 }
 
+// Sender delivers a validated contact message.
 type Sender interface {
 	SendContact(context.Context, string, string, string, string) error
 }
 
+// Handler validates and dispatches public contact requests.
 type Handler struct {
 	sender     Sender
 	dispatcher apigw.Dispatcher
 }
 
+// NewHandler constructs the contact request handler.
 func NewHandler(sender Sender, logger *slog.Logger) *Handler {
 	handler := &Handler{sender: sender}
 	handler.dispatcher = apigw.Dispatcher{Domain: "contact", Logger: logger, Routes: map[string]apigw.Route{
@@ -41,6 +45,7 @@ func NewHandler(sender Sender, logger *slog.Logger) *Handler {
 	return handler
 }
 
+// Handle validates and sends a contact request.
 func (handler *Handler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	return handler.dispatcher.Handle(ctx, event)
 }

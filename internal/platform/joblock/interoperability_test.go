@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//nolint:gocognit,gocyclo // The test asserts both runtimes against one real ShedLock row and cleanup path.
 func TestShedLockInteroperability(t *testing.T) {
 	databaseURL := os.Getenv("JOBLOCK_TEST_DATABASE_URL")
 	probeURL := strings.TrimRight(os.Getenv("SHEDLOCK_PROBE_URL"), "/")
@@ -38,7 +39,11 @@ func TestShedLockInteroperability(t *testing.T) {
 			if _, err := pool.Exec(ctx, "UPDATE shedlock SET lock_until=timezone('utc', CURRENT_TIMESTAMP) WHERE name=$1", name); err != nil {
 				t.Fatalf("expire previous isolated lock row: %v", err)
 			}
-			defer pool.Exec(context.Background(), "UPDATE shedlock SET lock_until=timezone('utc', CURRENT_TIMESTAMP) WHERE name=$1", name)
+			defer func() {
+				if _, err := pool.Exec(context.Background(), "UPDATE shedlock SET lock_until=timezone('utc', CURRENT_TIMESTAMP) WHERE name=$1", name); err != nil {
+					t.Errorf("expire isolated lock after interoperability case: %v", err)
+				}
+			}()
 
 			t.Run("Go owner blocks ShedLock provider", func(t *testing.T) {
 				owner := "go-test:" + name + ":" + fmt.Sprint(time.Now().UnixNano())
@@ -46,7 +51,11 @@ func TestShedLockInteroperability(t *testing.T) {
 				if err != nil || !acquired {
 					t.Fatalf("Go TryAcquire() = %v, %v; want true, nil", acquired, err)
 				}
-				defer store.Release(context.Background(), name, owner)
+				defer func() {
+					if err := store.Release(context.Background(), name, owner); err != nil {
+						t.Errorf("release Go-owned test lock: %v", err)
+					}
+				}()
 				if status := requestJob(t, client, probeURL, name); status != http.StatusNoContent {
 					t.Fatalf("ShedLock task executor status = %d, want %d (task skipped)", status, http.StatusNoContent)
 				}
@@ -73,7 +82,9 @@ func waitForProbe(t *testing.T, ctx context.Context, client *http.Client, probeU
 		if err == nil {
 			response, requestErr := client.Do(request)
 			if requestErr == nil {
-				response.Body.Close()
+				if err := response.Body.Close(); err != nil {
+					t.Errorf("close ShedLock health response: %v", err)
+				}
 				if response.StatusCode == http.StatusOK {
 					return
 				}
@@ -107,6 +118,8 @@ func requestURL(t *testing.T, client *http.Client, method, url string) int {
 	if err != nil {
 		t.Fatalf("ShedLock probe %s %s: %v", method, url, err)
 	}
-	response.Body.Close()
+	if err := response.Body.Close(); err != nil {
+		t.Errorf("close ShedLock response: %v", err)
+	}
 	return response.StatusCode
 }

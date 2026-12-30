@@ -14,12 +14,15 @@ type database interface {
 	Begin(context.Context) (pgx.Tx, error)
 }
 
+// PostgresRepository is the public type used by this package.
 type PostgresRepository struct{ db database }
 
+// NewPostgresRepository constructs a new PostgresRepository.
 func NewPostgresRepository(db database) *PostgresRepository {
 	return &PostgresRepository{db: db}
 }
 
+// Sync performs the corresponding operation for this package.
 func (repository *PostgresRepository) Sync(ctx context.Context, identity Identity) (string, bool, error) {
 	var userID string
 	var isNew bool

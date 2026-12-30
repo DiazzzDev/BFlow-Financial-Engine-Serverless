@@ -18,6 +18,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
+// WriteHandler is the public type used by this package.
 type WriteHandler struct {
 	service   WriteService
 	csvImport *CSVImportService
@@ -27,10 +28,12 @@ type WriteHandler struct {
 	notifier  effects.Notifier
 }
 
+// NewWriteHandler constructs a new WriteHandler.
 func NewWriteHandler(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger) *WriteHandler {
 	return NewWriteHandlerWithNotifier(service, middleware, kind, logger, nil)
 }
 
+// NewWriteHandlerWithNotifier constructs a new WriteHandlerWithNotifier.
 func NewWriteHandlerWithNotifier(service WriteService, middleware idempotency.Middleware, kind string, logger *slog.Logger, notifier effects.Notifier) *WriteHandler {
 	return NewWriteHandlerWithCSVImport(WriteHandlerConfig{Service: service, Middleware: middleware, Kind: kind, Logger: logger, Notifier: notifier})
 }
@@ -55,6 +58,7 @@ func NewWriteHandlerWithCSVImport(config WriteHandlerConfig) *WriteHandler {
 	return handler
 }
 
+// Handle handles a request using this package.
 func (handler *WriteHandler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	ctx = effects.WithBeforeCommitNotifier(ctx, handler.notifier)
 	ctx, _ = effects.WithBatch(ctx)

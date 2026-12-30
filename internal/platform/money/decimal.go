@@ -8,8 +8,10 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// Decimal stores an exact base-10 amount in its JSON and database form.
 type Decimal string
 
+// MarshalJSON encodes a decimal as a JSON number without floating-point conversion.
 func (value Decimal) MarshalJSON() ([]byte, error) {
 	if value == "" {
 		return []byte("0"), nil
@@ -20,6 +22,7 @@ func (value Decimal) MarshalJSON() ([]byte, error) {
 	return []byte(value), nil
 }
 
+// Scan reads a database decimal value into the receiver.
 func (value *Decimal) Scan(source any) error {
 	var text string
 	switch typed := source.(type) {

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Open creates and verifies a PostgreSQL connection pool.
 func Open(ctx context.Context, connectionString string) (*pgxpool.Pool, error) {
 	if connectionString == "" {
 		return nil, fmt.Errorf("database connection string is required")

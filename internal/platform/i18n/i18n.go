@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// Language performs the corresponding operation for this package.
+//
+//nolint:gocognit,gocyclo // Ordered language negotiation preserves the monolith's header precedence.
 func Language(headers map[string]string) string {
 	for key, value := range headers {
 		if strings.EqualFold(key, "Accept-Language") {
@@ -43,6 +46,7 @@ func Language(headers map[string]string) string {
 	return "es"
 }
 
+// Message returns the localized text for a message key and language.
 func Message(key, language string) (string, error) {
 	if byLanguage, ok := messages[key]; ok {
 		if message, ok := byLanguage[language]; ok {

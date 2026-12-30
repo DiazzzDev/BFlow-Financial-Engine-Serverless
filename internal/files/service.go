@@ -19,6 +19,7 @@ const maxUploadBytes = int64(10 << 20)
 
 var allowedTypes = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".pdf": "application/pdf"}
 
+// Service coordinates file metadata, object storage, and upload moderation.
 type Service struct {
 	repository Repository
 	presigner  Presigner
@@ -28,10 +29,12 @@ type Service struct {
 	clock      func() time.Time
 }
 
+// NewService constructs the file service with its storage adapters.
 func NewService(repository Repository, presigner Presigner, storage ObjectStore, moderator Moderator, urlTTL time.Duration) *Service {
 	return &Service{repository: repository, presigner: presigner, storage: storage, moderator: moderator, urlTTL: urlTTL, clock: time.Now}
 }
 
+// ResolveUser maps an authenticated subject to the local file owner.
 func (service *Service) ResolveUser(ctx context.Context, subject string) (string, error) {
 	userID, err := service.repository.ResolveActiveUser(ctx, subject)
 	if err != nil {
@@ -40,6 +43,7 @@ func (service *Service) ResolveUser(ctx context.Context, subject string) (string
 	return userID, nil
 }
 
+// Presign validates an upload request and creates its signed upload URL.
 func (service *Service) Presign(ctx context.Context, userID string, input UploadInput) (UploadResponse, error) {
 	return service.presign(ctx, userID, input, func(ctx context.Context, file File) error {
 		return service.repository.CreatePending(ctx, file)
@@ -229,6 +233,7 @@ func hasUnsafeFilename(filename string) bool {
 	return false
 }
 
+//nolint:gocyclo // Signature sniffing checks the supported file formats without decoding file contents.
 func signatureType(signature []byte) string {
 	if len(signature) >= 8 && signature[0] == 0x89 && string(signature[1:4]) == "PNG" && signature[4] == 0x0d && signature[5] == 0x0a && signature[6] == 0x1a && signature[7] == 0x0a {
 		return "image/png"

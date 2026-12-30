@@ -6,6 +6,7 @@ import (
 	"os"
 )
 
+// New returns the JSON logger configured by LOG_LEVEL.
 func New() *slog.Logger {
 	return slog.New(slog.NewJSONHandler(output(), &slog.HandlerOptions{Level: level()}))
 }

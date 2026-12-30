@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider/types"
 )
 
+// ErrLocalPasswordNotAllowed identifies an error condition reported by this package.
 var ErrLocalPasswordNotAllowed = errors.New("local password is allowed only for external provider users")
 
 type cognitoClient interface {
@@ -18,15 +19,18 @@ type cognitoClient interface {
 	AdminSetUserPassword(context.Context, *cognitoidentityprovider.AdminSetUserPasswordInput, ...func(*cognitoidentityprovider.Options)) (*cognitoidentityprovider.AdminSetUserPasswordOutput, error)
 }
 
+// CognitoAdapter is the public type used by this package.
 type CognitoAdapter struct {
 	client cognitoClient
 	poolID string
 }
 
+// NewCognitoAdapter constructs a new CognitoAdapter.
 func NewCognitoAdapter(client cognitoClient, poolID string) *CognitoAdapter {
 	return &CognitoAdapter{client: client, poolID: poolID}
 }
 
+// DeleteUser performs the corresponding operation for this package.
 func (adapter *CognitoAdapter) DeleteUser(ctx context.Context, subject string) error {
 	if subject == "" {
 		return nil
@@ -44,6 +48,7 @@ func (adapter *CognitoAdapter) DeleteUser(ctx context.Context, subject string) e
 	return nil
 }
 
+// SetPermanentPassword performs the corresponding operation for this package.
 func (adapter *CognitoAdapter) SetPermanentPassword(ctx context.Context, subject, password string) error {
 	user, err := adapter.client.AdminGetUser(ctx, &cognitoidentityprovider.AdminGetUserInput{
 		UserPoolId: aws.String(adapter.poolID), Username: aws.String(subject),

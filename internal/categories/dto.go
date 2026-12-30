@@ -1,5 +1,6 @@
 package categories
 
+// Category is the public type used by this package.
 type Category struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
@@ -8,6 +9,7 @@ type Category struct {
 	Color *string `json:"color"`
 }
 
+// CreateCategory is the public type used by this package.
 type CreateCategory struct {
 	Name  string
 	Type  *string

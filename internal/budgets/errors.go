@@ -10,6 +10,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/httpx"
 )
 
+// ErrBudgetNotFound identifies an error condition reported by this package.
 var ErrBudgetNotFound = errors.New("budget not found")
 
 type repositoryError struct {

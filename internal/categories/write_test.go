@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
+//nolint:gocognit,gocyclo // This characterization keeps the monolith request/result matrix in one test.
 func TestCreateCategoryCharacterization(t *testing.T) {
 	type testCase struct {
 		name       string

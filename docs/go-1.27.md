@@ -20,11 +20,13 @@ not publish a `1-1.27-bookworm` tag; `1.27-bookworm` was checked with
   values stay stable. Tests cover those bytes, exact keys, strict decoding, and
   concurrent use. This intentionally stops accepting case-mismatched input
   keys that v1 treated as matches.
-- The generic `Codec.Marshal[T]` and `Codec.Decode[T]` methods keep typed JSON
-  transformations on the shared codec. Go 1.27 also permits promoted field
-  selectors in struct literals; the codebase has no production model with an
-  embedded struct whose initialization can be flattened without changing its
-  shape, so the migration avoids adding artificial embedding to API models.
+- Generic `Codec.Marshal[T]`, `Codec.Unmarshal[T]`, `Codec.Decode[T]`, and
+  package `Marshal[T]` keep JSON transformations typed at the shared boundary.
+  No duplicate generic helpers were replaced, so no source-line saving is
+  claimed. Go 1.27 permits promoted field selectors in struct literals, but no
+  production model has an embedded struct that can be initialized this way
+  without changing its shape. No embedded-field initializer was changed; zero
+  lines are claimed as saved from that feature.
 - Lambda archives build with `GOOS=linux GOARCH=arm64 CGO_ENABLED=0`,
   `-tags lambda.norpc`, `-trimpath`, and `-ldflags='-s -w'`. CI checks each ZIP's
   ELF machine field for AArch64 before upload/deploy.
@@ -52,16 +54,20 @@ repository does not record a `go fix` run.
 
 The old 75, 67, and 65 line reports referred to functions in
 `wallet_invitation_email.go`, `authn/jwt.go`, and `apigw/dispatcher.go`.
-`golangci.yml` configures `funlen` at 60 lines, but the workflow asks the
-golangci action to report only new issues. Those functions were part of the
-pre-existing baseline and therefore were hidden. The separate source size
+`golangci.yml` configures `funlen` at 60 lines, but the former workflow used
+`only-new-issues`, so baseline findings were hidden. The separate source size
 script warns above 250 lines and fails above 300; it does not enforce a 60
-line function limit. The selected functions have now been split into helpers,
-and `internal/archtest` tests their 60 line limit.
+line function limit. The selected functions were split into helpers without
+changing their behavior. The full lint now runs without the baseline filter,
+and `internal/archtest` enforces the 60-line function limit.
 
 Concurrency tests use `pprof.Lookup("goroutineleak")` after `runtime.GC` and a
 settling interval. The checks cover cross-wallet transfers, concurrent
 recurring worker invocations, the batched effects dispatcher, concurrent
-idempotency replay, and concurrent Polar webhook delivery. The profile finds
+idempotency replay, concurrent Polar webhook delivery, and account-deletion
+integration cases. `internal/archtest/stdlib_boundary_test.go` rejects direct
+imports of `encoding/json` or `encoding/json/v2` outside
+`internal/platform/jsonx`, and rejects third-party UUID packages in imports
+and `go.mod`. The profile finds
 goroutines that remain blocked after the test settles; it does not prove the
 absence of every possible leak.

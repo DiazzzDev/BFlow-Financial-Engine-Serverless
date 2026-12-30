@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+//nolint:gocognit // Removal and self-leave share transactional membership and ownership rules.
 func (repository *postgresWriteRepository) RemoveMember(ctx context.Context, userID, walletID, memberID string, leave bool) error {
 	return pg.WithTx(ctx, repository.beginner, func(tx pgx.Tx) error {
 		target := memberID

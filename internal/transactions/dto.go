@@ -6,6 +6,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// Transaction is the public type used by this package.
 type Transaction struct {
 	ID                    string            `json:"id"`
 	Type                  string            `json:"type"`
@@ -29,11 +30,13 @@ type Transaction struct {
 	Source                *string           `json:"source"`
 }
 
+// Page is the public type used by this package.
 type Page struct {
 	Items []Transaction
 	Total int64
 }
 
+// Filters is the public type used by this package.
 type Filters struct {
 	QueryPattern    *string
 	Type            *string
@@ -50,6 +53,7 @@ type Filters struct {
 	MaximumAmount   *string
 }
 
+// ListRequest is the public type used by this package.
 type ListRequest struct {
 	UserID   string
 	WalletID string

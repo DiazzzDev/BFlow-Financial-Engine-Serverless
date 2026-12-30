@@ -30,6 +30,7 @@ const currentPlanFeaturesSQL = `SELECT f.code,pf.enabled,pf."limit" FROM subscri
 	WHERE s.id=(SELECT s2.id FROM subscriptions s2 WHERE s2.user_id=$1::uuid
 	AND s2.status IN ('ACTIVE','PAST_DUE') ORDER BY (s2.status='ACTIVE') DESC,s2.created_at DESC LIMIT 1)`
 
+// SyncResponse performs the corresponding operation for this package.
 func (repository *PostgresRepository) SyncResponse(ctx context.Context, userID string, isNew bool) (any, error) {
 	user, err := repository.ProfileByID(ctx, userID)
 	if err != nil {
@@ -52,6 +53,7 @@ func (repository *PostgresRepository) SyncResponse(ctx context.Context, userID s
 		AccountPendingDeletion: user.Status == "PENDING_DELETION"}, nil
 }
 
+// ProfileByID performs the corresponding operation for this package.
 func (repository *PostgresRepository) ProfileByID(ctx context.Context, id string) (Profile, error) {
 	var result Profile
 	var name, pictureURL *string

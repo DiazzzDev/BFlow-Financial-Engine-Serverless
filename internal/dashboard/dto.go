@@ -7,6 +7,7 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/timex"
 )
 
+// Balance is the public type used by this package.
 type Balance struct {
 	Total                     money.Decimal `json:"total"`
 	PercentageChangeLastMonth *float64      `json:"percentageChangeLastMonth"`
@@ -14,6 +15,7 @@ type Balance struct {
 	MonthExpenses             money.Decimal `json:"monthExpenses"`
 }
 
+// Averages is the public type used by this package.
 type Averages struct {
 	AverageIncome                     money.Decimal `json:"averageIncome"`
 	IncomePercentageChangeLastMonth   float64       `json:"incomePercentageChangeLastMonth"`
@@ -21,6 +23,7 @@ type Averages struct {
 	ExpensesPercentageChangeLastMonth float64       `json:"expensesPercentageChangeLastMonth"`
 }
 
+// RecentActivity is the public type used by this package.
 type RecentActivity struct {
 	ID            string            `json:"id"`
 	Type          string            `json:"type"`
@@ -36,6 +39,7 @@ type RecentActivity struct {
 	CategoryColor *string           `json:"categoryColor"`
 }
 
+// BudgetHealth is the public type used by this package.
 type BudgetHealth struct {
 	ID           string            `json:"id"`
 	DisplayName  string            `json:"displayName"`
@@ -50,18 +54,21 @@ type BudgetHealth struct {
 	CategoryName *string           `json:"categoryName"`
 }
 
+// RecentFilter is the public type used by this package.
 type RecentFilter struct {
 	Type    string
 	Pattern string
 	Limit   int
 }
 
+// BalanceTotals is the public type used by this package.
 type BalanceTotals struct {
 	Total    money.Decimal
 	Income   money.Decimal
 	Expenses money.Decimal
 }
 
+// AverageTotals is the public type used by this package.
 type AverageTotals struct {
 	IncomeThisMonth    money.Decimal
 	IncomeLastMonth    money.Decimal
@@ -71,17 +78,20 @@ type AverageTotals struct {
 	ExpensesYearToDate money.Decimal
 }
 
+// MonthRange is the public type used by this package.
 type MonthRange struct {
 	Start time.Time
 	End   time.Time
 }
 
+// AverageRanges is the public type used by this package.
 type AverageRanges struct {
 	Current    MonthRange
 	Previous   MonthRange
 	YearToDate MonthRange
 }
 
+// BudgetRow is the public type used by this package.
 type BudgetRow struct {
 	ID                string
 	WalletID          *string

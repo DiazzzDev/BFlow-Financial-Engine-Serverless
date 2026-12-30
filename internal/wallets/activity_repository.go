@@ -60,6 +60,7 @@ type postgresActivityRepository struct {
 	database pg.Queryer
 }
 
+// NewActivityRepository constructs a new ActivityRepository.
 func NewActivityRepository(database pg.Queryer) ActivityRepository {
 	return &postgresActivityRepository{database: database}
 }

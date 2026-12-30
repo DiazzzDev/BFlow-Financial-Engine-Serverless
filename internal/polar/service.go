@@ -10,12 +10,14 @@ import (
 	json "github.com/diazzzdev/bflow-serverless/internal/platform/jsonx"
 )
 
+// Service verifies and applies provider webhook events.
 type Service struct {
 	repository Repository
 	logger     *slog.Logger
 	now        func() time.Time
 }
 
+// ContractError represents a provider event that violates the webhook contract.
 type ContractError struct {
 	StatusCode int
 	Code       string

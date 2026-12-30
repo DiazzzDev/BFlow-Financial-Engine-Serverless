@@ -14,10 +14,12 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/platform/i18n"
 )
 
+// Creator is the public type used by this package.
 type Creator interface {
 	Create(context.Context, idempotency.Transaction, Scheduled, time.Time) error
 }
 
+// Service is the public type used by this package.
 type Service struct {
 	repository    Repository
 	creator       Creator
@@ -28,8 +30,10 @@ type Service struct {
 }
 
 const (
+	// DefaultMaxPerInvocation records a package-level value.
 	DefaultMaxPerInvocation = 500
-	DefaultDeadlineMargin   = 10 * time.Second
+	// DefaultDeadlineMargin reserves time for Lambda to return before timeout.
+	DefaultDeadlineMargin = 10 * time.Second
 )
 
 // ExecutionLimits bounds each Lambda invocation and reserves time to stop
@@ -39,10 +43,12 @@ type ExecutionLimits struct {
 	DeadlineMargin   time.Duration
 }
 
+// DefaultExecutionLimits performs the corresponding operation for this package.
 func DefaultExecutionLimits() ExecutionLimits {
 	return ExecutionLimits{MaxPerInvocation: DefaultMaxPerInvocation, DeadlineMargin: DefaultDeadlineMargin}
 }
 
+// ExecutionLimitsFromEnvironment performs the corresponding operation for this package.
 func ExecutionLimitsFromEnvironment() (ExecutionLimits, error) {
 	limits := DefaultExecutionLimits()
 	if raw := strings.TrimSpace(os.Getenv("RECURRING_MAX_PER_INVOCATION")); raw != "" {
@@ -62,18 +68,22 @@ func ExecutionLimitsFromEnvironment() (ExecutionLimits, error) {
 	return limits, nil
 }
 
+// NewService constructs a new Service.
 func NewService(repository Repository, creator Creator, logger *slog.Logger) *Service {
 	return NewServiceWithNotifier(repository, creator, logger, nil)
 }
 
+// NewServiceWithNotifier constructs a new ServiceWithNotifier.
 func NewServiceWithNotifier(repository Repository, creator Creator, logger *slog.Logger, notifier effects.Notifier) *Service {
 	return NewServiceWithEffects(repository, creator, logger, notifier, nil)
 }
 
+// NewServiceWithEffects constructs a new ServiceWithEffects.
 func NewServiceWithEffects(repository Repository, creator Creator, logger *slog.Logger, notifier effects.Notifier, failureMailer effects.RecurringFailureMailer) *Service {
 	return NewServiceWithEffectsAndLimits(repository, creator, logger, notifier, failureMailer, DefaultExecutionLimits())
 }
 
+// NewServiceWithEffectsAndLimits constructs a new ServiceWithEffectsAndLimits.
 func NewServiceWithEffectsAndLimits(repository Repository, creator Creator, logger *slog.Logger, notifier effects.Notifier, failureMailer effects.RecurringFailureMailer, limits ExecutionLimits) *Service {
 	if logger == nil {
 		logger = slog.Default()
@@ -88,6 +98,7 @@ func NewServiceWithEffectsAndLimits(repository Repository, creator Creator, logg
 	return &Service{repository: repository, creator: creator, logger: logger, notifier: notifier, failureMailer: failureMailer, limits: limits}
 }
 
+// Run performs the corresponding operation for this package.
 func (service *Service) Run(ctx context.Context, today time.Time) error {
 	started := time.Now()
 	today = dateOnly(today)

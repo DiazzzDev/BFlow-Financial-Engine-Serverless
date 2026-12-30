@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// DefaultLockAtMostFor matches the monolith ShedLock maximum lock duration.
 const DefaultLockAtMostFor = time.Hour
 
 const acquireSQL = `
@@ -43,6 +44,7 @@ type Store struct {
 	database database
 }
 
+// New creates a ShedLock-compatible store backed by the shared database table.
 func New(database database) *Store {
 	return &Store{database: database}
 }
