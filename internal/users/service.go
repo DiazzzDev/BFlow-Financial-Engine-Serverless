@@ -22,15 +22,33 @@ var (
 	ErrUserNotFound           = errors.New("user not found")
 	ErrAccountNotActive       = errors.New("user account is not active")
 	ErrEmailTaken             = errors.New("email already exists")
+	ErrPictureNotFound        = errors.New("profile picture not found")
+	ErrDeletionNotPending     = errors.New("account deletion is not pending")
+	ErrAvatarInvalid          = errors.New("profile picture is invalid")
+	ErrAvatarTooLarge         = errors.New("profile picture exceeds the maximum size")
+	ErrAccountServicesMissing = errors.New("account lifecycle services are not configured")
 )
 
 type Service struct {
 	repository Repository
 	verifier   *authn.Verifier
+	accounts   AccountRepository
+	deps       Dependencies
 }
 
-func NewService(repository Repository, verifier *authn.Verifier) *Service {
-	return &Service{repository: repository, verifier: verifier}
+// NewService wires user persistence, token verification, and optional account adapters.
+func NewService(repository Repository, verifier *authn.Verifier, dependencies ...Dependencies) *Service {
+	service := &Service{repository: repository, verifier: verifier}
+	if accountRepository, ok := repository.(AccountRepository); ok {
+		service.accounts = accountRepository
+	}
+	if len(dependencies) > 0 {
+		service.deps = dependencies[0]
+	}
+	if service.deps.AvatarMaxBytes <= 0 {
+		service.deps.AvatarMaxBytes = 2 * 1024 * 1024
+	}
+	return service
 }
 
 func (service *Service) Sync(ctx context.Context, identity Identity, idToken string) (any, error) {

@@ -13,26 +13,33 @@ import (
 )
 
 type Handler struct {
-	service *Service
-	logger  *slog.Logger
-	locks   *joblock.Store
+	service                    *Service
+	logger                     *slog.Logger
+	locks                      *joblock.Store
+	accountHardDeletionEnabled bool
 }
 
 func NewHandler(service *Service, logger *slog.Logger, locks ...*joblock.Store) *Handler {
+	var lockStore *joblock.Store
+	if len(locks) > 0 {
+		lockStore = locks[0]
+	}
+	return NewHandlerWithConfig(service, logger, lockStore, false)
+}
+
+// NewHandlerWithConfig wires maintenance jobs and the account-deletion emergency switch.
+func NewHandlerWithConfig(service *Service, logger *slog.Logger, locks *joblock.Store, accountHardDeletionEnabled bool) *Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	handler := &Handler{service: service, logger: logger}
-	if len(locks) > 0 {
-		handler.locks = locks[0]
-	}
-	return handler
+	return &Handler{service: service, logger: logger, locks: locks, accountHardDeletionEnabled: accountHardDeletionEnabled}
 }
 
 // Handle dispatches a single EventBridge maintenance job under its shared lock.
 func (handler *Handler) Handle(ctx context.Context, event events.CloudWatchEvent) error {
 	var detail struct {
-		Job string `json:"job"`
+		Job    string `json:"job"`
+		DryRun *bool  `json:"dryRun"`
 	}
 	if err := json.Unmarshal(event.Detail, &detail); err != nil {
 		return fmt.Errorf("decode maintenance job event detail: %w", err)
@@ -44,6 +51,16 @@ func (handler *Handler) Handle(ctx context.Context, event events.CloudWatchEvent
 		return handler.withLock(ctx, "walletInvitationCleanup", handler.expireInvitations)
 	case "stored-file-cleanup":
 		return handler.withLock(ctx, "storedFileCleanup", handler.purgeStoredFiles)
+	case "account-hard-deletion":
+		return handler.withLock(ctx, "accountHardDeletion", func(ctx context.Context) error {
+			dryRun := detail.DryRun == nil || *detail.DryRun
+			if !handler.accountHardDeletionEnabled {
+				handler.logger.WarnContext(ctx, "account hard deletion disabled by emergency switch; running dry-run",
+					"job", "accountHardDeletion", "dry_run", true)
+				dryRun = true
+			}
+			return handler.hardDeleteDueAccounts(ctx, dryRun)
+		})
 	default:
 		return fmt.Errorf("unknown maintenance job %q", detail.Job)
 	}

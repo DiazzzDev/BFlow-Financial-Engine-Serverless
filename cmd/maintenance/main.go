@@ -8,6 +8,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/diazzzdev/bflow-serverless/internal/maintenance"
@@ -47,9 +48,18 @@ func run() error {
 	if bucket == "" {
 		return fmt.Errorf("RECEIPT_STORAGE_BUCKET is required for maintenance jobs")
 	}
+	userPoolID := os.Getenv("COGNITO_USER_POOL_ID")
+	if userPoolID == "" {
+		return fmt.Errorf("COGNITO_USER_POOL_ID is required for account hard deletion")
+	}
+	accountHardDeletionEnabled, err := accountHardDeletionEnabledFromEnv()
+	if err != nil {
+		return err
+	}
 	storage := effects.NewS3ObjectStorage(s3.NewFromConfig(awsConfig), bucket)
-	service := maintenance.NewService(maintenance.NewRepository(pool, pool), storage)
-	handler := maintenance.NewHandler(service, logging.New(), joblock.New(pool))
+	cognito := effects.NewCognitoAdapter(cognitoidentityprovider.NewFromConfig(awsConfig), userPoolID)
+	service := maintenance.NewServiceWithAccountDeletion(maintenance.NewRepository(pool, pool), storage, cognito)
+	handler := maintenance.NewHandlerWithConfig(service, logging.New(), joblock.New(pool), accountHardDeletionEnabled)
 	lambda.Start(handler.Handle)
 	return nil
 }

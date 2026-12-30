@@ -13,6 +13,7 @@ import (
 const purgeExpiredKeysSQL = `DELETE FROM idempotency_keys WHERE expires_at < $1`
 
 type database interface {
+	pg.Queryer
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }
 

@@ -78,6 +78,18 @@ variable "cognito_user_pool_id" {
   }
 }
 
+variable "enable_account_lifecycle_routes" {
+  description = "Expose the five Q26 account lifecycle routes only after the owner approves the stage cutover."
+  type        = bool
+  default     = false
+}
+
+variable "enable_account_hard_deletion" {
+  description = "Emergency gate for destructive account hard deletion; keep disabled until the owner approves stage."
+  type        = bool
+  default     = false
+}
+
 variable "cognito_web_client_id" {
   description = "Web Cognito app-client audience accepted by the API authorizer."
   type        = string

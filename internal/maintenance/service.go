@@ -8,8 +8,10 @@ import (
 )
 
 type Service struct {
-	repository    Repository
-	objectDeleter ObjectDeleter
+	repository                Repository
+	objectDeleter             ObjectDeleter
+	cognitoDeleter            CognitoAccountDeleter
+	accountDeletionRepository AccountDeletionRepository
 }
 
 // ObjectDeleter removes a single object from receipt storage.
@@ -23,6 +25,16 @@ func NewService(repository Repository, objectDeleters ...ObjectDeleter) *Service
 	if len(objectDeleters) > 0 {
 		service.objectDeleter = objectDeleters[0]
 	}
+	if repository, ok := repository.(AccountDeletionRepository); ok {
+		service.accountDeletionRepository = repository
+	}
+	return service
+}
+
+// NewServiceWithAccountDeletion adds the external services required by account deletion.
+func NewServiceWithAccountDeletion(repository Repository, objectDeleter ObjectDeleter, cognitoDeleter CognitoAccountDeleter) *Service {
+	service := NewService(repository, objectDeleter)
+	service.cognitoDeleter = cognitoDeleter
 	return service
 }
 

@@ -54,6 +54,26 @@ func (storage *S3ObjectStorage) Put(ctx context.Context, key string, content []b
 	return nil
 }
 
+// Download returns object bytes, metadata, and false when the key is absent.
+func (storage *S3ObjectStorage) Download(ctx context.Context, key string) ([]byte, string, int64, bool, error) {
+	output, err := storage.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(storage.bucket), Key: aws.String(key)})
+	if isMissingObject(err) {
+		return nil, "", 0, false, nil
+	}
+	if err != nil {
+		return nil, "", 0, false, fmt.Errorf("download S3 object: %w", err)
+	}
+	content, readErr := io.ReadAll(output.Body)
+	closeErr := output.Body.Close()
+	if readErr != nil {
+		return nil, "", 0, false, fmt.Errorf("read S3 object body: %w", readErr)
+	}
+	if closeErr != nil {
+		return nil, "", 0, false, fmt.Errorf("close S3 object body: %w", closeErr)
+	}
+	return content, aws.ToString(output.ContentType), aws.ToInt64(output.ContentLength), true, nil
+}
+
 func (storage *S3ObjectStorage) Signature(ctx context.Context, key string) ([]byte, error) {
 	output, err := storage.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(storage.bucket), Key: aws.String(key), Range: aws.String("bytes=0-11"),

@@ -64,6 +64,12 @@ resource "aws_iam_role_policy" "maintenance" {
           "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*",
           "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/tmp/*",
         ]
+      },
+      {
+        Sid      = "DeleteCognitoAccountAfterGracePeriod"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminDeleteUser"]
+        Resource = "arn:${data.aws_partition.current.partition}:cognito-idp:${var.aws_region}:${data.aws_caller_identity.current.account_id}:userpool/${var.cognito_user_pool_id}"
       }
     ]
   })
@@ -85,10 +91,12 @@ resource "aws_lambda_function" "maintenance" { # nosemgrep: terraform.aws.securi
   # Semgrep exception reviewed in docs/security-exceptions.md.
   environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
     variables = {
-      DATABASE_URL_PARAMETER_NAME = var.maintenance_database_url_parameter_name
-      DB_POOL_MAX_CONNS           = "1"
-      LOG_LEVEL                   = "INFO"
-      RECEIPT_STORAGE_BUCKET      = var.receipt_storage_bucket
+      DATABASE_URL_PARAMETER_NAME   = var.maintenance_database_url_parameter_name
+      DB_POOL_MAX_CONNS             = "1"
+      LOG_LEVEL                     = "INFO"
+      RECEIPT_STORAGE_BUCKET        = var.receipt_storage_bucket
+      COGNITO_USER_POOL_ID          = var.cognito_user_pool_id
+      ACCOUNT_HARD_DELETION_ENABLED = tostring(var.enable_account_hard_deletion)
     }
   }
 
@@ -182,6 +190,25 @@ resource "aws_scheduler_schedule" "stored_file_cleanup" {
     arn      = aws_lambda_function.maintenance.arn
     role_arn = aws_iam_role.scheduler_invoke.arn
     input    = jsonencode({ job = "stored-file-cleanup" })
+
+    retry_policy {
+      maximum_event_age_in_seconds = 3600
+      maximum_retry_attempts       = 2
+    }
+  }
+}
+
+resource "aws_scheduler_schedule" "account_hard_deletion" {
+  name                = "bflow-account-hard-deletion"
+  description         = "Permanently deletes accounts after the 30-day grace period; disabled until final cutover."
+  schedule_expression = "cron(0 3 * * ? *)"
+  state               = "DISABLED"
+  flexible_time_window { mode = "OFF" }
+
+  target {
+    arn      = aws_lambda_function.maintenance.arn
+    role_arn = aws_iam_role.scheduler_invoke.arn
+    input    = jsonencode({ job = "account-hard-deletion", dryRun = false })
 
     retry_policy {
       maximum_event_age_in_seconds = 3600

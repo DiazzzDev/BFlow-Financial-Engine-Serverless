@@ -371,6 +371,11 @@ locals {
     "DELETE /api/v1/receipts/{id}"                  = "receipts"
     "GET /api/v1/users/me"                          = "users"
     "PATCH /api/v1/users/me"                        = "users"
+    "GET /api/v1/users/{userId}/picture"            = "users"
+    "PATCH /api/v1/users/me/picture"                = "users"
+    "GET /api/v1/users/me/export"                   = "users"
+    "DELETE /api/v1/users/me"                       = "users"
+    "POST /api/v1/users/me/deletion/cancel"         = "users"
     "GET /api/v1/dashboard/balance"                 = "dashboard"
     "GET /api/v1/dashboard/averages"                = "dashboard"
     "GET /api/v1/dashboard/recent-activity"         = "dashboard"
@@ -395,14 +400,29 @@ locals {
     "POST /api/v1/notifications/devices"            = "notifications"
     "DELETE /api/v1/notifications/devices"          = "notifications"
   }
+  account_lifecycle_route_keys = toset([
+    "GET /api/v1/users/{userId}/picture",
+    "PATCH /api/v1/users/me/picture",
+    "GET /api/v1/users/me/export",
+    "DELETE /api/v1/users/me",
+    "POST /api/v1/users/me/deletion/cancel",
+  ])
+  enabled_read_routes = {
+    for route, domain in local.read_routes : route => domain
+    if var.enable_account_lifecycle_routes || !contains(local.account_lifecycle_route_keys, route)
+  }
   read_routes_v2 = {
-    for route, domain in local.read_routes : (
+    for route, domain in local.enabled_read_routes : (
       route == "GET /api/v1/tranfers" ? "GET /api/v2/transfers" :
       startswith(route, "GET /api/v1/tranfers/") ? replace(route, "/api/v1/tranfers", "/api/v2/transfers") :
       replace(route, "/api/v1/", "/api/v2/")
     ) => domain
   }
-  all_read_routes = merge(local.read_routes, local.read_routes_v2)
+  all_read_routes = merge(local.enabled_read_routes, local.read_routes_v2)
+  public_read_routes = var.enable_account_lifecycle_routes ? toset([
+    "GET /api/v1/users/{userId}/picture",
+    "GET /api/v2/users/{userId}/picture",
+  ]) : toset([])
   read_files_statements = [
     {
       Sid      = "ReceiptStorageObjectAccess"
@@ -437,10 +457,53 @@ locals {
       Resource = [var.ses_from_identity_arn]
     }
   ]
+  read_user_account_statements = [
+    {
+      Sid      = "ManageProfilePictures"
+      Effect   = "Allow"
+      Action   = ["s3:GetObject", "s3:PutObject"]
+      Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.receipt_storage_bucket}/users/*/avatar"
+    },
+    {
+      Sid      = "ModerateProfilePictures"
+      Effect   = "Allow"
+      Action   = ["rekognition:DetectModerationLabels"]
+      Resource = "*"
+    },
+    {
+      Sid      = "ReadAccountEmailSender"
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameter"]
+      Resource = "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ses_from_email_parameter_name}"
+    },
+    {
+      Sid      = "DecryptAccountEmailSender"
+      Effect   = "Allow"
+      Action   = ["kms:Decrypt"]
+      Resource = "*"
+      Condition = {
+        StringEquals               = { "kms:ViaService" = "ssm.${var.aws_region}.${data.aws_partition.current.dns_suffix}" }
+        "ForAnyValue:StringEquals" = { "kms:EncryptionContext:PARAMETER_ARN" = ["arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${var.ses_from_email_parameter_name}"] }
+      }
+    },
+    {
+      Sid      = "SendAccountLifecycleEmail"
+      Effect   = "Allow"
+      Action   = ["ses:SendEmail"]
+      Resource = [var.ses_from_identity_arn]
+    }
+  ]
   read_domain_environment = {
     users = {
-      COGNITO_USER_POOL_ID = var.cognito_user_pool_id
-      COGNITO_CLIENT_IDS   = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
+      COGNITO_USER_POOL_ID              = var.cognito_user_pool_id
+      COGNITO_CLIENT_IDS                = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
+      RECEIPT_STORAGE_BUCKET            = var.receipt_storage_bucket
+      APP_BASE_URL                      = var.email_frontend_url
+      APP_FRONTEND_URL                  = var.email_frontend_url
+      APP_EMAIL_LOGO_URL                = var.email_logo_url
+      SUPPORT_EMAIL                     = var.support_email
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME = var.ses_from_email_parameter_name
+      AVATAR_MAX_FILE_SIZE_BYTES        = "2097152"
     }
     files = { RECEIPT_STORAGE_BUCKET = var.receipt_storage_bucket }
     receipts = {
@@ -512,6 +575,7 @@ resource "aws_iam_role_policy" "read_api" {
       },
       [for statement in local.read_files_statements : statement if each.key == "files"],
       [for statement in local.read_receipt_statements : statement if each.key == "receipts"],
+      [for statement in local.read_user_account_statements : statement if each.key == "users"],
       [for statement in local.notification_runtime_statements : statement if each.key == "receipts"]
     ]
   })
@@ -614,8 +678,8 @@ resource "aws_apigatewayv2_route" "read_api" {
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.read_api[each.value].id}"
 
-  authorization_type = each.value == "plans" ? "NONE" : "CUSTOM"
-  authorizer_id      = each.value == "plans" ? null : aws_apigatewayv2_authorizer.cookie_or_bearer.id
+  authorization_type = each.value == "plans" || contains(local.public_read_routes, each.key) ? "NONE" : "CUSTOM"
+  authorizer_id      = each.value == "plans" || contains(local.public_read_routes, each.key) ? null : aws_apigatewayv2_authorizer.cookie_or_bearer.id
 }
 
 resource "aws_lambda_permission" "read_api" {
