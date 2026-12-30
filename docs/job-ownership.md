@@ -6,11 +6,13 @@ Este documento describe la propiedad en el código de este checkout; no represen
 |---|---|---|---|
 | `recurringTransactions` | Lambda `bflow-recurring` | `recurringTransactions` | `bflow-recurring-transactions`, `DISABLED` por defecto |
 | `idempotencyCleanup` | Lambda `bflow-maintenance` | `idempotencyCleanup` | `bflow-idempotency-cleanup`, `DISABLED` por defecto |
-| `rateLimitBucketCleanup` | Monolito hasta el corte; retiro propuesto | No se crea en Go | Sin schedule Go; API Gateway aplica throttling por ruta |
-| `accountHardDeletion` | Monolito | `accountHardDeletion` al migrar | Sin schedule Go en este bloque |
+| `rateLimitBucketCleanup` | Monolito hasta apagar ECS; retirado en el corte | Sin lock Go | Sin schedule Go; API Gateway solo ofrece throttle best-effort compartido por ruta |
+| `accountHardDeletion` | Lambda `bflow-maintenance` después del corte autorizado | `accountHardDeletion` | `bflow-account-hard-deletion`, `DISABLED` por defecto; dry-run disponible |
 | `gmailOAuthStateCleanup` | Lambda `bflow-gmail-jobs` | `gmailOAuthStateCleanup` | `bflow-gmail-oauth-state-cleanup`, `DISABLED` por defecto |
 | `gmailAutoSync` | Lambda `bflow-gmail-jobs` produce un mensaje por usuario; `bflow-gmail-auto-sync` consume FIFO | `gmailAutoSync` en el productor | `bflow-gmail-auto-sync`, `DISABLED` por defecto; concurrencia máxima 5 |
 | `gmailImport` | Consumidor `bflow-gmail-import` de `bflow-gmail-imports` | No usa ShedLock; deduplica por fila `gmail_imports` y claim transaccional | SQS con DLQ y máximo de cinco recepciones |
+| `receiptOcrRequest` | Lambda `bflow-receipt-ocr-request` | No usa ShedLock; SQS entrega y reintenta el mensaje | Event Source Mapping; AWS SQS/S3 **NO VERIFICADO** |
+| `receiptOcrResult` | Lambda `bflow-receipt-ocr-result` | No usa ShedLock; idempotencia por estado del recibo | Event Source Mapping; AWS SNS/Textract/SQS **NO VERIFICADO** |
 | `walletInvitationCleanup` | Lambda `bflow-maintenance` | `walletInvitationCleanup` | `bflow-wallet-invitation-cleanup`, `DISABLED` por defecto |
 | `storedFileCleanup` | Lambda `bflow-maintenance` | `storedFileCleanup` | `bflow-stored-file-cleanup`, `DISABLED` por defecto |
 | `flagOverdueSubscriptions` | Lambda `bflow-subscriptions-jobs` | `flagOverdueSubscriptions` | `bflow-flag-overdue-subscriptions`, `DISABLED` por defecto |
@@ -31,6 +33,6 @@ Antes de migrar cualquiera de los jobs o consumidores que siguen en el monolito:
 
 El fan-out de Gmail auto-sync implementa una clave persistente por ejecución/usuario/integración en `gmail_auto_sync_jobs` (V48 serverless-only), SQS FIFO con `MessageGroupId=user_id`, DLQ a cinco recepciones y concurrencia máxima 5. El consumidor mantiene el lookback de un día y máximo de 100 mensajes, y `gmail_imports` impide dos importaciones financieras para el mismo correo. El estado de Gmail y AWS sigue **NO VERIFICADO**.
 
-`rateLimitBucketCleanup` se mantiene en el monolito hasta cortar ECS; su retiro al corte es una propuesta porque API Gateway aplica cuotas agregadas por ruta, no cuotas por usuario. No se crea schedule Go para ese mapa en memoria. Solo queda pendiente `accountHardDeletion`, que se aborda en Q26. El lock `gmailAutoSync` protege al productor; la ejecución por usuario se deduplica con estado persistente y la unicidad de importación por correo.
+`rateLimitBucketCleanup` permanece en el monolito hasta que ECS se apague y se retira en ese corte; no hay schedule equivalente en Go. El throttling de API Gateway limita por ruta con semántica best-effort y puede devolver 429, pero no asigna 100 tokens independientes por usuario cada tres minutos ni conserva el fallback por IP del monolito. Aceptar este cambio no habilita el corte ni reemplaza la verificación de stage. Q26 agrega el worker de borrado definitivo; su schedule también parte `DISABLED`, usa el lock compartido y ofrece `dryRun` para revisar los registros y objetos previstos. El lock `gmailAutoSync` protege al productor; la ejecución por usuario se deduplica con estado persistente y la unicidad de importación por correo.
 
 Referencias: [ADR-0011](adr/0011-job-execution-model.md), [plan de cutover](cutover-plan.md), [ADR-0003](adr/0003-read-api-edge.md) y [diseño futuro SQS](job-fanout-design.md).

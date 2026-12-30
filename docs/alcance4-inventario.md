@@ -9,8 +9,9 @@
 
 La fuente de las operaciones HTTP es el grupo OpenAPI `frontend-api`, extraído del monolito aislado y guardado en `tools/monolith-isolated/out/frontend-api.json`; `docs/v2-endpoint-map.json` conserva cada operación y su estado. El controller Java y su servicio confirman el comportamiento; las tablas principales abajo se derivan de `@Table`, repositorios llamados y SQL del servicio, no solo del tag OpenAPI. Las rutas v2 son canónicas y la columna conserva también el alias v1.
 
-- Operaciones lógicas en `v2-endpoint-map.json`: **101**; implementadas en Go: **68**; pendientes: **33**; fuera de alcance: **0**. Los alias v1/v2 no duplican el conteo. Las operaciones de borrado/cancelación de cuenta permanecen pendientes conforme al Q26 de migración total.
-- Jobs observados: **14**; implementados en Go: **4** (`IdempotencyCleanupTask`, recurrente y los dos workers OCR); pendientes: **10**. Los tres pollers SQS se cuentan como jobs. El código Terraform/Go local no demuestra despliegue ni entrega real.
+- Snapshot original Q19: **101** operaciones, 68 implementadas y 33 pendientes; **14** jobs, cuatro con código Go y diez pendientes. Esos números son históricos, no el estado actual.
+- Corte verificado el 2026-12-30: el mapa tiene 92/101 operaciones implementadas con paridad Docker ejecutada; cuatro casos están parciales y cinco rutas Q26 son excepciones documentadas sin caso HTTP. El checker encuentra evidencia Go/Terraform v1/v2 para las 101 operaciones.
+- Jobs actuales: 14 observados, 13 con código Go y uno (`rateLimitBucketCleanup`) asignado al retiro en el corte de ECS; todos los EventBridge schedules continúan `DISABLED`. El código local no demuestra despliegue ni entrega real.
 - Las tablas son las principales filas consultadas o modificadas. Una fila no enumera cada tabla cargada como relación JPA; el fuente indicado muestra esos recorridos.
 - Los servicios externos no se probaron contra cuentas reales. El contrato real queda `NO VERIFICADO`; los suppliers anotados provienen de las llamadas en el código Java.
 
@@ -85,14 +86,24 @@ La fuente de las operaciones HTTP es el grupo OpenAPI `frontend-api`, extraído 
 | Limpiar buckets de rate limit | fixed-rate 5 min (300000 ms) | buckets del store local en memoria | Ninguno externo | S | Medio: no romper cuota en curso | `rate_limit/scheduler/RateLimitCleanupTask.java`; `rate_limit/service/BucketStorageService.java` |
 | Procesar import Gmail | Poller SQS (max 5 por receive, wait 10s, backoff 5s) | `gmail_imports`, `gmail_integrations`; writes en `expenses`/`incomes`/`wallets` y `budgets` | SQS, Gmail API, OCR/S3; SES/FCM por alertas de gasto | L | Crítico: retries pueden duplicar movimientos | `gmail/messaging/GmailImportQueueListener.java`; `GmailImportProcessor.java` |
 
-## Jobs ya implementados (recuento)
+## Estado actual de los jobs
 
-| Job | Cadencia/entrada | Estado Go | Evidencia |
-|---|---|---|---|
-| Limpieza de claves idempotentes | Cada 4 h (`0 0 */4 * * *`) | Implementado y probado en PostgreSQL aislado; schedule DISABLED | `common/idempotency/scheduler/IdempotencyCleanupTask.java`; Q15 |
-| Worker recurrente | Cada 5 min (`0 */5 * * * *`) | Implementado/probado local; schedule DISABLED hasta detener ECS | `recurring/services/RecurringScheduler.java`; Q16 y ADR-0008 |
-| Procesar solicitud OCR de recibo | Poller SQS | Código Go y Event Source Mapping declarados; ejecución real NO VERIFICADO | `cmd/receipt-ocr-request/main.go`; `internal/receipts/request_worker.go`; `terraform/receipt-ocr.tf`; commit `6f0c925` |
-| Procesar resultado OCR | Poller SQS (SNS/Textract) | Código Go y Event Source Mapping declarados; ejecución real NO VERIFICADO | `cmd/receipt-ocr-result/main.go`; `internal/receipts/result_worker.go`; `terraform/receipt-ocr.tf`; commit `6f0c925` |
+| Job del monolito | Código Go | Paridad / límite comprobado |
+|---|---|---|
+| `recurringTransactions` | Sí; worker usa el lock compartido | Interoperabilidad ShedLock con monolito comprobada; ejecución real queda sujeta al corte. |
+| `rateLimitBucketCleanup` | Sin schedule Go; retiro decidido para apagar ECS | API Gateway solo limita best-effort por ruta, compartido; no mantiene cuota por usuario ni fallback IP. |
+| `accountHardDeletion` | Sí; `cmd/maintenance`, dry-run por defecto y switch de emergencia | DB local/fakes cubren ventana, orden y fallos parciales; monolito/AWS **NO VERIFICADO**. |
+| `gmailOAuthStateCleanup` | Sí | Código/tests locales; datos/cuenta real y schedule AWS **NO VERIFICADO**. |
+| `gmailAutoSync` | Sí; productor y consumidor SQS FIFO | Sin paridad end-to-end de cuenta Gmail conectada; Gmail/KMS/SQS reales **NO VERIFICADO**. |
+| `idempotencyCleanup` | Sí; `cmd/maintenance` | Interoperabilidad ShedLock con monolito comprobada; schedule DISABLED. |
+| `walletInvitationCleanup` | Sí; `cmd/maintenance` | Comportamiento y lock comparados con bean real del monolito en Docker. |
+| `storedFileCleanup` | Sí; `cmd/maintenance` | Docker compara objetos/filas; divergencia de PENDING referenciado y auditoría documentada. |
+| `flagOverdueSubscriptions` | Sí; `cmd/subscriptions-jobs` | Bean real comparado en Docker; schedule DISABLED. |
+| `sendRenewalReminders` | Sí; productor + worker SQS | Bean comparado en Docker; entrega SQS/SES/FCM real **NO VERIFICADO**. |
+| `reconcilePendingSubscriptions` | Sí; `cmd/subscriptions-jobs` | Bean real comparado en Docker; Polar real **NO VERIFICADO**. |
+| Worker de solicitud OCR | Sí; `cmd/receipt-ocr-request` | Código y Event Source Mapping existen; SQS/S3 reales **NO VERIFICADO**. |
+| Worker de resultado OCR | Sí; `cmd/receipt-ocr-result` | Código y Event Source Mapping existen; SNS/Textract/SQS reales **NO VERIFICADO**. |
+| Consumidor de importación Gmail | Sí; `cmd/gmail-import` | Código con claim transaccional; flujo conectado/importación a movimiento **NO VERIFICADO**. |
 
 ## Orden de ejecución recomendado
 
@@ -110,7 +121,7 @@ Los órdenes se basan en dependencias observadas: notificaciones requieren fila 
 
 - Operaciones HTTP por grupo: controllers Java listados en la columna anterior y `tools/monolith-isolated/out/frontend-api.json` (`frontend-api`).
 - Esquema: entidades con `@Table` (`auth/entities/User`, `AuthAccount`, `wallet/entities/Wallet`, `WalletUser`, `WalletInvitation`, `budget/entity/Budget`, `expenses/entity/Expense`, `income/entity/Income`, `tranfers/entities/Transfer`, `notifications/entity/Notification`, `subscription/entities/*`, `receipts/entity/ReceiptUpload`, `storage/entity/StoredFile`, `gmail/entity/*`), más los repositorios llamados desde sus servicios.
-- Jobs: las clases listadas en las tablas y `@Scheduled`/pollers de `AbstractSqsPollingWorker`. A la fecha, `IdempotencyCleanupTask`, `RecurringScheduler` y los dos workers OCR tienen implementación Go; los otros diez jobs siguen pendientes.
+- Jobs: las clases listadas en las tablas y `@Scheduled`/pollers de `AbstractSqsPollingWorker`. La tabla de estado actual enumera los once schedulers/jobs monolíticos y los tres consumidores; `rateLimitBucketCleanup` no tiene destino Go y se retirará junto con ECS.
 
 
 Wompi fue retirado del alcance de reemplazo por decisión del producto; no se implementará su webhook. Polar permanece como proveedor de pagos considerado.
