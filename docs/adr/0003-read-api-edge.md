@@ -42,6 +42,18 @@ Lambda no genera costo fijo por estar inactiva.
   aislamiento de cuota por usuario. La política actual de ruta no se considera
   verificada hasta medirla en stage. No crear schedule Go para este job.
 
+### Medición de stage
+
+El bloque K añade pruebas k6 de solo lectura en `docs/loadtest.md`. El escenario
+`read-load` consulta el GET público de planes y observa errores, latencia y
+429; empieza como baseline sin fallar por umbrales y aplica
+`tools/loadtest/thresholds.json` solo en modo `enforce`. Esto permite observar
+el throttle de esa ruta en stage, pero no mide cuota por usuario, no reproduce
+el bucket local por Cognito del monolito y no cambia los valores de Terraform.
+La comparación de Cloudflare por IP/ruta, API Gateway por ruta y PostgreSQL por
+usuario sigue pendiente de decisión del dueño. Plan de Cloudflare, resultado
+de stage y cualquier costo real permanecen **NO VERIFICADO**.
+
 ### Opciones de reemplazo por evaluar
 
 | Opción | Alcance | Costo | Riesgo | Esfuerzo |

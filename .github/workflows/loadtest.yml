@@ -1,0 +1,96 @@
+name: Protected stage load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Read-only load, v1/v2 comparison, or one disposable idempotency replay
+        required: true
+        type: choice
+        options: [read-load, compare, idempotency-replay]
+      confirm:
+        description: Type yes to confirm the target stage
+        required: true
+        type: choice
+        options: [no, yes]
+      vus:
+        description: Read-load VUs (maximum 20)
+        required: true
+        default: 20
+        type: number
+      duration:
+        description: Read-load duration (maximum 10m)
+        required: true
+        default: 2m
+        type: string
+      threshold_mode:
+        description: Baseline records metrics without latency thresholds; enforce applies thresholds.json
+        required: true
+        default: baseline
+        type: choice
+        options: [baseline, enforce]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loadtest-${{ github.ref }}-${{ inputs.scenario }}
+  cancel-in-progress: false
+
+jobs:
+  loadtest:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ inputs.scenario == 'idempotency-replay' && 'loadtest-write' || 'loadtest' }}
+    env:
+      API_BASE_URL: ${{ vars.LOADTEST_API_BASE_URL }}
+      LOADTEST_SCENARIO: ${{ inputs.scenario }}
+      LOADTEST_CONFIRM: ${{ inputs.confirm }}
+      TARGET_DB_IS_DISPOSABLE: ${{ vars.TARGET_DB_IS_DISPOSABLE }}
+      LOADTEST_VUS: ${{ inputs.vus }}
+      LOADTEST_DURATION: ${{ inputs.duration }}
+      LOADTEST_THRESHOLD_MODE: ${{ inputs.threshold_mode }}
+      LOADTEST_BEARER_TOKEN: ${{ secrets.LOADTEST_BEARER_TOKEN }}
+      LOADTEST_FROM_WALLET_ID: ${{ vars.LOADTEST_FROM_WALLET_ID }}
+      LOADTEST_TO_WALLET_ID: ${{ vars.LOADTEST_TO_WALLET_ID }}
+      LOADTEST_AMOUNT: ${{ vars.LOADTEST_AMOUNT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate branch, confirmation, and write safety settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$LOADTEST_CONFIRM" = yes || { echo "Confirm the stage run with yes."; exit 1; }
+          test -n "$API_BASE_URL" || { echo "Configure LOADTEST_API_BASE_URL in the protected environment."; exit 1; }
+          if [[ "$LOADTEST_SCENARIO" == idempotency-replay ]]; then
+            test "$TARGET_DB_IS_DISPOSABLE" = yes || { echo "The write scenario requires TARGET_DB_IS_DISPOSABLE=yes."; exit 1; }
+            test -n "$LOADTEST_BEARER_TOKEN" || { echo "Configure the synthetic test token in the protected environment secret."; exit 1; }
+            test -n "$LOADTEST_FROM_WALLET_ID" && test -n "$LOADTEST_TO_WALLET_ID" || { echo "Configure the two synthetic wallet IDs in the protected environment."; exit 1; }
+          fi
+      - name: Run the selected protected scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$LOADTEST_SCENARIO" in
+            read-load) script=read-load.js ;;
+            compare) script=compare.js ;;
+            idempotency-replay) script=idempotency-replay.js ;;
+            *) echo "Unsupported load-test scenario."; exit 1 ;;
+          esac
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/tools/loadtest:/work:ro" \
+            -w /work \
+            -e API_BASE_URL \
+            -e LOADTEST_CONFIRM \
+            -e TARGET_DB_IS_DISPOSABLE \
+            -e LOADTEST_VUS \
+            -e LOADTEST_DURATION \
+            -e LOADTEST_THRESHOLD_MODE \
+            -e LOADTEST_BEARER_TOKEN \
+            -e LOADTEST_FROM_WALLET_ID \
+            -e LOADTEST_TO_WALLET_ID \
+            -e LOADTEST_AMOUNT \
+            grafana/k6:2.4.0 run "$script"

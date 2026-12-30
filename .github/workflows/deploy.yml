@@ -135,6 +135,8 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     environment: ${{ inputs.target }}
+    outputs:
+      read_api_base_url: ${{ steps.read_api_base_url.outputs.value }}
     permissions:
       contents: read
       id-token: write
@@ -191,3 +193,26 @@ jobs:
             -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
           terraform apply -input=false tfplan
+      - name: Export the deployed API Gateway endpoint
+        id: read_api_base_url
+        working-directory: terraform
+        run: echo "value=$(terraform output -raw read_api_base_url)" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: apply
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      API_BASE_URL: ${{ needs.apply.outputs.read_api_base_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Smoke-test the deployed execute-api endpoint
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/tools/loadtest:/work:ro" \
+            -w /work \
+            -e API_BASE_URL \
+            grafana/k6:2.4.0 run smoke.js
