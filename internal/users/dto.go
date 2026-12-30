@@ -26,9 +26,9 @@ type Profile struct {
 }
 
 type ProfilePatch struct {
-	Email    *string
-	Name     *string
-	Language *string
+	Email    *string `json:"email"`
+	Name     *string `json:"name"`
+	Language *string `json:"language"`
 }
 
 type Wallet struct {
