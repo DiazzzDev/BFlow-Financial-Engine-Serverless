@@ -208,6 +208,13 @@ locals {
       queue_url  = aws_sqs_queue.receipt_ocr_requests.url
       timeout    = 60
       batch_size = 5
+      environment = {
+        DATABASE_URL_PARAMETER_NAME    = var.write_database_url_parameter_names["gmail"]
+        DB_POOL_MAX_CONNS              = tostring(var.db_pool_max_conns)
+        RECEIPT_STORAGE_BUCKET         = var.receipt_storage_bucket
+        RECEIPT_OCR_RESULTS_TOPIC_ARN  = aws_sns_topic.receipt_ocr_results.arn
+        TEXTRACT_NOTIFICATION_ROLE_ARN = aws_iam_role.textract_notification.arn
+      }
     }
     result = {
       name       = "bflow-receipt-ocr-result"
@@ -216,6 +223,19 @@ locals {
       queue_url  = aws_sqs_queue.receipt_ocr_results.url
       timeout    = 120
       batch_size = 2
+      environment = {
+        DATABASE_URL_PARAMETER_NAME             = var.write_database_url_parameter_names["gmail"]
+        DB_POOL_MAX_CONNS                       = tostring(var.db_pool_max_conns)
+        RECEIPT_STORAGE_BUCKET                  = var.receipt_storage_bucket
+        RECEIPT_OCR_RESULTS_TOPIC_ARN           = aws_sns_topic.receipt_ocr_results.arn
+        TEXTRACT_NOTIFICATION_ROLE_ARN          = aws_iam_role.textract_notification.arn
+        AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
+        FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
+        APP_FRONTEND_URL                        = var.email_frontend_url
+        APP_EMAIL_LOGO_URL                      = var.email_logo_url
+        SUPPORT_EMAIL                           = var.support_email
+        LOG_LEVEL                               = "INFO"
+      }
     }
   }
 }
@@ -330,20 +350,7 @@ resource "aws_lambda_function" "receipt_ocr" { # nosemgrep: terraform.aws.securi
   reserved_concurrent_executions = var.reserved_concurrent_executions
   # Semgrep exception reviewed in docs/security-exceptions.md.
   environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
-    variables = {
-      DATABASE_URL_PARAMETER_NAME             = var.write_database_url_parameter_names["gmail"]
-      DB_POOL_MAX_CONNS                       = tostring(var.db_pool_max_conns)
-      RECEIPT_STORAGE_BUCKET                  = var.receipt_storage_bucket
-      RECEIPT_OCR_REQUESTS_QUEUE_URL          = aws_sqs_queue.receipt_ocr_requests.url
-      RECEIPT_OCR_RESULTS_TOPIC_ARN           = aws_sns_topic.receipt_ocr_results.arn
-      TEXTRACT_NOTIFICATION_ROLE_ARN          = aws_iam_role.textract_notification.arn
-      AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
-      FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
-      APP_FRONTEND_URL                        = var.email_frontend_url
-      APP_EMAIL_LOGO_URL                      = var.email_logo_url
-      SUPPORT_EMAIL                           = var.support_email
-      LOG_LEVEL                               = "INFO"
-    }
+    variables = each.value.environment
   }
   depends_on = [aws_cloudwatch_log_group.receipt_ocr]
   tags       = var.tags

@@ -127,7 +127,7 @@ resource "aws_scheduler_schedule" "recurring" {
   target {
     arn      = aws_lambda_function.recurring.arn
     role_arn = aws_iam_role.scheduler_invoke.arn
-    input    = jsonencode({ job = "recurring-transactions" })
+    input    = jsonencode({ detail = { job = "recurring-transactions" } })
 
     retry_policy {
       maximum_event_age_in_seconds = 3600

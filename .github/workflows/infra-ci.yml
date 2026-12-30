@@ -32,6 +32,8 @@ jobs:
         run: python3 -m unittest scripts/test_check_migration_grants.py && python3 scripts/check-migration-grants.py
       - name: Check endpoint map consistency
         run: python3 scripts/check_endpoint_map.py
+      - name: Check Lambda configuration names
+        run: python3 scripts/check_lambda_config.py
       - name: Test deployment input checks
         run: python3 -m unittest discover -s scripts -p 'test_check_*.py'
       - name: Verify Lambda archives and Terraform references

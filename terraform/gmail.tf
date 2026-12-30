@@ -157,7 +157,7 @@ resource "aws_scheduler_schedule" "gmail_auto_sync" {
   target {
     arn      = aws_lambda_function.gmail_jobs.arn
     role_arn = aws_iam_role.scheduler_invoke.arn
-    input    = jsonencode({ job = "gmail-auto-sync" })
+    input    = jsonencode({ detail = { job = "gmail-auto-sync" } })
     retry_policy {
       maximum_event_age_in_seconds = 3600
       maximum_retry_attempts       = 2
@@ -175,7 +175,7 @@ resource "aws_scheduler_schedule" "gmail_oauth_state_cleanup" {
   target {
     arn      = aws_lambda_function.gmail_jobs.arn
     role_arn = aws_iam_role.scheduler_invoke.arn
-    input    = jsonencode({ job = "gmail-oauth-state-cleanup" })
+    input    = jsonencode({ detail = { job = "gmail-oauth-state-cleanup" } })
     retry_policy {
       maximum_event_age_in_seconds = 3600
       maximum_retry_attempts       = 2

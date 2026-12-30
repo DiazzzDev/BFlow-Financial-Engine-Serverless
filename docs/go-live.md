@@ -33,6 +33,8 @@ gh run list --branch main --limit 10
 CI no usa roles AWS. El deploy comprueba inputs/metadata y construye el plan;
 los roles plan/apply, permisos IAM, estado remoto, secretos runtime y acceso
 real a proveedores siguen **NO VERIFICADO** hasta probarlos en stage.
+Usa [`stage-configuration.md`](stage-configuration.md) como inventario para
+configurar GitHub Environments; no se carga un `.env`.
 
 ## 3. Entregar migraciones a su dueño
 
@@ -94,7 +96,7 @@ cualquier verificación.
 | SES | Ejecutar `aws sesv2 get-account` y `aws sesv2 get-email-identity --email-identity <identidad>`; enviar solo a un inbox controlado. | Cuenta fuera del sandbox, identidad verificada y correo recibido para los tipos/locales aplicables. | Confirmar estado de cuenta/identidad y recepción en el inbox controlado; revisar rebotes/quejas en métricas. El estado actual es **NO VERIFICADO**. | No habilitar notificaciones y mantener ECS como origen. |
 | FCM | Registrar un dispositivo de prueba y enviar una notificación a un token desechable usando el secreto SSM configurado; no leer ni mostrar su valor. | El dispositivo de prueba recibe el push y un token inválido se desactiva. | Confirmar entrega en el dispositivo y el cambio de estado del token inválido en la DB. | Deshabilitar push y mantener la ruta en el monolito. |
 | Polar | Ejecutar checkout/portal con producto de prueba; entregar webhook firmado y repetir el mismo evento. | El webhook válido aplica el cambio una vez y una redelivery no duplica pago/suscripción. | Comparar firma, estado final en DB, notificación e idempotencia del segundo delivery. | Mantener checkout/webhook en ECS y no habilitar jobs de suscripción. |
-| Hard delete Q26 | Mantener la schedule apagada; con cuenta sintética, probar solicitud y cancelación, luego invocar `bflow-maintenance` sin `dryRun`. | El modo por defecto enumera IDs/conteos y no cambia DB, S3 ni Cognito. No ejecutar borrado real como parte de esta verificación. | Comparar snapshot DB y objetos antes/después; confirmar que el fake/CloudTrail no registra mutaciones externas. | Dejar las cinco rutas y schedule deshabilitadas; no cambiar el switch de emergencia. |
+| Hard delete Q26 | Mantener la schedule apagada; con cuenta sintética, probar solicitud/cancelación y ejecutar el evento CloudWatch con `detail` (sin `dryRun`, que el handler interpreta como `true`): `aws lambda invoke --function-name bflow-maintenance --cli-binary-format raw-in-base64-out --payload '{"detail":{"job":"account-hard-deletion"}}' .\account-hard-deletion-dry-run.json`. | Lambda responde sin `FunctionError`; los logs muestran `account hard-deletion dry-run completed`; no se mutan DB, S3 ni Cognito. No ejecutar borrado real como parte de esta verificación. | Confirmar `ACCOUNT_HARD_DELETION_ENABLED=false`, revisar el log del dry-run y comparar snapshot DB/objetos antes y después. | Dejar las cinco rutas y schedule deshabilitadas; no cambiar el switch de emergencia. |
 
 Las pruebas anteriores dependen de la configuración y credenciales reales del
 dueño. Ninguna se considera hecha por el preview de email, fakes o CI.
@@ -132,7 +134,9 @@ Todas las schedules de Terraform nacen `DISABLED`. Antes de cambiar una:
    adicional y no reemplaza detener el dueño anterior.
 3. Ejecuta el job Lambda en dry-run cuando exista y revisa el resultado.
 4. Habilita solo la schedule aprobada mediante cambio Terraform, con plan
-   guardado, aprobación y verificación de `aws scheduler get-schedule` y logs.
+   guardado, aprobación y verificación de `aws scheduler get-schedule --name
+   <nombre-de-schedule> --group-name default` y logs. Terraform omite
+   `group_name`, así que estas schedules usan el grupo `default`.
 
 **Esperado:** exactamente un scheduler dueño por job; la schedule AWS sigue
 apagada hasta que se detuvo el job ECS equivalente. `rateLimitBucketCleanup` no
@@ -165,6 +169,12 @@ la prueba del usuario sintético y aprobación separada.
 Registra cluster, servicio, desired count, configuración de scheduler, ruta
 anterior y contactos on-call. Confirma que todas las rutas conservadas ya
 apuntan al nuevo destino y que todos los jobs migrados tienen un solo dueño.
+Este repo no crea los recursos ECS del monolito: `ECS_CLUSTER` y `ECS_SERVICE`
+se obtienen del servicio activo en la cuenta AWS del dueño. Confirma primero el
+cluster y servicio de la aplicación BFlow mediante `aws ecs list-clusters` y
+`aws ecs list-services --cluster <cluster-arn>`; no uses nombres inferidos.
+En PowerShell, asígnalos a `$env:ECS_CLUSTER` y `$env:ECS_SERVICE` desde esos
+resultados y confirma el task definition antes de bajar el servicio.
 
 ```powershell
 aws ecs update-service --cluster $env:ECS_CLUSTER --service $env:ECS_SERVICE --desired-count 0

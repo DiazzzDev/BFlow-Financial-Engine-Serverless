@@ -84,7 +84,7 @@ permissions. The current Terraform inventory needs these read actions:
 | Service | Read actions |
 | --- | --- |
 | IAM | `iam:GetRole`, `iam:GetRolePolicy`, `iam:ListRolePolicies`, `iam:ListRoleTags` |
-| Lambda | `lambda:GetFunction`, `lambda:GetFunctionConfiguration`, `lambda:GetPolicy`, `lambda:ListVersionsByFunction`, `lambda:ListTags`, `lambda:ListEventSourceMappings` |
+| Lambda | `lambda:GetFunction`, `lambda:GetFunctionConfiguration`, `lambda:GetPolicy`, `lambda:GetEventSourceMapping`, `lambda:ListVersionsByFunction`, `lambda:ListTags`, `lambda:ListEventSourceMappings` |
 | CloudWatch Logs / alarms | `logs:DescribeLogGroups`, `logs:ListTagsForResource`, `cloudwatch:DescribeAlarms`, `cloudwatch:ListTagsForResource` |
 | API Gateway | `apigateway:GET` |
 | SQS | `sqs:GetQueueAttributes`, `sqs:GetQueueUrl`, `sqs:ListQueueTags`, `sqs:ListQueues` |
@@ -99,47 +99,46 @@ used after role assumption and does not need an allow statement.
 
 ## Apply role actions
 
-The apply role needs the plan read actions plus mutation actions for the
-Terraform resources in `terraform/`: IAM roles and inline policies, Lambda
-functions/permissions/event source mappings, CloudWatch log groups and metric
-alarms, API Gateway APIs/integrations/routes/stages, SQS queues and policies,
-SNS topics/policies/subscriptions, KMS key/aliases, Scheduler schedules, and
-the existing receipt bucket CORS configuration. Grant the matching create,
-update, delete, tag, and read actions for those resource types. For example:
+The apply role needs the plan read actions plus the following mutations for
+the resources declared in `terraform/`. Keep resource ARNs scoped to the
+environment, resource prefixes, or the existing receipt bucket. `List*`
+actions that do not support resource ARNs require `Resource: "*"`; do not use
+that wildcard for resource-level writes.
 
-- IAM: `iam:CreateRole`, `iam:DeleteRole`, `iam:PutRolePolicy`,
-  `iam:DeleteRolePolicy`, `iam:UpdateAssumeRolePolicy`, `iam:TagRole`,
-  `iam:UntagRole`, and `iam:PassRole`.
-- Lambda: `lambda:CreateFunction`, `lambda:UpdateFunctionCode`,
-  `lambda:UpdateFunctionConfiguration`, `lambda:DeleteFunction`,
-  `lambda:AddPermission`, `lambda:RemovePermission`,
-  `lambda:CreateEventSourceMapping`, `lambda:UpdateEventSourceMapping`, and
-  `lambda:DeleteEventSourceMapping`.
-- Logs/alarms: `logs:CreateLogGroup`, `logs:DeleteLogGroup`,
-  `logs:PutRetentionPolicy`, `logs:DeleteRetentionPolicy`,
-  `cloudwatch:PutMetricAlarm`, and `cloudwatch:DeleteAlarms`.
-- API Gateway: `apigateway:POST`, `apigateway:PUT`, `apigateway:PATCH`, and
-  `apigateway:DELETE`.
-- Queues/topics/schedules: SQS `CreateQueue`, `DeleteQueue`,
-  `SetQueueAttributes`, `TagQueue`, and `UntagQueue`; SNS `CreateTopic`,
-  `DeleteTopic`, `SetTopicAttributes`, `Subscribe`, `Unsubscribe`,
-  `SetSubscriptionAttributes`, `TagResource`, and `UntagResource`; Scheduler
-  `CreateSchedule`, `UpdateSchedule`, `DeleteSchedule`, `TagResource`, and
-  `UntagResource`.
-- KMS/S3: KMS `CreateKey`, `PutKeyPolicy`, `CreateAlias`, `UpdateAlias`,
-  `DeleteAlias`, `ScheduleKeyDeletion`, `CancelKeyDeletion`, `TagResource`, and
-  `UntagResource`; S3 `s3:PutBucketCORS` and `s3:DeleteBucketCORS` on the
-  specific receipt bucket.
+| Service | Apply actions to scope |
+| --- | --- |
+| IAM | `iam:CreateRole`, `iam:DeleteRole`, `iam:PutRolePolicy`, `iam:DeleteRolePolicy`, `iam:UpdateAssumeRolePolicy`, `iam:TagRole`, `iam:UntagRole`, `iam:PassRole` |
+| Lambda | `lambda:CreateFunction`, `lambda:UpdateFunctionCode`, `lambda:UpdateFunctionConfiguration`, `lambda:DeleteFunction`, `lambda:AddPermission`, `lambda:RemovePermission`, `lambda:CreateEventSourceMapping`, `lambda:UpdateEventSourceMapping`, `lambda:DeleteEventSourceMapping`, `lambda:TagResource`, `lambda:UntagResource` |
+| CloudWatch Logs | `logs:CreateLogGroup`, `logs:DeleteLogGroup`, `logs:PutRetentionPolicy`, `logs:DeleteRetentionPolicy`, `logs:TagResource`, `logs:UntagResource` |
+| CloudWatch alarms | `cloudwatch:PutMetricAlarm`, `cloudwatch:DeleteAlarms`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` |
+| API Gateway v2 | `apigateway:POST`, `apigateway:PUT`, `apigateway:PATCH`, `apigateway:DELETE` |
+| SQS | `sqs:CreateQueue`, `sqs:DeleteQueue`, `sqs:SetQueueAttributes`, `sqs:TagQueue`, `sqs:UntagQueue` |
+| SNS | `sns:CreateTopic`, `sns:DeleteTopic`, `sns:SetTopicAttributes`, `sns:Subscribe`, `sns:Unsubscribe`, `sns:SetSubscriptionAttributes`, `sns:TagResource`, `sns:UntagResource` |
+| KMS | `kms:CreateKey`, `kms:PutKeyPolicy`, `kms:CreateAlias`, `kms:UpdateAlias`, `kms:DeleteAlias`, `kms:ScheduleKeyDeletion`, `kms:CancelKeyDeletion`, `kms:TagResource`, `kms:UntagResource` |
+| EventBridge Scheduler | `scheduler:CreateSchedule`, `scheduler:UpdateSchedule`, `scheduler:DeleteSchedule`, `scheduler:TagResource`, `scheduler:UntagResource` |
+| S3 CORS | `s3:PutBucketCORS`, `s3:DeleteBucketCORS` on the specific existing receipt bucket |
 
-Scope IAM role and Lambda `PassRole` access to `bflow-*` roles/functions in the
-selected account and region. Restrict `iam:PassRole` with
-`iam:PassedToService` to `lambda.amazonaws.com`, `scheduler.amazonaws.com`, and
-`textract.amazonaws.com`. Keep state access on the same environment-specific
-key. Do not attach `AdministratorAccess` or allow one environment's role to
-write another environment's state.
+Retain the plan role's required read actions in the apply role. Scope
+`iam:PassRole` to the declared `bflow-*` execution roles and constrain
+`iam:PassedToService` to `lambda.amazonaws.com`, `scheduler.amazonaws.com`,
+and `textract.amazonaws.com`. Keep state access on the same
+environment-specific key. Do not attach `AdministratorAccess` or allow one
+environment's role to write another environment's state.
 
-The action list is the reviewed Terraform resource inventory, not a successful
-AWS authorization test. A staging plan must pass with the read role, and a
-reviewed staging apply must pass with the apply role before production can be
-considered. Production remains blocked on the owner's environment approval and
-the verified state handoff; CI success alone is not production readiness.
+This action list is a static inventory for the owner to check against the
+actual policies. It is not proof that these are the final minimum permissions:
+provider behavior and the role's effective policies have not been tested in
+AWS. A staging plan must pass with the read role, and a reviewed staging apply
+must pass with the apply role before production can be considered. Production
+remains blocked on the owner's environment approval and verified state
+handoff; CI success alone is not production readiness. The Lambda authorization
+reference treats `GetEventSourceMapping` and `ListEventSourceMappings` as
+separate actions. CloudWatch Logs exposes resource tag APIs and legacy
+log-group-specific tag APIs; the AWS provider locked here uses the resource
+tag API family for log-group state. Confirm effective permissions with a stage
+plan before treating this static list as complete. See the [Lambda IAM action
+reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_lambda.html)
+and [CloudWatch Logs IAM action
+reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html).
+The locked AWS provider `6.75.0` uses `ListTagsForResource`, `TagResource`, and
+`UntagResource` for CloudWatch Logs tags; see its [versioned tag adapter](https://github.com/hashicorp/terraform-provider-aws/blob/v6.75.0/internal/service/logs/tags_gen.go).

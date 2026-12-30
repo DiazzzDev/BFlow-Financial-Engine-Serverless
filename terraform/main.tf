@@ -122,13 +122,13 @@ locals {
       APP_EMAIL_LOGO_URL                = var.email_logo_url
       LOG_LEVEL                         = "INFO"
     }
+    legal = { LOG_LEVEL = "INFO" }
     auth = {
       COGNITO_WEB_CLIENT_ID = var.cognito_web_client_id
       COGNITO_USER_POOL_ID  = var.cognito_user_pool_id
       COGNITO_CLIENT_IDS    = join(",", [var.cognito_web_client_id, var.cognito_mobile_client_id, var.cognito_mcp_client_id])
       ALLOWED_ORIGINS       = join(",", var.session_allowed_origins)
       SECURE_COOKIES        = "true"
-      LOG_LEVEL             = "INFO"
     }
   }
 }
@@ -190,7 +190,7 @@ resource "aws_lambda_function" "public_api" { # nosemgrep: terraform.aws.securit
 
   # Semgrep exception reviewed in docs/security-exceptions.md.
   environment { # nosemgrep: terraform.aws.security.aws-lambda-environment-unencrypted.aws-lambda-environment-unencrypted
-    variables = lookup(local.public_api_environment, each.key, { LOG_LEVEL = "INFO" })
+    variables = lookup(local.public_api_environment, each.key, {})
   }
 
   depends_on = [aws_cloudwatch_log_group.public_api]
@@ -507,11 +507,13 @@ locals {
     }
     files = { RECEIPT_STORAGE_BUCKET = var.receipt_storage_bucket }
     receipts = {
-      RECEIPT_STORAGE_BUCKET         = var.receipt_storage_bucket
-      RECEIPT_OCR_REQUESTS_QUEUE_URL = aws_sqs_queue.receipt_ocr_requests.url
-      APP_FRONTEND_URL               = var.email_frontend_url
-      APP_EMAIL_LOGO_URL             = var.email_logo_url
-      SUPPORT_EMAIL                  = var.support_email
+      RECEIPT_STORAGE_BUCKET                  = var.receipt_storage_bucket
+      RECEIPT_OCR_REQUESTS_QUEUE_URL          = aws_sqs_queue.receipt_ocr_requests.url
+      AWS_SES_FROM_EMAIL_PARAMETER_NAME       = var.ses_from_email_parameter_name
+      FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME = var.fcm_service_account_json_parameter_name
+      APP_FRONTEND_URL                        = var.email_frontend_url
+      APP_EMAIL_LOGO_URL                      = var.email_logo_url
+      SUPPORT_EMAIL                           = var.support_email
     }
   }
 }
