@@ -12,11 +12,14 @@ import (
 )
 
 type readServiceFake struct {
-	userID   string
-	page     TransferPage
-	resolved string
-	walletID string
-	called   bool
+	userID     string
+	page       TransferPage
+	transfer   TransferResponse
+	resolved   string
+	userIDArg  string
+	transferID string
+	walletID   string
+	called     bool
 }
 
 func (service *readServiceFake) ResolveUser(_ context.Context, subject string) (string, error) {
@@ -31,6 +34,13 @@ func (service *readServiceFake) List(_ context.Context, userID, walletID string,
 		return TransferPage{}, ErrTransferWalletDenied
 	}
 	return service.page, nil
+}
+
+func (service *readServiceFake) Get(_ context.Context, userID, transferID string) (TransferResponse, error) {
+	service.called = true
+	service.userIDArg = userID
+	service.transferID = transferID
+	return service.transfer, nil
 }
 
 func TestReadHandlerListsTransfersAndAcceptsV2Alias(t *testing.T) {
@@ -68,6 +78,21 @@ func TestReadHandlerPassesWalletScopeWithoutChangingMonolithAccessRule(t *testin
 	}
 	if response.StatusCode != http.StatusOK || service.walletID != walletID {
 		t.Fatalf("status=%d wallet=%q body=%s", response.StatusCode, service.walletID, response.Body)
+	}
+}
+
+func TestReadHandlerGetsTransferUsingAuthenticatedOwnerAndV2Route(t *testing.T) {
+	transferID := "00000000-0000-4000-8000-000000000601"
+	service := &readServiceFake{userID: "user-id", transfer: TransferResponse{ID: transferID}}
+	handler := NewReadHandler(service, nil)
+	response, err := handler.Handle(context.Background(), transferReadEvent(
+		"GET /api/v2/transfers/{id}", "/api/v2/transfers/"+transferID, "", map[string]string{"id": transferID},
+	))
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if response.StatusCode != http.StatusOK || !service.called || service.userIDArg != "user-id" || service.transferID != transferID {
+		t.Fatalf("status=%d called=%t owner=%q transfer=%q body=%s", response.StatusCode, service.called, service.userIDArg, service.transferID, response.Body)
 	}
 }
 

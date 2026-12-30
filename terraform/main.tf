@@ -359,6 +359,7 @@ locals {
     "GET /api/v1/plans"                             = "plans"
     "GET /api/v1/plans/{id}"                        = "plans"
     "GET /api/v1/tranfers"                          = "transfers"
+    "GET /api/v1/tranfers/{id}"                     = "transfers"
     "GET /api/v1/tranfers/wallet/{walletId}"        = "transfers"
     "POST /api/v1/files/presigned-upload"           = "files"
     "POST /api/v1/files/{id}/complete"              = "files"

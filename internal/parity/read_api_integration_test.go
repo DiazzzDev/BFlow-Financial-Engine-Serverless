@@ -76,6 +76,8 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 		{name: "plan list", path: "/api/v1/plans", plans: true, subject: "parity-owner"},
 		{name: "plan detail", path: "/api/v1/plans/00000000-0000-4000-8000-000000001101", plans: true, subject: "parity-owner"},
 		{name: "transfer list", path: "/api/v1/tranfers", query: "page=0&size=20", transfers: true, subject: "parity-owner"},
+		{name: "transfer detail owned", path: "/api/v1/tranfers/00000000-0000-4000-8000-000000000601", transfers: true, subject: "parity-owner"},
+		{name: "transfer detail hides another owner", path: "/api/v1/tranfers/00000000-0000-4000-8000-000000000601", transfers: true, subject: "parity-outsider"},
 		{name: "transfer wallet list", path: "/api/v1/tranfers/wallet/00000000-0000-4000-8000-000000000201", query: "page=0&size=20", transfers: true, subject: "parity-owner"},
 		{name: "transfer wallet list hides other users", path: "/api/v1/tranfers/wallet/00000000-0000-4000-8000-000000000201", query: "page=0&size=20", transfers: true, subject: "parity-outsider"},
 		{name: "stored file download", path: "/api/v1/files/00000000-0000-4000-8000-000000001199/download", files: true, subject: "parity-owner"},
@@ -128,6 +130,7 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 			}
 			monolithRequest.Header.Set("Authorization", "Bearer "+token)
 			monolithRequest.Header.Set("Accept-Language", "en")
+			monolithRequest.Header.Set("X-Forwarded-For", parityTestSourceIP(http.MethodGet, requestPath, test.subject))
 			monolithResponse, err := client.Do(monolithRequest)
 			if err != nil {
 				t.Fatalf("call monolith: %v", err)
@@ -275,6 +278,10 @@ func TestReadAPIEndpointsMatchMonolith(t *testing.T) {
 				normalizeUnorderedBudgetRows(monolithJSON)
 				normalizeUnorderedBudgetRows(goJSON)
 			}
+			if test.path == "/api/v1/wallets/"+qDParityWalletID+"/members" {
+				normalizeUnorderedMembers(monolithJSON)
+				normalizeUnorderedMembers(goJSON)
+			}
 			if !reflect.DeepEqual(monolithJSON, goJSON) {
 				monolithBody, _ := json.Marshal(monolithJSON)
 				goBody, _ := json.Marshal(goJSON)
@@ -338,6 +345,18 @@ func normalizeUnorderedBudgetRows(response map[string]any) {
 	})
 }
 
+func normalizeUnorderedMembers(response map[string]any) {
+	members, ok := response["data"].([]any)
+	if !ok {
+		return
+	}
+	sort.SliceStable(members, func(left, right int) bool {
+		leftID := members[left].(map[string]any)["id"].(string)
+		rightID := members[right].(map[string]any)["id"].(string)
+		return leftID < rightID
+	})
+}
+
 func readAPIRouteMetadata(path string) (string, map[string]string) {
 	switch path {
 	case "/api/v1/categories":
@@ -355,6 +374,10 @@ func readAPIRouteMetadata(path string) (string, map[string]string) {
 	if strings.HasPrefix(path, "/api/v1/plans/") {
 		id := strings.TrimPrefix(path, "/api/v1/plans/")
 		return "GET /api/v1/plans/{id}", map[string]string{"id": id}
+	}
+	if strings.HasPrefix(path, "/api/v1/tranfers/") && !strings.HasPrefix(path, "/api/v1/tranfers/wallet/") {
+		id := strings.TrimPrefix(path, "/api/v1/tranfers/")
+		return "GET /api/v1/tranfers/{id}", map[string]string{"id": id}
 	}
 	if strings.HasPrefix(path, "/api/v1/files/") && strings.HasSuffix(path, "/download") {
 		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/v1/files/"), "/download")

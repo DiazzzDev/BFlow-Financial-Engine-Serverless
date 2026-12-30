@@ -32,3 +32,11 @@ func (service *readService) List(ctx context.Context, userID, walletID string, p
 	}
 	return result, nil
 }
+
+func (service *readService) Get(ctx context.Context, userID, transferID string) (TransferResponse, error) {
+	item, err := service.repository.Get(ctx, userID, transferID)
+	if err != nil {
+		return TransferResponse{}, fmt.Errorf("get transfer: %w", err)
+	}
+	return item, nil
+}

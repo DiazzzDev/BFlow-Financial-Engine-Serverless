@@ -15,12 +15,14 @@ type TransferPage struct {
 // ReadRepository lists transfers visible to a user.
 type ReadRepository interface {
 	List(context.Context, string, string, paging.Request) (TransferPage, error)
+	Get(context.Context, string, string) (TransferResponse, error)
 }
 
 // ReadService resolves users and lists their transfer history.
 type ReadService interface {
 	ResolveUser(context.Context, string) (string, error)
 	List(context.Context, string, string, paging.Request) (TransferPage, error)
+	Get(context.Context, string, string) (TransferResponse, error)
 }
 
 // UserResolver maps an authenticated subject to its active user ID.

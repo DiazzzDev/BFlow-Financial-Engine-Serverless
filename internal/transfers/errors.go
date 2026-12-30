@@ -10,6 +10,7 @@ import (
 
 var (
 	ErrTransferWalletDenied = errors.New("transfer wallet access denied")
+	ErrTransferNotFound     = errors.New("transfer not found or not authorized")
 	ErrOriginWalletNotFound = errors.New("origin wallet not found")
 	ErrTargetWalletNotFound = errors.New("target wallet not found")
 	ErrTransferSameWallet   = errors.New("transfer uses the same wallet")

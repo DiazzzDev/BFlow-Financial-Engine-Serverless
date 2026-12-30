@@ -2,6 +2,7 @@ package transfers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/diazzzdev/bflow-serverless/internal/platform/money"
@@ -40,6 +41,17 @@ func (repository *queryRepository) List(ctx context.Context, userID, walletID st
 	return TransferPage{Items: items, Total: total}, nil
 }
 
+func (repository *queryRepository) Get(ctx context.Context, userID, transferID string) (TransferResponse, error) {
+	item, err := scanTransferRow(repository.database.QueryRow(ctx, transferByIDSQL, transferID, userID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TransferResponse{}, ErrTransferNotFound
+	}
+	if err != nil {
+		return TransferResponse{}, fmt.Errorf("query transfer by id: %w", err)
+	}
+	return item, nil
+}
+
 func transferRows(rows pgx.Rows) ([]TransferResponse, error) {
 	items := make([]TransferResponse, 0)
 	for rows.Next() {
@@ -56,10 +68,14 @@ func transferRows(rows pgx.Rows) ([]TransferResponse, error) {
 }
 
 func scanTransfer(rows pgx.Rows) (TransferResponse, error) {
+	return scanTransferRow(rows)
+}
+
+func scanTransferRow(row interface{ Scan(...any) error }) (TransferResponse, error) {
 	var item TransferResponse
 	var amount string
 	var description pgtype.Text
-	err := rows.Scan(&item.ID, &item.FromWalletID, &item.FromWalletName,
+	err := row.Scan(&item.ID, &item.FromWalletID, &item.FromWalletName,
 		&item.ToWalletID, &item.ToWalletName, &amount, &description, &item.Status)
 	if err != nil {
 		return TransferResponse{}, err
