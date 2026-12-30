@@ -76,6 +76,10 @@ locals {
     "POST /api/v2/auth/session/restore" = { domain = "auth", auth = "NONE" }
     "POST /api/v2/auth/session/logout"  = { domain = "auth", auth = "NONE" }
   }
+  public_api_routes_v2 = {
+    for route, config in local.public_api_routes : replace(route, "/api/v1/", "/api/v2/") => config
+  }
+  all_public_api_routes = merge(local.public_api_routes, local.public_api_routes_v2)
   public_api_log_group_names = {
     for domain in local.public_api_domains : domain => "/aws/lambda/bflow-${domain}"
   }
@@ -205,7 +209,7 @@ resource "aws_apigatewayv2_integration" "public_api" {
 }
 
 resource "aws_apigatewayv2_route" "public_api" {
-  for_each  = local.public_api_routes
+  for_each  = local.all_public_api_routes
   api_id    = aws_apigatewayv2_api.read_api.id
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.public_api[each.value.domain].id}"
@@ -215,7 +219,7 @@ resource "aws_apigatewayv2_route" "public_api" {
 }
 
 resource "aws_lambda_permission" "public_api" {
-  for_each      = local.public_api_routes
+  for_each      = local.all_public_api_routes
   statement_id  = "AllowPublicRoute-${substr(sha1(each.key), 0, 12)}"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.public_api[each.value.domain].function_name
