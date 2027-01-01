@@ -38,13 +38,11 @@ func (worker *ImportWorker) createTransaction(ctx context.Context, message Impor
 	if err := loadDefaultCategory(ctx, tx, &registration); err != nil {
 		return err
 	}
-	writeContext, notifications := effects.WithBatch(ctx)
-	writeContext = effects.WithBeforeCommitNotifier(writeContext, worker.notifier)
-	notification, transactionID, created, err := worker.writeRegistration(ctx, tx, writeContext, message, registration)
+	writeContext := effects.WithBeforeCommitNotifier(ctx, worker.notifier)
+	transactionID, created, err := worker.writeRegistration(ctx, tx, writeContext, message, registration)
 	if err != nil || !created {
 		return err
 	}
-	effects.Add(writeContext, notification)
 	if err := worker.repository.MarkImportCompletedInTransaction(ctx, tx, message.ImportID, transactionID, registration.transactionType); err != nil {
 		if errors.Is(err, ErrImportStateChanged) {
 			return nil
@@ -54,7 +52,6 @@ func (worker *ImportWorker) createTransaction(ctx context.Context, message Impor
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit Gmail transaction and import state: %w", err)
 	}
-	worker.dispatchNotifications(ctx, message.ImportID, notifications)
 	worker.logger.InfoContext(ctx, "Gmail import created a transaction", "import_id", message.ImportID, "transaction_type", registration.transactionType)
 	return nil
 }
@@ -93,22 +90,22 @@ func loadDefaultCategory(ctx context.Context, tx idempotency.Transaction, regist
 }
 
 func (worker *ImportWorker) writeRegistration(ctx context.Context, tx idempotency.Transaction, writeContext context.Context,
-	message ImportMessage, registration transactionRegistration) (effects.Notification, string, bool, error) {
+	message ImportMessage, registration transactionRegistration) (string, bool, error) {
 	created, err := worker.writer.Create(writeContext, tx, message.UserID, registration.input, registration.kind)
 	if err != nil {
 		var apiError *httpx.APIError
 		if errors.As(err, &apiError) && apiError.StatusCode() >= http.StatusBadRequest && apiError.StatusCode() < http.StatusInternalServerError {
-			return effects.Notification{}, "", false, worker.fail(ctx, message.ImportID, "TRANSACTION_REJECTED", err)
+			return "", false, worker.fail(ctx, message.ImportID, "TRANSACTION_REJECTED", err)
 		}
-		return effects.Notification{}, "", false, fmt.Errorf("create Gmail transaction: %w", err)
+		return "", false, fmt.Errorf("create Gmail transaction: %w", err)
 	}
-	notification, err := worker.createRegistrationNotification(ctx, tx, registrationNotificationInput{
+	err = worker.createRegistrationNotification(ctx, tx, registrationNotificationInput{
 		userID: message.UserID, transactionID: created.ID, transactionType: registration.transactionType, language: registration.input.Language,
 	})
-	return notification, created.ID, true, err
+	return created.ID, true, err
 }
 
-func (worker *ImportWorker) createRegistrationNotification(ctx context.Context, tx idempotency.Transaction, input registrationNotificationInput) (effects.Notification, error) {
+func (worker *ImportWorker) createRegistrationNotification(ctx context.Context, tx idempotency.Transaction, input registrationNotificationInput) error {
 	keySuffix, titleKey, messageKey := "Expense", "notification.gmailExpense.title", "notification.gmailExpense.message"
 	title := "Gasto registrado"
 	message := "Se registró un gasto automáticamente desde Gmail."
@@ -122,22 +119,10 @@ func (worker *ImportWorker) createRegistrationNotification(ctx context.Context, 
 	if localized, err := i18n.Message(messageKey, input.language); err == nil {
 		message = localized
 	}
-	var notificationID string
-	if err := tx.QueryRow(ctx, `INSERT INTO notifications(id,user_id,type,title,message,"read",created_at,reference_id)
-		VALUES(gen_random_uuid(),$1::uuid,$2,$3,$4,false,now(),$5::uuid) RETURNING id::text`,
-		input.userID, strings.ToUpper(keySuffix)+"_REGISTERED", title, message, input.transactionID).Scan(&notificationID); err != nil {
-		return effects.Notification{}, fmt.Errorf("create Gmail transaction notification: %w", err)
+	if _, err := tx.Exec(ctx, `INSERT INTO notifications(id,user_id,type,title,message,"read",created_at,reference_id)
+		VALUES(gen_random_uuid(),$1::uuid,$2,$3,$4,false,now(),$5::uuid)`,
+		input.userID, strings.ToUpper(keySuffix)+"_REGISTERED", title, message, input.transactionID); err != nil {
+		return fmt.Errorf("create Gmail transaction notification: %w", err)
 	}
-	return effects.Notification{ID: notificationID, UserID: input.userID, Type: strings.ToUpper(keySuffix) + "_REGISTERED", Title: title, Message: message}, nil
-}
-
-func (worker *ImportWorker) dispatchNotifications(ctx context.Context, importID string, notifications *effects.Batch) {
-	if worker.notifier == nil {
-		return
-	}
-	for _, queued := range notifications.Drain() {
-		if err := worker.notifier.Dispatch(ctx, queued); err != nil {
-			worker.logger.WarnContext(ctx, "Gmail transaction notification delivery failed", "import_id", importID, "notification_id", queued.ID, "error_type", fmt.Sprintf("%T", err))
-		}
-	}
+	return nil
 }

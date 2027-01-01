@@ -3,7 +3,6 @@ package effects
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
@@ -22,21 +21,6 @@ func NewAWSNotificationDispatcher(ctx context.Context, config aws.Config, store 
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolve SES sender: %w", err)
 	}
-	var push PushSender
-	if os.Getenv("FCM_SERVICE_ACCOUNT_JSON") != "" || os.Getenv("FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME") != "" {
-		credentialsValue, err := secrets.Value(ctx, "FCM_SERVICE_ACCOUNT_JSON", "FCM_SERVICE_ACCOUNT_JSON_PARAMETER_NAME")
-		if err != nil {
-			return nil, nil, err
-		}
-		credentials, err := secrets.Resolve(ctx, ssmClient, credentialsValue)
-		if err != nil {
-			return nil, nil, fmt.Errorf("resolve FCM service account: %w", err)
-		}
-		push, err = NewFCMAdapter([]byte(credentials), nil)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
 	mail := NewSESAdapter(sesv2.NewFromConfig(config), from)
-	return NewNotificationDispatcher(store, mail, push, settings), NewTemplateMailer(mail, settings), nil
+	return NewNotificationDispatcher(store, mail, settings), NewTemplateMailer(mail, settings), nil
 }

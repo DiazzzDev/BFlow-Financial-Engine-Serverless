@@ -52,12 +52,12 @@ func run() error {
 	}
 	defer pool.Close()
 	settings := effects.EmailSettings{FrontendURL: os.Getenv("APP_FRONTEND_URL"), LogoURL: os.Getenv("APP_EMAIL_LOGO_URL"), SupportEmail: os.Getenv("SUPPORT_EMAIL")}
-	dispatcher, mailer, err := effects.NewAWSNotificationDispatcher(ctx, cfg, subscriptions.NewReminderNotificationStore(pool, pool), settings)
+	_, mailer, err := effects.NewAWSNotificationDispatcher(ctx, cfg, nil, settings)
 	if err != nil {
 		return fmt.Errorf("configure reminder notifications: %w", err)
 	}
 	provider := subscriptions.NewPolarProvider(polarclient.New(os.Getenv("POLAR_ENVIRONMENT"), accessToken, nil), os.Getenv("POLAR_PRODUCT_ID_PRO_MONTHLY"), os.Getenv("POLAR_PRODUCT_ID_PRO_YEARLY"), os.Getenv("POLAR_APP_BASE_URL"))
-	worker := subscriptions.NewReminderWorker(subscriptions.NewReminderWorkerRepository(pool), provider, mailer, dispatcher, logging.New())
+	worker := subscriptions.NewReminderWorker(subscriptions.NewReminderWorkerRepository(pool), provider, mailer, logging.New())
 	lambda.Start(func(ctx context.Context, event events.SQSEvent) error { return worker.Handle(ctx, event) })
 	return nil
 }

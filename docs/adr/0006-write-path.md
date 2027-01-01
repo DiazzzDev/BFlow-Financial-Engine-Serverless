@@ -1,49 +1,107 @@
-# ADR-0006: transacciones y locks para el write path
+# ADR-0006: transactions and locks for the write path
 
-- Estado: Aceptado con divergencia de atomicidad aprobada por el dueño.
-- Fecha: 2026-12-24 (actualizado tras Q8)
+- **Status:** Accepted with an owner-approved atomicity difference.
+- **Date:** 2026-12-24 (updated after Q8)
 
-## Contexto
+## Context
 
-Las mutaciones monetarias actualizan wallets junto con expenses, incomes o transfer. BFlow-Backend usa PESSIMISTIC_WRITE; al tomar dos wallets compara UUID mediante java.util.UUID.compareTo y adquiere locks en ese orden. Lo confirman WalletLockService, RepositoryWallet.findByIdForUpdate y ServiceTransfers.saveTransfer.
+Financial mutations update wallets together with expenses, incomes, or
+transfers. BFlow-Backend uses PESSIMISTIC_WRITE. When locking two wallets, it
+orders their UUIDs with java.util.UUID.compareTo. WalletLockService,
+RepositoryWallet.findByIdForUpdate, and ServiceTransfers.saveTransfer confirm
+this behavior.
 
-La plataforma Go tiene internal/platform/pg.WithTx y internal/idempotency.Middleware.Execute. Execute entrega el pgx.Tx de negocio y guarda la respuesta idempotente en esa misma transacción.
+Go provides internal/platform/pg.WithTx and
+internal/idempotency.Middleware.Execute. Execute supplies the business pgx.Tx
+and saves the idempotent response in that same transaction.
 
-## Decisión
+## Decision
 
-1. Cada mutación de varias filas corre en una transacción PostgreSQL; los repositories reciben pgx.Tx y ejecutan el SQL.
-2. Acciones sin idempotencia usan platform/pg.WithTx. Los POST protegidos usan idempotency.Middleware.Execute, que posee la transacción; no anidar otro WithTx.
-3. Para locks de wallets, primero validar acceso y luego bloquear cada wallet una sola vez, ascendente por el mismo orden signed de java.util.UUID.compareTo. Conservar rol origen/destino aunque el lock order difiera. Aplicar a transferencias, updates entre wallets y create/delete/quick de una sola wallet.
-4. Reutilizar internal/idempotency en POST /api/v1/incomes y /api/v1/expenses. Categorías, budgets, wallets y PUT/PATCH/DELETE no reciben idempotencia que el monolito no usa. En transferencias conservar `/api/v1/tranfers` y no agregar auditoría; por decisión de Q13, Go habilita idempotencia solo cuando llega `Idempotency-Key`. Sin el header mantiene la conducta del commit de paridad `abc67d1`.
-5. Antes de ejecutar la operación, Go toma pg_advisory_xact_lock con una huella estable del scope para que dos requests Go concurrentes de la misma key ejecuten la operación una sola vez. Los advisory locks no requieren tabla nueva.
-6. El contrato compartido de idempotency_keys coincide con BFlow-Backend:
-   - Header Idempotency-Key; rechazar null, vacío o whitespace. Guardar sin modificar el valor no-blanco.
-   - Identidad única (idempotency_key, user_id, endpoint); endpoint es requestURI path, sin query.
-   - request_hash es lowercase hex SHA-256 de los bytes crudos del request body.
-   - TTL configurado por app.idempotency.ttl, default 24 horas.
-   - Guardar solo respuestas 2xx, con status_code y response_body UTF-8; en replay devolver el mismo status y body. El filtro Java responde application/json. No guardar headers de respuesta.
-   - Un registro vencido conserva su unique key: el monolito reejecuta la operación, pero el save no reemplaza la fila vencida. Go no debe upsert/renovarla.
-7. Crear bflow_go_rw solo en testdata/seed/00_roles.sql y solo para la base aislada local. No usar ese rol en producción, Supabase, deploy ni rutas del API Gateway real.
+1. Run every multi-row mutation in a PostgreSQL transaction. Repositories
+   receive pgx.Tx and execute the SQL.
+2. Operations without idempotency use platform/pg.WithTx. Protected POST
+   requests use idempotency.Middleware.Execute, which owns the transaction; do
+   not nest another WithTx.
+3. For wallet locks, validate access first, then lock each wallet once in the
+   same signed UUID order as java.util.UUID.compareTo. Preserve source/destination
+   roles even if lock order differs. Apply this to transfers, cross-wallet
+   updates, and single-wallet create/delete/quick operations.
+4. Reuse internal/idempotency for POST /api/v1/incomes and
+   POST /api/v1/expenses. Do not add monolith-absent idempotency to categories,
+   budgets, wallets, or PUT/PATCH/DELETE. Keep the misspelled transfer route
+   /api/v1/tranfers and do not add audit behavior. By the separate Q13 decision,
+   Go applies idempotency there only when Idempotency-Key is present. Without
+   the header, keep behavior from parity commit abc67d1.
+5. Before the operation, Go takes pg_advisory_xact_lock on a stable scope
+   fingerprint so concurrent Go requests with the same key execute once.
+   Advisory locks need no new table.
+6. Match the BFlow-Backend idempotency_keys contract:
+   - Header: Idempotency-Key. Reject null, empty, or whitespace-only values;
+     otherwise store the value unchanged.
+   - Unique identity: (idempotency_key, user_id, endpoint); endpoint is the
+     requestURI path without the query string.
+   - request_hash is lowercase hexadecimal SHA-256 of the raw request body.
+   - TTL comes from app.idempotency.ttl and defaults to 24 hours.
+   - Store only 2xx responses with status_code and UTF-8 response_body. Replay
+     the same status and body. Java returns application/json; do not store
+     response headers.
+   - An expired row retains its unique key. The monolith executes the operation
+     again but does not replace the expired row; Go must not upsert/renew it.
+7. Create bflow_go_rw only in testdata/seed/00_roles.sql for the isolated local
+   database. Never use this role in production, Supabase, deployment, or real
+   API Gateway routes.
 
-## Divergencia autorizada y riesgo de canary
+## Approved difference and canary risk
 
-El dueño autorizó que Go confirme el write de negocio y la key juntos. En el monolito, el servicio de dominio confirma antes de que IdempotencyFilter guarde la key en otra transacción. La divergencia cambia resultados solo si falla guardar la key o con requests concurrentes de la misma key; las respuestas de éxito no cambian.
+The owner approved committing the Go business write and idempotency key
+together. In the monolith, the domain service commits before IdempotencyFilter
+stores the key in a separate transaction. Results differ only if key storage
+fails or concurrent requests use the same key; successful responses do not
+change.
 
-Riesgo conocido durante canary mixto: el monolito puede confirmar el write, pero todavía no insertar la key cuando Go busca el mismo (usuario, endpoint, key). Si Go gana la carrera y luego el insert monolito completa, el monolito ya pudo ejecutar el efecto de negocio; la unicidad puede evitar la segunda fila de key, pero no deshace ese write. Si la key monolito gana mientras Go persiste, Go debe revertir su write y repetir status/body guardados. El harness Q9 mide estos resultados; no se cambia el monolito.
+During a mixed canary, the monolith may commit a write but not yet insert the
+key when Go checks the same (user, endpoint, key). If Go wins and the monolith
+insert finishes later, the monolith may already have performed the business
+effect; uniqueness can prevent a second key row but cannot undo that write. If
+the monolith key wins while Go is saving, Go must roll back its write and
+replay the stored status/body. The Q9 harness measures these races; the
+monolith is not changed.
 
-La implementacion Go serializa requests Go con la misma key/scope mediante `pg_advisory_xact_lock`; el guardado usa `ON CONFLICT DO NOTHING` para no renovar una fila vencida. Los tests PostgreSQL verifican key opaca exacta, user/path/hash raw, TTL de 24h, status/body, rollback si falla el insert y una sola operacion bajo concurrencia.
+Go serializes requests with the same key/scope using pg_advisory_xact_lock.
+ON CONFLICT DO NOTHING prevents renewal of an expired row. PostgreSQL tests
+verify the exact opaque key, user/path/raw-body hash, 24-hour TTL, status/body,
+rollback on insert failure, and one operation under concurrency.
 
-### Divergencia autorizada Q13: idempotencia keyed de transferencias
+### Q13 approved difference: keyed transfer idempotency
 
-El código del monolito declara `@RequestMapping("/api/v1/tranfers")` en `../BFlow-Backend/src/main/java/bflow/tranfers/ControllerTransfer.java:34`. `IdempotencyFilter.java:28-30` y `:52-57` protegen por prefijo `/api/v1/transfers`; `AuditFilter.java:35-37` y `:60-65` usa el mismo prefijo. La errata deja la ruta del controller sin idempotencia ni auditoría; no existe ruta `/api/v1/transfers` en ese controller. Q13 commit 1 (`abc67d1`) replica ese comportamiento. El dueño autoriza en un commit separado que Go aplique idempotencia en `/tranfers` únicamente si viene el header; sin él, status/body, escrituras, saldo y ausencia de audit/key se conservan como en el commit 1. No crear `/api/v1/transfers`.
+The monolith declares @RequestMapping("/api/v1/tranfers") in
+../BFlow-Backend/src/main/java/bflow/tranfers/ControllerTransfer.java:34.
+IdempotencyFilter.java:28-30,52-57 and AuditFilter.java:35-37,60-65 match the
+prefix /api/v1/transfers instead. The typo leaves the controller route without
+idempotency or audit; that controller has no /api/v1/transfers route. Q13
+commit abc67d1 preserves this behavior. The owner separately approved Go
+idempotency on /tranfers only when the header is present. Without it, preserve
+status/body, writes, balance, and absence of audit/key from parity commit 1. Do
+not create /api/v1/transfers.
 
-Con header se conserva literalmente el contrato ya verificado en `IdempotencyFilter.java:63-120`, `IdempotencyService.java:52-86`, `IdempotencyProperties.java:17-23` y `IdempotencyRecord.java:49-72`: key opaca, scope `(key,user_id,requestURI path)`, SHA-256 hexadecimal del body crudo, TTL 24 horas, solo 2xx, y status/body UTF-8 para replay; no guardar headers. Go incluye el write de transferencia y la fila de idempotencia en una transacción, conforme a la divergencia de atomicidad autorizada arriba.
+With the header, preserve the contract verified in IdempotencyFilter.java,
+IdempotencyService.java, IdempotencyProperties.java, and
+IdempotencyRecord.java: opaque key, scope (key,user_id,requestURI path),
+hexadecimal SHA-256 of the raw body, 24-hour TTL, 2xx only, and status/body
+UTF-8 replay; no response headers. Go stores the transfer write and idempotency
+row in one transaction under the approved atomicity difference above.
 
-Riesgo conocido de canary: si el mismo request keyed llega al monolito por `/tranfers`, el monolito ignora la key y puede repetir el movimiento; Go sí la deduplica. La tabla compartida no coordina ese request porque el monolito no inserta ni consulta la key en la ruta con errata. Se necesita enrutar consistentemente las requests keyed durante el canary; no se cambia el monolito.
+Canary risk: if the same keyed request reaches the monolith at /tranfers, the
+monolith ignores the key and may repeat the movement; Go deduplicates it. The
+shared table does not coordinate that request because the monolith neither
+reads nor inserts the key on the misspelled route. Route keyed requests
+consistently during the canary; do not change the monolith.
 
-## Consecuencias
+## Consequences
 
-- Fallo real al persistir la key revierte también las filas del dominio Go.
-- Dos POST Go simultáneos con el mismo scope invocan la operación una sola vez; el segundo obtiene el mismo status/body.
-- La comparación Java UUID evita deadlocks con tráfico de transferencias aún atendido por el monolito.
-- Las pruebas usan PostgreSQL aislado local, nunca mocks para rollback/concurrencia.
+- A real failure to store the key also rolls back Go domain rows.
+- Two simultaneous Go POSTs with the same scope invoke the operation once; the
+  second receives the same status/body.
+- Java-compatible UUID ordering prevents deadlocks with transfers still served
+  by the monolith.
+- Rollback and concurrency tests use isolated PostgreSQL, not mocks.

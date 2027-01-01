@@ -18,13 +18,5 @@ func (handler *Handler) routes() map[string]apigw.Route {
 			MessageKey: "notification.markedRead", Handle: handler.markRead,
 			MapError: func(err error) error { return mapError(err, "mark notification read") },
 		},
-		"POST /api/v1/notifications/devices": {
-			MessageKey: "notification.device.registered", Handle: handler.registerDevice,
-			MapError: func(err error) error { return mapError(err, "register notification device") },
-		},
-		"DELETE /api/v1/notifications/devices": {
-			MessageKey: "notification.device.unregistered", Handle: handler.unregisterDevice,
-			MapError: func(err error) error { return mapError(err, "unregister notification device") },
-		},
 	}
 }

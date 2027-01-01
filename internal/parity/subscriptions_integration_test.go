@@ -111,7 +111,7 @@ func TestSubscriptionsAndJobsMatchMonolith(t *testing.T) {
 		t.Fatalf("renewal fan-out messages=%d, want one: %+v", len(queue.messages), queue.messages)
 	}
 	mailer := &q23Mailer{}
-	worker := subscriptions.NewReminderWorker(subscriptions.NewReminderWorkerRepository(goDB), provider, mailer, q23Notifier{}, nil)
+	worker := subscriptions.NewReminderWorker(subscriptions.NewReminderWorkerRepository(goDB), provider, mailer, nil)
 	if err := worker.Process(ctx, queue.messages[0]); err != nil {
 		t.Fatalf("process isolated reminder: %v", err)
 	}
@@ -174,10 +174,6 @@ func (mailer *q23Mailer) SendRenewalReminder(_ context.Context, message effects.
 	mailer.last = message
 	return nil
 }
-
-type q23Notifier struct{}
-
-func (q23Notifier) Dispatch(context.Context, effects.Notification) error { return nil }
 
 func seedQ23SubscriptionData(t *testing.T, ctx context.Context, database *pgxpool.Pool, now time.Time, runID string) {
 	t.Helper()

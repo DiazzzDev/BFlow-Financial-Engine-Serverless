@@ -1,41 +1,64 @@
-# ADR-0001: Layout Go y granularidad de Lambdas
+# ADR-0001: Go layout and Lambda granularity
 
-- **Estado:** Aceptado
-- **Fecha:** 2026-12-14
+- **Status:** Accepted
+- **Date:** 2026-12-14
 
-## Contexto
+## Context
 
-BFlow migra por etapas desde el monolito Spring Boot a Go en AWS Lambda, manteniendo convivencia con el monolito y la misma base PostgreSQL. El coste en reposo debe acercarse a cero y la configuración debe seguir Terraform.
+BFlow is migrating in stages from a Spring Boot monolith to Go on AWS Lambda.
+The services share a PostgreSQL database during coexistence. Idle cost should
+approach zero, and infrastructure configuration should remain in Terraform.
 
-## Decisión
+## Decision
 
-El repositorio `bflow-serverless` será un monorepo Go con este layout:
+Use a Go monorepo with this layout:
 
 ```text
-cmd/<modulo-de-dominio>/       Entradas de Lambda, una por módulo
-internal/<capacidad-compartida>/Claims, respuesta, idempotencia, DB, logging
-terraform/                     Recursos AWS mínimos y revisables
-docs/                          Inventario, ADR y roadmap
+cmd/<domain-module>/       Lambda entry points, one per module
+internal/<shared-capability>/ claims, responses, idempotency, DB, logging
+terraform/                  original AWS configuration, now centralized
+docs/                       current status, ADRs, and runbooks
 ```
 
-Se despliega una Lambda por módulo de dominio, no por endpoint. La primera es `cmd/subscription-webhooks`: Polar y, solo si después es trivial y seguro, otros webhooks de suscripción comparten proceso, despliegue, IAM y límites operativos. La lógica específica de proveedor vive bajo `internal/<proveedor>`. No se añade una abstracción de proveedores antes de tener más de uno implementado.
+The original Terraform configuration has moved to
+[BFlow-Infrastructure](https://github.com/DiazzzDev/BFlow-Infrastructure/tree/main/stacks/serverless/production).
+This repository keeps application code, its checks, and Lambda package builds.
 
-Se elige una **Lambda Function URL pública** para `subscription-webhooks`: el proveedor llama un webhook servidor-a-servidor y la firma HMAC es su autenticación; por ello no aplica un authorizer Cognito. La Function URL evita el coste por petición de API Gateway y no requiere un servicio siempre activo. Solo acepta los dos paths ya publicados por `PolarWebhookController`. Toda API de usuario que se migre después usará API Gateway HTTP API con JWT authorizer de Cognito; el Go consumirá los claims ya validados y no validará ni renovará tokens.
+Deploy one Lambda per domain module, not per endpoint. The first was
+cmd/subscription-webhooks. Polar and future subscription webhooks may share a
+process, deployment, IAM role, and operational limits only when doing so is
+simple and safe. Keep provider-specific logic under internal/<provider>; do not
+add a provider abstraction before more than one provider is implemented.
 
-La Function URL pública no sustituye la verificación HMAC. Terraform otorga invocación pública únicamente para la URL, limita el rol Lambda a logs y a los dos parámetros SSM configurados, y crea un log group con retención de siete días.
+Use a public Lambda Function URL for subscription-webhooks: the provider calls
+the server-to-server webhook and HMAC is its authentication, so a Cognito
+authorizer does not apply. This avoids API Gateway per-request cost and an
+always-on service. Accept only the paths already published by
+PolarWebhookController. Migrated user APIs use API Gateway HTTP API with a
+Cognito JWT authorizer. Go consumes validated claims and does not validate or
+refresh tokens.
 
-## Consecuencias
+Public invocation is limited to the Function URL. The Lambda role is limited
+to logs and the two configured SSM parameters; its log group retains logs for
+seven days. The HMAC signature, age limit, and persistent deduplication remain
+mandatory.
 
-- `subscription-webhooks` es el límite de despliegue y concurrencia del primer dominio; no se añade gateway ni base de datos AWS.
-- Function URL no proporciona authorizer ni rate limit administrado. La verificación de firma, el límite de antigüedad y la deduplicación persistente son obligatorios.
-- Las funciones futuras deben conservar rutas, cuerpos, formatos de respuesta y errores del OpenAPI del monolito.
-- No se crea una Lambda común para varios dominios y tampoco una Lambda por operación HTTP.
-- Alcance 2 conserva seis Lambdas de dominio (`dashboard`, `wallets`,
-  `transactions`, `budgets`, `categories`, `notifications`); la granularidad
-  `per_domain` fue confirmada por el usuario el 2026-12-16. Las decisiones
-  propuestas de edge y throttling están en [ADR-0003](0003-read-api-edge.md).
+## Consequences
 
-## Límites
+- subscription-webhooks is the first domain's deployment and concurrency
+  boundary; no gateway or AWS database is added.
+- Function URLs do not provide an authorizer or managed rate limit.
+- Future functions preserve the monolith OpenAPI routes, bodies, response
+  formats, and errors.
+- Do not create one shared Lambda across domains or one Lambda per HTTP
+  operation.
+- The read API slice keeps six domain Lambdas: dashboard, wallets,
+  transactions, budgets, categories, and notifications. The owner confirmed
+  per-domain grouping on 2026-12-16. Proposed edge and throttling decisions
+  are in [ADR-0003](0003-read-api-edge.md).
 
-El checkout local de `BFlow-Backend` no contiene un archivo OpenAPI en `docs/api`. La ruta de Polar se verifica en `PolarWebhookController`; el inventario de otros módulos se deriva de anotaciones Java, no es una extracción del OpenAPI contractual.
+## Limitations
 
+The local BFlow-Backend checkout has no OpenAPI file under docs/api. The Polar
+route was checked against PolarWebhookController; other modules were inferred
+from Java annotations rather than extracted from the contractual OpenAPI.

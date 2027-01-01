@@ -152,21 +152,10 @@ func (service *Service) logBatch(ctx context.Context, due, processed, failed, de
 }
 
 func (service *Service) executeOne(ctx context.Context, id string, today time.Time) error {
-	if service.notifier == nil {
-		return service.executeDue(ctx, id, today)
+	if service.notifier != nil {
+		ctx = effects.WithBeforeCommitNotifier(ctx, service.notifier)
 	}
-	ctx = effects.WithBeforeCommitNotifier(ctx, service.notifier)
-	ctx, batch := effects.WithBatch(ctx)
-	err := service.executeDue(ctx, id, today)
-	if err != nil {
-		return err
-	}
-	for _, notification := range batch.Drain() {
-		if err := service.notifier.Dispatch(ctx, notification); err != nil {
-			service.logger.ErrorContext(ctx, "post-commit notification delivery failed", "notification_id", notification.ID, "error", err)
-		}
-	}
-	return nil
+	return service.executeDue(ctx, id, today)
 }
 
 func (service *Service) executeDue(ctx context.Context, id string, today time.Time) error {

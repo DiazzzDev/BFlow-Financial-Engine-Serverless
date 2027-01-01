@@ -13,14 +13,6 @@ type EmailSender interface {
 	Send(context.Context, Email) error
 }
 
-// PushMessage is the public type used by this package.
-type PushMessage struct{ NotificationID, Type, Title, Body string }
-
-// PushSender is the public type used by this package.
-type PushSender interface {
-	Send(context.Context, string, PushMessage) error
-}
-
 // ObjectStorage is the public type used by this package.
 type ObjectStorage interface {
 	PresignUpload(context.Context, string, string, time.Duration) (PresignedRequest, error)
@@ -57,29 +49,19 @@ type CognitoSession interface {
 // Recipient is the public type used by this package.
 type Recipient struct{ Email, Name, Language string }
 
-// DeviceToken is the public type used by this package.
-type DeviceToken struct{ ID, Token string }
-
 // NotificationStore is the public type used by this package.
 type NotificationStore interface {
 	Recipient(context.Context, string) (Recipient, error)
-	EnabledTokens(context.Context, string) ([]DeviceToken, error)
-	DisableToken(context.Context, string) error
 }
 
 // Notification is the public type used by this package.
 type Notification struct {
-	ID, UserID, Type, Title, Message string
-	WalletName, BudgetLimit, Spent   string
-	Percentage                       int
+	ID, UserID, Type, Message      string
+	WalletName, BudgetLimit, Spent string
+	Percentage                     int
 }
 
-// Notifier is the public type used by this package.
+// Notifier sends notification email effects before the business transaction commits.
 type Notifier interface {
-	Dispatch(context.Context, Notification) error
-}
-
-// BeforeCommitNotifier is the public type used by this package.
-type BeforeCommitNotifier interface {
 	BeforeCommit(context.Context, Notification) error
 }

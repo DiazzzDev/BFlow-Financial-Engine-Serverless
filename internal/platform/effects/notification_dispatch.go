@@ -2,7 +2,6 @@ package effects
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -15,27 +14,12 @@ type EmailSettings struct{ FrontendURL, LogoURL, SupportEmail string }
 type NotificationDispatcher struct {
 	store    NotificationStore
 	email    EmailSender
-	push     PushSender
 	settings EmailSettings
 }
 
 // NewNotificationDispatcher constructs a new NotificationDispatcher.
-func NewNotificationDispatcher(store NotificationStore, email EmailSender, push PushSender, settings EmailSettings) *NotificationDispatcher {
-	return &NotificationDispatcher{store: store, email: email, push: push, settings: settings}
-}
-
-// Dispatch performs the corresponding operation for this package.
-func (dispatcher *NotificationDispatcher) Dispatch(ctx context.Context, notification Notification) error {
-	if dispatcher.store == nil {
-		return nil
-	}
-	var failures []error
-	if dispatcher.push != nil {
-		if err := dispatcher.sendPush(ctx, notification); err != nil {
-			failures = append(failures, err)
-		}
-	}
-	return errors.Join(failures...)
+func NewNotificationDispatcher(store NotificationStore, email EmailSender, settings EmailSettings) *NotificationDispatcher {
+	return &NotificationDispatcher{store: store, email: email, settings: settings}
 }
 
 // BeforeCommit performs the corresponding operation for this package.
@@ -87,23 +71,4 @@ func budgetEmailContent(notification Notification, recipient Recipient, settings
 	subject := map[string]string{"BUDGET_WARNING": "Budget Warning", "BUDGET_CRITICAL": "Budget Critical",
 		"BUDGET_EXCEEDED": "Budget Exceeded", "BUDGET_SUCCESS": "Budget Completed"}[notification.Type]
 	return subject, notification.Message, nil
-}
-
-func (dispatcher *NotificationDispatcher) sendPush(ctx context.Context, notification Notification) error {
-	tokens, err := dispatcher.store.EnabledTokens(ctx, notification.UserID)
-	if err != nil {
-		return fmt.Errorf("load notification device tokens: %w", err)
-	}
-	var failures []error
-	message := PushMessage{NotificationID: notification.ID, Type: notification.Type, Title: notification.Title, Body: notification.Message}
-	for _, device := range tokens {
-		if err := dispatcher.push.Send(ctx, device.Token, message); errors.Is(err, ErrDeviceUnregistered) {
-			if disableErr := dispatcher.store.DisableToken(ctx, device.ID); disableErr != nil {
-				failures = append(failures, fmt.Errorf("disable unregistered notification token: %w", disableErr))
-			}
-		} else if err != nil {
-			failures = append(failures, fmt.Errorf("deliver push notification: %w", err))
-		}
-	}
-	return errors.Join(failures...)
 }

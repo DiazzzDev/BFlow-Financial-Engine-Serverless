@@ -17,7 +17,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE incomes TO bflow_go_rw;
 GRANT SELECT, INSERT ON TABLE transfer TO bflow_go_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE recurring_transactions TO bflow_go_rw;
 GRANT SELECT, INSERT, UPDATE ON TABLE notifications TO bflow_go_rw;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE notification_device_tokens TO bflow_go_rw;
 GRANT INSERT ON TABLE audit_records TO bflow_go_rw;
 GRANT SELECT, INSERT, DELETE ON TABLE idempotency_keys TO bflow_go_rw;
 GRANT SELECT, INSERT, UPDATE ON TABLE shedlock TO bflow_go_rw;

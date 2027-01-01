@@ -37,7 +37,7 @@ type ReminderWorkerRepository interface {
 	CompleteReminderCheckout(context.Context, string, string, string) error
 	CompleteReminderStage(context.Context, string, string) error
 	RecordReminderFailure(context.Context, string, string, error) error
-	PersistReminderNotification(context.Context, string, string, string, string, string) (string, error)
+	PersistReminderNotification(context.Context, string, string, string, string, string) error
 	CompleteReminder(context.Context, string, string, time.Time) error
 }
 
@@ -46,27 +46,21 @@ type ReminderMailer interface {
 	SendRenewalReminder(context.Context, effects.RenewalReminderEmail) error
 }
 
-// ReminderNotifier dispatches the in-app notification stage.
-type ReminderNotifier interface {
-	Dispatch(context.Context, effects.Notification) error
-}
-
 // ReminderWorker processes each renewal reminder as an idempotent staged workflow.
 type ReminderWorker struct {
 	repository ReminderWorkerRepository
 	provider   Provider
 	mailer     ReminderMailer
-	notifier   ReminderNotifier
 	logger     *slog.Logger
 	now        func() time.Time
 }
 
 // NewReminderWorker creates the SQS reminder consumer.
-func NewReminderWorker(repository ReminderWorkerRepository, provider Provider, mailer ReminderMailer, notifier ReminderNotifier, logger *slog.Logger) *ReminderWorker {
+func NewReminderWorker(repository ReminderWorkerRepository, provider Provider, mailer ReminderMailer, logger *slog.Logger) *ReminderWorker {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &ReminderWorker{repository: repository, provider: provider, mailer: mailer, notifier: notifier, logger: logger, now: time.Now}
+	return &ReminderWorker{repository: repository, provider: provider, mailer: mailer, logger: logger, now: time.Now}
 }
 
 // Handle processes all messages in an SQS batch.
@@ -201,14 +195,9 @@ func (worker *ReminderWorker) sendNotification(ctx context.Context, key string, 
 		return worker.fail(ctx, key, "notification", err)
 	}
 	body = fmt.Sprintf(body, details.PlanName, details.NextBillingAt.UTC().Format(time.RFC3339Nano))
-	notificationID, err := worker.repository.PersistReminderNotification(ctx, key, details.UserID, details.SubscriptionID, title, body)
+	err = worker.repository.PersistReminderNotification(ctx, key, details.UserID, details.SubscriptionID, title, body)
 	if err != nil {
 		return worker.fail(ctx, key, "notification", err)
-	}
-	if worker.notifier != nil {
-		if err := worker.notifier.Dispatch(ctx, effects.Notification{ID: notificationID, UserID: details.UserID, Type: "SUBSCRIPTION_RENEWAL", Title: title, Message: body}); err != nil {
-			return worker.fail(ctx, key, "notification", err)
-		}
 	}
 	if err := worker.repository.CompleteReminderStage(ctx, key, "notification"); err != nil {
 		return worker.fail(ctx, key, "notification", err)

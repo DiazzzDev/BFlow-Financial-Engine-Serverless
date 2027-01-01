@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
 	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/jackc/pgx/v5"
 )
@@ -25,7 +24,6 @@ func NewCSVImportBatchExecutor(beginner pg.Beginner, writes WriteService) CSVImp
 }
 
 func (executor postgresCSVImportBatchExecutor) Execute(ctx context.Context, userID, walletID, language string, rows []parsedCSVRow) ([]WriteResponse, error) {
-	batchContext, pendingEffects := effects.WithBatch(ctx)
 	inputs := make([]ImportedWriteInput, len(rows))
 	for index, row := range rows {
 		categoryID := row.categoryID
@@ -35,16 +33,13 @@ func (executor postgresCSVImportBatchExecutor) Execute(ctx context.Context, user
 		}}
 	}
 	var outcomes []WriteResponse
-	err := pg.WithTx(batchContext, executor.beginner, func(tx pgx.Tx) error {
+	err := pg.WithTx(ctx, executor.beginner, func(tx pgx.Tx) error {
 		var createErr error
-		outcomes, createErr = executor.writes.CreateImportedBatch(batchContext, tx, userID, inputs)
+		outcomes, createErr = executor.writes.CreateImportedBatch(ctx, tx, userID, inputs)
 		return createErr
 	})
 	if err != nil {
 		return nil, err
-	}
-	for _, notification := range pendingEffects.Drain() {
-		effects.Add(ctx, notification)
 	}
 	return outcomes, nil
 }

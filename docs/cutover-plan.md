@@ -1,84 +1,101 @@
-# Plan de cutover: ECS monolito a serverless
+# Cutover plan: monolith ECS to serverless
 
-**Estado:** plan preparado, no ejecutado. No detener ECS ni cambiar rutas con
-este documento sin completar las puertas de salida. Toda acción de AWS,
-Supabase, Cognito y Cloudflare corresponde al dueño.
+**Status: prepared, not executed.** Do not stop ECS or change routes until all
+exit gates are complete. The owner performs every AWS, Supabase, Cognito, and
+Cloudflare action.
 
-## Puertas de salida antes de la ventana
+## Exit gates
 
-El dueño confirma que el stage contiene el commit aprobado, los ZIP correctos,
-los parámetros SSM necesarios como `SecureString`, el rol limitado de base de
-datos y el authorizer con tokens `token_use=access` para web y mobile. Revisa
-el plan completo de Terraform: el root también administra recursos de lectura
-y la integración de suscripciones. Usa [deploy-reads.md](deploy-reads.md) y
-[deploy-writes.md](deploy-writes.md) para comandos, nombres y pruebas. No
-incluyas valores de secretos en comandos guardados ni en tickets.
+The owner confirms that stage has the approved commit and Lambda packages, the
+required SSM SecureString parameters, the limited database role, and an
+authorizer accepting token_use=access tokens for web and mobile. Review the
+full central Terraform plan, including read resources and subscription
+integrations. Environment and parameter setup is in the
+[deployment pipeline guide](deployment-pipeline.md). Never put secret values
+in saved commands or tickets.
 
-Antes de detener ECS, el dueño resuelve los faltantes de
-[migration-independence.md](migration-independence.md), que reemplaza los
-conteos históricos de `inventory.md` como referencia de cobertura actual.
-Cada endpoint/job retenido debe tener un destino probado en stage, incluidas
-auth/usuarios, suscripciones, archivos, Gmail e imports. Legal, Contacto y OCR
-tienen código serverless, pero requieren verificación real de sus integraciones.
-Las pruebas de paridad son un proceso local separado y no forman parte de CI.
-No declarar listo el corte hasta completar las barreras automáticas de calidad
-y resolver las dependencias externas listadas en la matriz.
+Resolve every blocker in [production readiness](production-readiness.md) and
+review the [v2 route map](v2-endpoint-map.json) and [job ownership](job-ownership.md).
+Every retained route and job needs a tested stage destination, including
+authentication/users, subscriptions, files, Gmail, and imports. Legal, Contact,
+and OCR have serverless code, but their real integrations still need
+verification. Local parity is separate from CI. Do not declare cutover ready
+until CI gates and external integration checks pass.
 
-El agente prepara el commit SHA, confirma `gofmt -l .`, `go vet ./...`,
-`go test -count=1 ./...`, la paridad local y `terraform validate`; entrega la
-lista de rutas implementadas y los artefactos a construir. El agente no usa
-credenciales de producción, no hace `terraform apply` y no modifica Cloudflare.
+The agent prepares the commit SHA, runs gofmt, go vet, the Go suite, and
+local parity, then provides the implemented route list and artifacts to build.
+The owner reviews the saved plan from BFlow-Infrastructure's
+deploy-serverless.yml workflow and approves it in the target environment.
+The agent does not use production credentials or change Cloudflare.
 
-## Secuencia del corte
+## Cutover sequence
 
-| Paso | Dueño | Agente |
+| Step | Owner | Agent |
 |---|---|---|
-| 1. Pausar cambios y deshabilitar los schedulers migrados del monolito. | Anuncia ventana de mantenimiento, detiene escrituras o aplica el modo de mantenimiento aprobado. Deshabilita `RecurringScheduler`, `IdempotencyCleanupTask`, `WalletInvitationCleanupTask`, `StoredFileCleanupTask`, `GmailAutoSyncScheduler`, `GmailOAuthStateCleanupTask` y los métodos `flagOverdueSubscriptions`, `sendRenewalReminders` y `reconcilePendingSubscriptions`; espera y confirma que sus ejecuciones y mensajes activos terminaron. Conserva `RateLimitCleanupTask` hasta apagar ECS. Para cuentas, ejecuta primero `bflow-account-hard-deletion` con `dryRun=true`, revisa IDs/filas/objetos y no habilites el borrado definitivo hasta aceptar el plan en stage. | Entrega cadencias y referencias de código; no cambia schedulers remotos. |
-| 2. Detener ECS del monolito. | Después de comprobar que ningún endpoint que se conservará depende de ECS, escala el servicio ECS a cero y verifica cero tareas `RUNNING`, salud y drenaje de conexiones. Al detener ECS se retira también `RateLimitCleanupTask`; no hay schedule Go equivalente. API Gateway solo aporta un límite best-effort por ruta y no conserva cuotas independientes por usuario ni fallback por IP. No avanzar si una ruta pública todavía apunta a ECS. | Confirma qué controladores Go existen y cuáles están excluidos; no cambia el service ni la infraestructura real. |
-| 3. Habilitar las schedules serverless. | Solo después de confirmar que ECS dejó de ejecutar esos jobs y que las ejecuciones en curso terminaron, el dueño habilita las schedules de `bflow-idempotency-cleanup`, `bflow-recurring-transactions`, `bflow-wallet-invitation-cleanup`, `bflow-stored-file-cleanup`, `bflow-account-hard-deletion`, `bflow-flag-overdue-subscriptions`, `bflow-send-renewal-reminders`, `bflow-reconcile-pending-subscriptions`, `bflow-gmail-auto-sync` y `bflow-gmail-oauth-state-cleanup` en la configuración Terraform de la cuenta objetivo. Para hard delete confirma primero el dry-run y los 30 días; verifica que `bflow_go_rw` tenga `SELECT, INSERT, UPDATE` en `shedlock`. Ejecuta `terraform validate`, revisa el plan completo y aplica el plan aprobado. Verifica estados con `aws scheduler list-schedules`/`get-schedule` y revisa invocaciones en CloudWatch. El lock `shedlock` compartido aporta exclusión adicional, pero no adelanta ni sustituye este corte. | Revisa la configuración y el plan que comparte el dueño. No ejecuta apply ni habilita schedules. Todas parten de `DISABLED`; cada job conserva el nombre de lock del monolito. Consulta [propiedad de jobs](job-ownership.md) y [ADR-0011](adr/0011-job-execution-model.md) para los locks compartidos. |
-| 4. Enrutar lo que falta. | Cambia Cloudflare una ruta o grupo pequeño a la vez, con un canario y verificación por HTTPS después de cada cambio. Sigue el orden GET de [deploy-reads.md](deploy-reads.md) y el orden de escrituras categories → budgets → wallets → incomes → expenses → `POST /api/v1/tranfers` → recurring CRUD de [deploy-writes.md](deploy-writes.md). Conserva el origen anterior de cada regla. Las rutas excluidas de Go se mantienen en un destino que el dueño haya verificado o se retiran según la decisión del dueño; no las apuntes a una Lambda sin handler. | Compara el resultado del stage con la suite conocida y revisa logs que el dueño comparta sin secretos ni datos personales. No cambia reglas del tenant. |
-| 5. Verificación posterior. | Prueba rutas con tokens temporales, confirma status/envelope, permisos, lecturas y escrituras canario, saldos antes/después, ausencia de duplicados de recurrencias, ejecución de la limpieza y errores en CloudWatch. Observa las métricas acordadas durante la ventana y firma la aceptación. | Diagnostica diferencias con los logs sanitizados y propone cambios para otra revisión; no hace reparaciones en producción. |
+| 1. Pause changes and stop migrated monolith schedulers. | Announce the maintenance window and use the approved write freeze. Disable RecurringScheduler, IdempotencyCleanupTask, WalletInvitationCleanupTask, StoredFileCleanupTask, GmailAutoSyncScheduler, GmailOAuthStateCleanupTask, flagOverdueSubscriptions, sendRenewalReminders, and reconcilePendingSubscriptions. Wait for active executions and messages to finish. Keep RateLimitCleanupTask until ECS is stopped. Run bflow-account-hard-deletion with dryRun=true; review IDs, rows, and objects before accepting any hard-delete plan in stage. | Provide schedules and code references; do not change remote schedulers. |
+| 2. Stop monolith ECS. | After confirming no retained route depends on ECS, scale the service to zero and verify zero RUNNING tasks, health, and drained connections. This also retires RateLimitCleanupTask; Go has no equivalent schedule. API Gateway provides only best-effort per-route throttling, not independent per-user quotas or the monolith's IP fallback. Do not proceed while a public route still points to ECS. | Confirm which Go controllers exist and which are excluded; do not change the service or infrastructure. |
+| 3. Enable serverless schedules. | Only after ECS jobs have stopped and in-flight executions have finished, use an approved BFlow-Infrastructure plan to enable bflow-idempotency-cleanup, bflow-recurring-transactions, bflow-wallet-invitation-cleanup, bflow-stored-file-cleanup, bflow-account-hard-deletion, bflow-flag-overdue-subscriptions, bflow-send-renewal-reminders, bflow-reconcile-pending-subscriptions, bflow-gmail-auto-sync, and bflow-gmail-oauth-state-cleanup. For hard deletion, review the dry run and 30-day window first; verify bflow_go_rw has SELECT, INSERT, UPDATE on shedlock. Review the full plan and verify schedules with aws scheduler list-schedules/get-schedule and invocations in CloudWatch. The shared shedlock adds exclusion; it does not replace this cutover. | Review the configuration and plan shared by the owner. Do not apply changes or enable schedules. All schedules start DISABLED; jobs keep the monolith lock names. See [job ownership](job-ownership.md) and [ADR-0011](adr/0011-job-execution-model.md). |
+| 4. Route remaining traffic. | Move one route or small group at a time, with a canary and HTTPS check after each change. Migrate reads gradually, then writes in this order: categories → budgets → wallets → incomes → expenses → POST /api/v1/tranfers → recurring CRUD. Use the v2 map to confirm each handler, authorization rule, and status. Keep the prior origin for every rule. Keep excluded Go routes on an owner-verified destination or retire them; never route them to a Lambda without a handler. | Compare stage results with the known suite and review sanitized logs supplied by the owner. Do not change tenant rules. |
+| 5. Verify after the cut. | Test routes with temporary tokens; confirm status/envelopes, permissions, canary reads and writes, balances, recurrence deduplication, cleanup execution, and CloudWatch errors. Observe agreed metrics and record acceptance. | Diagnose differences from sanitized logs and propose reviewed changes; do not repair production. |
 
-La schedule recurrente procesa una ocurrencia por fila y avanza la fecha en la
-misma transacción que el movimiento. Aun así, conserva las evidencias de las
-primeras ejecuciones y verifica saldos y fechas; ante cualquier movimiento
-duplicado o saldo inesperado, detén promociones y aplica reversa.
+## Scale ECS to zero
 
-## Reversa
+The owner gets the real names with aws ecs list-clusters and
+aws ecs list-services --cluster <cluster-arn>, saves the desired count, and
+confirms the task definition. In PowerShell, set the confirmed values in
+$env:ECS_CLUSTER and $env:ECS_SERVICE:
 
-**Fallo durante un canario antes de detener ECS:** el dueño devuelve solo la
-regla Cloudflare afectada al origen anterior del monolito y repite la prueba
-pública. Mantiene las demás rutas en su estado actual. No habilita el scheduler
-monolítico mientras la schedule equivalente de AWS siga activa.
+```powershell
+aws ecs update-service --cluster $env:ECS_CLUSTER --service $env:ECS_SERVICE --desired-count 0
+aws ecs wait services-stable --cluster $env:ECS_CLUSTER --services $env:ECS_SERVICE
+aws ecs describe-services --cluster $env:ECS_CLUSTER --services $env:ECS_SERVICE --query "services[0].{desired:desiredCount,running:runningCount,pending:pendingCount}"
+```
 
-**Fallo después de detener ECS o habilitar schedules:**
+Proceed only when desired=0, running=0, and pending=0, and no retained route or
+job is served by ECS. To roll back, restore the saved desired count and affected
+routes; disable serverless schedules before returning a job to the monolith.
 
-1. El dueño cambia las schedules AWS de jobs migrados a `DISABLED`, revisa/aplica el plan y
-   espera a que no haya invocaciones en curso. No habilita el scheduler del
-   monolito todavía.
-2. El dueño restaura la capacidad ECS aprobada, espera que la tarea pase health
-   checks y prueba directamente el origen del monolito.
-3. Si el rollback requiere devolver jobs, el dueño habilita los schedulers ECS
-   afectados solo después de verificar que sus schedules AWS siguen `DISABLED`.
-4. El dueño revierte únicamente las reglas Cloudflare necesarias al origen del
-   monolito, siguiendo [deploy-reads.md](deploy-reads.md) y
-   [deploy-writes.md](deploy-writes.md). Verifica cada ruta pública y conserva
-   status, hora y request ID para investigar.
-5. Si hubo una diferencia financiera, el dueño congela más escrituras y
-   conserva filas, balances y logs para conciliación. No borra ni reejecuta
-   movimientos como parte de la reversa.
+The recurring schedule processes one occurrence per row and advances its date
+in the same transaction as the financial movement. Keep evidence from initial
+runs and verify balances and dates. Stop promotion and roll back on a duplicate
+movement or unexpected balance.
 
-## NO VERIFICADO
+## Rollback
 
-- Cuenta/región AWS objetivo, cluster y service ECS, tareas activas, control de
-  mantenimiento, endpoints y estado real de las schedules.
-- Reglas, precedencia, canario, origen y comando de cambio/reversa de
-  Cloudflare. Este checkout no contiene configuración ni IDs de Cloudflare.
-- Destino definitivo o retiro de endpoints fuera de Alcance 3 y de los
-  schedulers excluidos en `docs/alcance3-pendientes.md`. Hasta que el dueño lo
-  resuelva, el corte total de ECS no está listo.
-- Parámetros SSM y recursos de stage, clientes Cognito, pruebas de producción,
-  volumen del backlog recurrente, observación posterior y aceptación del
-  dueño.
-- El estado real de los locks y schedules en AWS/ECS no se verificó aquí. La prueba del contrato Go/ShedLock se ejecuta únicamente en el compose aislado y no autoriza el cambio de propietario en producción.
-- `accountHardDeletion` se probó contra PostgreSQL desechable con fakes S3/Cognito; identidad real, cifrado/bucket, eliminación en Cognito, fallos externos y aceptación del dry-run siguen **NO VERIFICADO** en stage. `rateLimitBucketCleanup` no se transfiere: su retiro ocurre solo junto al apagado de ECS y se acepta la pérdida de cuota individual mientras la política de throttle por ruta siga pendiente de medición.
+**Canary failure before ECS stops:** return only the affected Cloudflare rule
+to its previous monolith origin and repeat the public check. Keep other routes
+as they are. Do not enable the monolith scheduler while its AWS schedule is
+active.
+
+**Failure after ECS stops or schedules are enabled:**
+
+1. Set migrated AWS schedules to DISABLED with an approved plan and wait for
+   in-flight invocations to finish. Do not re-enable the monolith scheduler yet.
+2. Restore the approved ECS capacity, wait for health checks, and test the
+   monolith origin directly.
+3. Re-enable affected ECS schedulers only after confirming their AWS schedules
+   remain DISABLED.
+4. Return only affected Cloudflare rules to the monolith, in the same gradual
+   order. Verify each public route and record status, time, and request ID.
+5. If financial behavior differed, freeze further writes and preserve rows,
+   balances, and logs for reconciliation. Do not delete or replay movements as
+   part of rollback.
+
+## Not verified
+
+- Target AWS account/region, cluster and ECS service, running tasks, maintenance
+  controls, endpoints, and actual schedule state.
+- Cloudflare rules, precedence, canary, origins, and rollback commands. This
+  checkout has no Cloudflare configuration or IDs.
+- Final destination or retirement decision for routes marked pending/excluded
+  in the v2 map, and for jobs that are not transferred. ECS cannot be fully
+  retired until the owner resolves these.
+- SSM parameters, stage resources, Cognito clients, production tests,
+  recurrence backlog, post-cutover observation, and owner acceptance.
+- Actual lock and schedule state in AWS/ECS. The Go/ShedLock contract test runs
+  only in isolated Compose and does not authorize a production ownership change.
+- accountHardDeletion has been tested against disposable PostgreSQL with S3 and
+  Cognito fakes. Real identity, bucket encryption, Cognito deletion, external
+  failures, and dry-run acceptance remain unverified in stage. rateLimitBucketCleanup
+  is retired only when ECS stops; this accepts loss of the per-user quota while
+  route throttling remains unmeasured.

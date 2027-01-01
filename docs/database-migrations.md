@@ -82,11 +82,14 @@ an `ALTER DEFAULT PRIVILEGES ... GRANT SELECT ON TABLES TO bflow_go_ro` in the
 same migration. It starts after V46 so the historical migrations remain byte
 identical. Review grants against the actual role matrix before merging.
 
-## Current deployment boundary
+## Release ordering
 
-The pipeline migrates the database but cannot yet perform an automatic Lambda
-release: the repo's current CI validates Go and Terraform but does not have a
-Lambda deployment job or remote Terraform state configured. Production
-migrations are therefore manual and must be followed by the existing approved
-Lambda deployment procedure. Put migration and Lambda deployment in one
-workflow with an explicit job dependency when deployment automation is ready.
+`.github/workflows/database-migrations.yml` and BFlow-Infrastructure's
+`deploy-serverless.yml` are separate manual workflows; there is no job
+dependency between them. The migration owner must verify the migration result
+before the operator starts the Serverless deployment. The central workflow uses
+the environment's S3 backend configuration and stops unless
+`TF_STATE_READY=true`; that guard does not itself prove that state was imported
+or that the plan is safe. Follow the [deployment pipeline](deployment-pipeline.md)
+and verify the saved plan before approval. Keep schema changes compatible with
+both old and new Lambda versions through the cutover.

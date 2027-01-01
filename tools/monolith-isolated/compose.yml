@@ -152,7 +152,6 @@ services:
       RECEIPT_OCR_RESULTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:unused
       TEXTRACT_SNS_ROLE_ARN: arn:aws:iam::000000000000:role/unused
       GMAIL_IMPORT_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
-      FIREBASE_ENABLED: "false"
       LOGO_URL: http://localhost/unused
       WOMPI_CLIENT_ID: local-only
       WOMPI_CLIENT_SECRET: local-only
@@ -219,7 +218,6 @@ services:
       RECEIPT_OCR_RESULTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:unused
       TEXTRACT_SNS_ROLE_ARN: arn:aws:iam::000000000000:role/unused
       GMAIL_IMPORT_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
-      FIREBASE_ENABLED: "false"
       LOGO_URL: http://localhost/unused
       WOMPI_CLIENT_ID: local-only
       WOMPI_CLIENT_SECRET: local-only
@@ -283,7 +281,6 @@ services:
       RECEIPT_OCR_RESULTS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:unused
       TEXTRACT_SNS_ROLE_ARN: arn:aws:iam::000000000000:role/unused
       GMAIL_IMPORT_QUEUE_URL: http://127.0.0.1:9/000000000000/unused
-      FIREBASE_ENABLED: "false"
       LOGO_URL: http://localhost/unused
       WOMPI_CLIENT_ID: local-only
       WOMPI_CLIENT_SECRET: local-only

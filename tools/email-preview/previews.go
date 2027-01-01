@@ -32,12 +32,6 @@ func (store previewNotificationStore) Recipient(context.Context, string) (effect
 	return effects.Recipient{Email: "member@example.test", Name: "Alex Example", Language: store.locale}, nil
 }
 
-func (previewNotificationStore) EnabledTokens(context.Context, string) ([]effects.DeviceToken, error) {
-	return nil, nil
-}
-
-func (previewNotificationStore) DisableToken(context.Context, string) error { return nil }
-
 func renderPreviews(locale string) ([]preview, error) {
 	if locale != "en" && locale != "es" {
 		return nil, fmt.Errorf("unsupported locale %q; use en or es", locale)
@@ -59,7 +53,7 @@ func previewSteps(ctx context.Context, sender *captureSender, settings effects.E
 	accountMailer := effects.NewAccountDeletionMailer(sender, settings)
 	templateMailer := effects.NewTemplateMailer(sender, settings)
 	walletMailer := effects.NewWalletInvitationMailer(sender, settings.LogoURL, settings.SupportEmail, settings.FrontendURL)
-	budgetMailer := effects.NewNotificationDispatcher(previewNotificationStore{locale: locale}, sender, nil, settings)
+	budgetMailer := effects.NewNotificationDispatcher(previewNotificationStore{locale: locale}, sender, settings)
 	return []previewStep{
 		{"account deletion requested", locale, func() error {
 			return accountMailer.SendRequested(ctx, "member@example.test", "Alex Example", locale, time.Date(2027, 1, 15, 12, 0, 0, 0, time.UTC))

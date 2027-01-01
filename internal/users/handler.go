@@ -137,7 +137,7 @@ func lifecycleSuccess(key string, request apigw.Request) (any, error) {
 	body, err := json.Marshal(struct {
 		Success   bool      `json:"success"`
 		Message   string    `json:"message"`
-		Data      any       `json:"data"`
+		Data      any       `json:"data,omitempty"`
 		Timestamp time.Time `json:"timestamp"`
 		Path      string    `json:"path"`
 	}{true, message, nil, time.Now().UTC(), request.Path})
@@ -158,9 +158,9 @@ func mapUserError(err error) error {
 	case errors.Is(err, ErrPictureNotFound):
 		return httpx.NewAPIError(http.StatusNotFound, "RESOURCE_NOT_FOUND", "Profile picture not found", err)
 	case errors.Is(err, ErrAccountNotActive):
-		return httpx.NewAPIError(http.StatusConflict, "CONFLICT", "User account is not active", err)
+		return httpx.NewAPIError(http.StatusConflict, "CONFLICT", "User account is not active.", err)
 	case errors.Is(err, ErrDeletionNotPending):
-		return httpx.NewAPIError(http.StatusConflict, "CONFLICT", "User account has no pending deletion", err)
+		return httpx.NewAPIError(http.StatusConflict, "CONFLICT", "The account does not have a pending deletion.", err)
 	case errors.Is(err, ErrAvatarInvalid), errors.Is(err, ErrAvatarTooLarge):
 		return httpx.ValidationFailure(err.Error(), nil)
 	case errors.Is(err, ErrEmailTaken):

@@ -1,32 +1,28 @@
-# ADR-0004: modos de redondeo de dinero
+# ADR-0004: money rounding modes
 
-**Estado:** Aprobado para Fase 1; usar HALF_UP de Java para negativos y devolver
-error tipado por overflow.
+**Status:** Approved for Phase 1: use Java HALF_UP for negative values and
+return a typed overflow error.
 
-La tabla se obtuvo leyendo solamente las expresiones de cálculo de
-`BudgetCalculationService.java`, `BudgetService.java` y
-`ServiceDashboard.java` en el checkout local del monolito. Los modos se
-mantienen explícitos por operación; no se infieren unos de otros.
+The table was derived only from the calculation expressions in
+BudgetCalculationService.java, BudgetService.java, and ServiceDashboard.java in
+the local monolith checkout. Keep the modes explicit for each operation; do
+not infer one from another.
 
-| Cálculo | Modo Java | Fuente | Alcance de valores negativos |
+| Calculation | Java mode | Source | Negative-value scope |
 |---|---|---|---|
-| Porcentaje de presupuesto (división con escala 2 antes de tomar el entero) | HALF_UP | `bflow/budget/services/BudgetCalculationService.java` | `spent` proviene de sumar gastos; el cálculo no impone signo. Restricciones/datos: NO VERIFICADO. |
-| Promedio diario de presupuesto | HALF_UP | `bflow/budget/services/BudgetService.java` | Divide `base.getSpent()`; el cálculo no impone signo. Restricciones/datos: NO VERIFICADO. |
-| Promedio anual a la fecha de ingresos y gastos del dashboard | HALF_EVEN | `bflow/dashboard/service/ServiceDashboard.java` | Sin guarda de signo en la expresión. Restricciones/datos: NO VERIFICADO. |
-| Cambio porcentual del dashboard | HALF_EVEN | `bflow/dashboard/service/ServiceDashboard.java` | El denominador usa `previous.abs()`: la fórmula contempla `previous < 0`; posibilidad de esos totales en producción: NO VERIFICADO. |
-| Distribuciones porcentuales del dashboard | HALF_EVEN | `bflow/dashboard/service/ServiceDashboard.java` | Los operandos proceden de agregados; restricciones/datos: NO VERIFICADO. |
+| Budget percentage (divide at scale 2 before converting to integer) | HALF_UP | bflow/budget/services/BudgetCalculationService.java | spent sums expenses; the calculation does not enforce a sign. Data/schema constraints: NOT VERIFIED. |
+| Daily budget average | HALF_UP | bflow/budget/services/BudgetService.java | Divides base.getSpent(); the calculation does not enforce a sign. Data/schema constraints: NOT VERIFIED. |
+| Year-to-date income and expense averages on the dashboard | HALF_EVEN | bflow/dashboard/service/ServiceDashboard.java | The expression has no sign guard. Data/schema constraints: NOT VERIFIED. |
+| Dashboard percentage change | HALF_EVEN | bflow/dashboard/service/ServiceDashboard.java | The denominator uses previous.abs(), so the formula allows previous < 0; whether such totals occur in production is NOT VERIFIED. |
+| Dashboard percentage distributions | HALF_EVEN | bflow/dashboard/service/ServiceDashboard.java | Operands come from aggregates; data/schema constraints: NOT VERIFIED. |
 
-El cálculo del porcentaje de presupuesto redondea primero el porcentaje a dos
-decimales y después convierte a entero, truncando la fracción restante. La
-migración debe conservar ambas etapas y sus escalas, no sustituirlas por un
-redondeo directo a entero.
+Budget percentage first rounds to two decimal places and then converts to an
+integer, truncating the remaining fraction. Preserve both stages and scales;
+do not replace them with direct rounding to an integer.
 
-## Diferencia encontrada en Go
+## Current implementation
 
-`roundRationalHalfUp` actual trunca hacia cero con valores negativos y no
-implementa el HALF_UP de Java para ellos; además convierte el resultado con
-`Int64()` sin validar rango. Las entradas negativas y el overflow están
-registrados en [`../refactor-findings.md`](../refactor-findings.md). La
-aprobación permite alinear negativos con Java y rechazar resultados fuera de
-rango; las restricciones de datos que determinan la frecuencia de esos casos
-siguen **NO VERIFICADO**.
+internal/platform/money/rounding.go applies the Java modes and returns
+ErrOutOfRange when the integer does not fit. Rounding, budget, and dashboard
+tests cover negative ties and range limits. The frequency of negative values
+in production data remains NOT VERIFIED.

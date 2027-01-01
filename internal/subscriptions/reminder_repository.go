@@ -6,10 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/diazzzdev/bflow-serverless/internal/platform/effects"
-	"github.com/diazzzdev/bflow-serverless/internal/platform/pg"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -125,13 +122,13 @@ func (repository *postgresRepository) RecordReminderFailure(ctx context.Context,
 	return nil
 }
 
-func (repository *postgresRepository) PersistReminderNotification(ctx context.Context, key, userID, _ string, title, message string) (string, error) {
+func (repository *postgresRepository) PersistReminderNotification(ctx context.Context, key, userID, _ string, title, message string) error {
 	id := notificationUUID(key)
 	_, err := repository.database.Exec(ctx, `INSERT INTO notifications(id,user_id,type,title,message,reference_id,"read",created_at) VALUES($1::uuid,$2::uuid,'SUBSCRIPTION_RENEWAL',$3,$4,NULL,false,now()) ON CONFLICT(id) DO NOTHING`, id, userID, title, message)
 	if err != nil {
-		return "", fmt.Errorf("persist renewal notification: %w", err)
+		return fmt.Errorf("persist renewal notification: %w", err)
 	}
-	return id, nil
+	return nil
 }
 
 func (repository *postgresRepository) CompleteReminder(ctx context.Context, key, subscriptionID string, now time.Time) error {
@@ -153,52 +150,4 @@ func reminderStageColumn(stage string) (string, error) {
 	default:
 		return "", fmt.Errorf("unknown renewal reminder stage %q", stage)
 	}
-}
-
-type reminderNotificationStore struct {
-	database pg.Queryer
-	executor interface {
-		Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-	}
-}
-
-// NewReminderNotificationStore creates the in-app notification persistence adapter.
-func NewReminderNotificationStore(database pg.Queryer, executor interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}) effects.NotificationStore {
-	return &reminderNotificationStore{database: database, executor: executor}
-}
-func (store *reminderNotificationStore) Recipient(ctx context.Context, userID string) (effects.Recipient, error) {
-	var recipient effects.Recipient
-	err := store.database.QueryRow(ctx, `SELECT email,COALESCE(name,''),COALESCE(language,'es') FROM users WHERE id=$1::uuid`, userID).Scan(&recipient.Email, &recipient.Name, &recipient.Language)
-	if err != nil {
-		return effects.Recipient{}, fmt.Errorf("load renewal notification recipient: %w", err)
-	}
-	return recipient, nil
-}
-func (store *reminderNotificationStore) EnabledTokens(ctx context.Context, userID string) ([]effects.DeviceToken, error) {
-	rows, err := store.database.Query(ctx, `SELECT id::text,token FROM notification_device_tokens WHERE user_id=$1::uuid AND enabled=true`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("load renewal notification devices: %w", err)
-	}
-	defer rows.Close()
-	tokens := make([]effects.DeviceToken, 0)
-	for rows.Next() {
-		var token effects.DeviceToken
-		if err := rows.Scan(&token.ID, &token.Token); err != nil {
-			return nil, fmt.Errorf("scan renewal notification device: %w", err)
-		}
-		tokens = append(tokens, token)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate renewal notification devices: %w", err)
-	}
-	return tokens, nil
-}
-func (store *reminderNotificationStore) DisableToken(ctx context.Context, id string) error {
-	_, err := store.executor.Exec(ctx, `UPDATE notification_device_tokens SET enabled=false,updated_at=now() WHERE id=$1::uuid`, id)
-	if err != nil {
-		return fmt.Errorf("disable invalid renewal device token: %w", err)
-	}
-	return nil
 }

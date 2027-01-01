@@ -1,50 +1,72 @@
-# ADR-0011: modelo de ejecución y coordinación de jobs
+# ADR-0011: job execution and coordination model
 
-- Estado: Aceptado para las migraciones actuales; las recomendaciones futuras quedan sujetas a paridad y revisión propia.
-- Fecha: 2026-12-29.
-- Alcance: los once métodos protegidos por `@SchedulerLock` en el monolito y sus destinos serverless.
+- **Status:** Accepted for current migrations; future design changes require
+  separate parity and review.
+- **Date:** 2026-12-29
+- **Scope:** The eleven monolith methods protected by @SchedulerLock and their
+  serverless destinations.
 
-## Evidencia y decisión por job
+> This ADR records migration decisions, not current handler ownership. See
+> [job ownership](../job-ownership.md) for this checkout and
+> [production readiness](../production-readiness.md) for stage gates.
 
-Las rutas de evidencia de backend son relativas a `Platform/` y apuntan al checkout `BFlow-Backend` de solo lectura. El código no contiene métricas ni un límite de cardinalidad para estos jobs. “Tamaño típico” se describe por la unidad de trabajo y por los límites explícitos que sí aparecen en código; no se inventan volúmenes. Los listados sin `LIMIT` pueden crecer con los datos.
+## Decisions
 
-| Job / clase | Clasificación y evidencia observada | Tamaño de trabajo que el código permite inferir | Modelo recomendado |
-|---|---|---|---|
-| `recurringTransactions` | **Candidato a fan-out**: lista recurrencias debidas y recorre una por una (`BFlow-Backend/src/main/java/bflow/recurring/services/RecurringExecutionService.java:99-113`). Un fallo puede enviar un email (`:120-154`). No hace una consulta de usuarios; cada recurrencia pertenece a un usuario. | Una invocación puede recibir todas las filas debidas; no hay límite en el query del repositorio. Unidad: una recurrencia por transacción aislada. | En este bloque, un worker Lambda con límite configurable, orden por `next_execution_date` y lock compartido `recurringTransactions`. El fan-out con SQS queda fuera de alcance; no cambiar el diseño del job aquí. |
-| `rateLimitBucketCleanup` | **Lote simple**: el scheduler delega a `BucketStorageService.cleanup()` (`BFlow-Backend/src/main/java/bflow/rate_limit/scheduler/RateLimitCleanupTask.java:26-30`). La implementación de memoria elimina entradas expiradas recorriendo el mapa (`BFlow-Backend/src/main/java/bflow/rate_limit/service/InMemoryBucketStorageService.java:77-87`). No itera usuarios ni hace llamadas externas. | Un recorrido de las claves de bucket de esa instancia de JVM; el número depende del uso del rate limiter. | Proponer retirarlo al apagar ECS: Go no mantiene ese mapa en memoria y el límite HTTP entra por API Gateway. Mantener el scheduler del monolito hasta el corte; no crear una schedule Go. La cuota por ruta del gateway no conserva la cuota independiente por usuario; esa diferencia está documentada en ADR-0003. |
-| `accountHardDeletion` | **Candidato a fan-out**: lista cuentas `PENDING_DELETION` vencidas e itera por usuario (`BFlow-Backend/src/main/java/bflow/auth/scheduler/AccountHardDeletionTask.java:25-49`). Por usuario borra datos asociados y llama a Cognito y S3 (`BFlow-Backend/src/main/java/bflow/auth/services/ServiceAccountHardDelete.java:121-127,145-155`). | Sin límite de usuarios por invocación; el trabajo de cada usuario crece con wallets, recibos, pagos y contribuciones. | Un mensaje SQS por usuario con idempotencia, concurrencia acotada y DLQ; diseño futuro en `docs/job-fanout-design.md`. |
-| `gmailOAuthStateCleanup` | **Lote simple**: una operación de repositorio para borrar estados expirados (`BFlow-Backend/src/main/java/bflow/gmail/scheduler/GmailOAuthStateCleanupTask.java:19-24`). No itera usuarios ni llama proveedores externos. | Filas de estado OAuth expiradas por ejecución; la cardinalidad depende del backlog. | Un job de limpieza simple, protegido por `gmailOAuthStateCleanup`; conservar el comportamiento derivado del repositorio al portarlo. |
-| `gmailAutoSync` | **Candidato a fan-out**: recorre integraciones conectadas con wallet y llama a Gmail por cada usuario (`BFlow-Backend/src/main/java/bflow/gmail/service/GmailAutoSyncScheduler.java:12-31`). El código limita cada sincronización a 100 mensajes (`:18,28-30`). | Un trabajo por integración elegible; máximo explícito de 100 mensajes por usuario en esa sincronización, sin límite de usuarios por tick. | Un mensaje SQS por usuario, concurrencia limitada y deduplicación persistente; diseño futuro en `docs/job-fanout-design.md`. |
-| `idempotencyCleanup` | **Lote simple**: elimina claves expiradas mediante una operación de repositorio (`BFlow-Backend/src/main/java/bflow/common/idempotency/scheduler/IdempotencyCleanupTask.java:27-32`). No itera usuarios ni realiza llamadas externas. | Un `DELETE` cuyo número de filas depende de claves expiradas. | Un único borrado set-based. El worker Go conserva el nombre de lock `idempotencyCleanup`. |
-| `walletInvitationCleanup` | **Lote simple**: actualiza en bloque invitaciones pendientes expiradas (`BFlow-Backend/src/main/java/bflow/wallet/scheduler/WalletInvitationCleanupTask.java:55-70`; `BFlow-Backend/src/main/java/bflow/wallet/repository/RepositoryWalletInvitation.java:124-151`). No itera usuarios ni llama servicios externos. | Una actualización set-based; cantidad de filas depende del backlog de invitaciones vencidas. | Una sola operación de base de datos, con el lock `walletInvitationCleanup`. |
-| `storedFileCleanup` | **Candidato a fan-out**: borra filas huérfanas, devuelve las claves y llama a S3 una vez por archivo (`BFlow-Backend/src/main/java/bflow/storage/scheduler/StoredFileCleanupTask.java:65-80`; `BFlow-Backend/src/main/java/bflow/storage/repository/RepositoryStoredFile.java:89-113`). No itera usuarios. | Una llamada S3 por archivo encontrado; no hay límite de archivos en el query ni en el bucle. | Mantener una invocación simple mientras se migra; paginar y aislar reintentos por objeto antes de considerar SQS en un ADR posterior. |
-| `flagOverdueSubscriptions` | **Lote simple**: carga suscripciones vencidas y guarda cada cambio de estado (`BFlow-Backend/src/main/java/bflow/subscription/scheduler/SubscriptionRenewalScheduler.java:58-94`). Itera suscripciones, no usuarios, y no llama a un proveedor externo. | Todos los registros que cumplan la fecha y estado; sin límite en la consulta. | Un job de base de datos en lote; preservar filtros y actualización de estado en paridad. |
-| `sendRenewalReminders` | **Candidato a fan-out**: itera suscripciones próximas a renovar; las anuales generan un checkout Wompi, y cada candidata recibe email y notificación (`BFlow-Backend/src/main/java/bflow/subscription/scheduler/SubscriptionRenewalScheduler.java:99-149`). | Una candidata por suscripción en ventanas de 14 días (anual) o 3 días (mensual); no hay límite por tick. | Un mensaje SQS por usuario elegible, concurrencia limitada, DLQ e idempotencia por recordatorio lógico; diseño futuro en `docs/job-fanout-design.md`. |
-| `reconcilePendingSubscriptions` | **Candidato a fan-out**: lista activaciones pendientes y llama a Wompi por suscripción; puede desactivar el enlace del proveedor (`BFlow-Backend/src/main/java/bflow/subscription/services/SubscriptionReconciliationService.java:38-87,153-163`). No consulta usuarios como lote separado; cada fila se asocia a un usuario. | Una llamada de consulta por suscripción pendiente que necesita reconciliación, sin límite en el listado. | Mantener un lote simple con límites y rate limiting al migrar; evaluar SQS por suscripción en un ADR aparte, dado el efecto externo Wompi. |
+- Preserve each monolith @SchedulerLock name in Go. The shared database lock
+  prevents overlap, but does not authorize enabling EventBridge while ECS still
+  owns a job. Stop the monolith scheduler and wait for active executions before
+  enabling its AWS schedule.
+- Prefer a set-based database operation for simple cleanup jobs. Keep
+  multi-row financial work isolated by recurrence/operation. Consider SQS
+  fan-out only in a separate ADR after measuring limits and testing retries,
+  idempotency, concurrency, and external effects.
+- Keep rateLimitBucketCleanup in the monolith until ECS is stopped, then retire
+  it. Do not create a Go schedule; API Gateway route throttling does not retain
+  the monolith's per-user quota.
+- Keep the Q-C file cleanup behavior documented in the current code/test
+  evidence: Go deletes only files with no references in any state and writes
+  an audit row per file. The monolith deletes old PENDING files even when
+  referenced and does not write that audit row; unreferenced objects have the
+  same outcome.
 
-## Contrato de lock compartido
+## Shared lock contract
 
-V44 crea `shedlock(name, lock_until, locked_at, locked_by)` (`BFlow-Backend/src/main/resources/db/migration/V44__scheduled_task_locks.sql:1-6`). `SchedulingErrorConfiguration.lockProvider` usa `JdbcTemplateLockProvider` con `usingDbTime()` y `@EnableSchedulerLock(defaultLockAtMostFor = "PT1H")`; ninguna de las once anotaciones cambia `lockAtMostFor` o `lockAtLeastFor` (`BFlow-Backend/src/main/java/bflow/common/scheduling/SchedulingErrorConfiguration.java:31-44`).
+V44 creates shedlock(name, lock_until, locked_at, locked_by)
+(BFlow-Backend/src/main/resources/db/migration/V44__scheduled_task_locks.sql).
+The monolith uses JdbcTemplateLockProvider with database time and a default
+maximum lock duration of one hour. No scheduler annotation overrides the
+default lock durations.
 
-El código fuente local del proveedor JDBC ShedLock 7.10.1 confirma el contrato PostgreSQL de hora de BD: insertar la fila o actualizarla solo cuando `lock_until <= timezone('utc', CURRENT_TIMESTAMP)`; calcular `lock_until` con `make_interval`; al liberar, escribir el máximo entre `locked_at + lockAtLeastFor` y la hora de BD, filtrando por `name` y `locked_by`. Con `lockAtLeastFor` por defecto cero, la liberación deja `lock_until` en hora de BD. No borra la fila ni limpia `locked_by` o `locked_at`. El límite por defecto es una hora.
+ShedLock inserts a row or updates it only after the existing lock expires. On
+release it sets lock_until to the later of locked_at + lockAtLeastFor and
+database time, filtered by name and locked_by. With the default zero
+lockAtLeastFor, this releases at database time and leaves the row in place.
 
-Los workers Go usan los nombres exactos `recurringTransactions`, `idempotencyCleanup`, `walletInvitationCleanup` y `storedFileCleanup`. El rol runtime `bflow_go_rw` recibe `SELECT, INSERT, UPDATE` en `shedlock` mediante `docs/sql/bflow_go_rw.sql`; `SELECT` es necesario para las columnas de conflicto y propietario que ShedLock también evalúa. Los otros nombres pendientes son `accountHardDeletion`, `gmailOAuthStateCleanup`, `gmailAutoSync`, `flagOverdueSubscriptions`, `sendRenewalReminders` y `reconcilePendingSubscriptions`. `rateLimitBucketCleanup` queda como propuesta de retiro al cortar ECS.
+The Go runtime role bflow_go_rw needs SELECT, INSERT, and UPDATE on shedlock;
+docs/sql/bflow_go_rw.sql grants these permissions only on that table. The
+shared lock is additional protection, not a substitute for explicit scheduler
+ownership and cutover.
 
-El lock compartido protege contra ejecución simultánea. EventBridge permanece `DISABLED` por defecto y solo se habilita después del corte explícito del dueño; el lock no autoriza a habilitar una schedule mientras ECS aún sea dueño del job.
+## Approved recurring-worker difference J2
 
-## Divergencia autorizada J2
+The Go recurring worker defaults to at most 500 rows per invocation
+(RECURRING_MAX_PER_INVOCATION) and reserves ten seconds before the Lambda
+deadline (RECURRING_DEADLINE_MARGIN). Rows are ordered by
+next_execution_date, id; rows over the limit continue on the next tick. Each
+recurrence has its own transaction. This differs from the monolith when the
+backlog exceeds the limit or the Lambda deadline approaches. Keep the change in
+a separate commit; it adds no SQS and changes no individual recurrence
+behavior.
 
-La migración del worker recurrente limita cada invocación a 500 filas por defecto (`RECURRING_MAX_PER_INVOCATION`, configurable) y reserva 10 segundos antes del deadline de Lambda (`RECURRING_DEADLINE_MARGIN`, configurable). Las filas se obtienen en orden `next_execution_date, id`; el query devuelve el total debido y solo materializa hasta el tope. Las restantes continúan en el siguiente tick. Cada recurrencia conserva su transacción propia; el bucle no abre una transacción envolvente. Esto difiere del monolito cuando el backlog supera el límite o el deadline se acerca. El cambio queda aislado en un commit propio, con pruebas de límite y deadline; no incorpora SQS ni cambia el flujo de una recurrencia individual.
+## Verification and limits
 
-## Verificación
+Local isolated tests verified recurring-worker limits/deadlines and two-way
+ShedLock interoperability for recurringTransactions, idempotencyCleanup,
+walletInvitationCleanup, and storedFileCleanup. The Q-C Docker probe compared
+invitation and file cleanup transitions, rows, S3-stub objects, and audit
+records. These checks used disposable databases and did not query AWS.
 
-- J2: `go test -count=1 -v ./internal/recurring` pasó dentro del contenedor aislado. Incluye más recurrencias que el tope, el siguiente tick, margen de deadline corto, logs estructurados y lectura de configuración.
-- J3: `go test -count=1 -v ./internal/platform/joblock` pasó con la base desechable del compose. Para `recurringTransactions`, `idempotencyCleanup`, `walletInvitationCleanup` y `storedFileCleanup`, Go tomó el lock y el `DefaultLockingTaskExecutor` del monolito omitió el callback; luego el `LockProvider` del monolito tomó el lock y Go no lo adquirió. El probe construye el provider mediante `SchedulingErrorConfiguration.lockProvider` del monolito compilado.
-- Q-C: el probe de tareas invocó los beans reales de invitaciones y archivos en el monolito compilado; el handler Go procesó fixtures equivalentes en la otra base aislada y comparó transiciones, filas, objetos S3 del stub y auditoría. La interop de ShedLock también incluye ambos nombres nuevos.
-- Divergencia Q-C autorizada por el pedido: Go elimina solo archivos sin referencias en todos los estados y registra una fila de auditoría por archivo. El query del monolito elimina `PENDING` antiguo aunque tenga referencia y no registra ese audit record; los `UPLOADED` antiguos solo se eliminan si no tienen referencias. El test demuestra esta diferencia con un recibo pendiente referenciado. Los objetos no referenciados mantienen el mismo resultado.
-- `rateLimitBucketCleanup` no se porta. La propuesta de retiro se aplica solo al corte de ECS; ADR-0003 describe los límites por ruta del API Gateway y su falta de cuota por usuario.
-- No se consultó ni modificó estado remoto de EventBridge; las schedules siguen `DISABLED` por defecto en Terraform.
-
-## NO VERIFICADO
-
-- Estado de schedulers, locks y schedules en AWS/ECS o producción.
+EventBridge remains DISABLED by default. Actual scheduler, lock, and schedule
+state in AWS/ECS or production is NOT VERIFIED. See [ADR-0003](0003-read-api-edge.md)
+for the rate-limit difference and [cutover plan](../cutover-plan.md) for the
+ownership sequence.

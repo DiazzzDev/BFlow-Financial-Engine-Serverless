@@ -7,13 +7,11 @@ import (
 	"github.com/diazzzdev/bflow-serverless/internal/authz"
 )
 
-// Repository persists notification records and device registrations.
+// Repository reads notification records and marks them as read.
 type Repository interface {
 	ListNotifications(context.Context, string) ([]Notification, error)
 	UnreadCount(context.Context, string) (int64, error)
 	MarkRead(context.Context, string, string) error
-	RegisterDevice(context.Context, string, string, string) error
-	UnregisterDevice(context.Context, string, string) error
 }
 
 // UserResolver is the public type used by this package.
@@ -24,8 +22,6 @@ type Service interface {
 	List(context.Context, string) ([]Notification, error)
 	UnreadCount(context.Context, string) (int64, error)
 	MarkRead(context.Context, string, string) error
-	RegisterDevice(context.Context, string, string, string) error
-	UnregisterDevice(context.Context, string, string) error
 }
 
 type service struct {
@@ -60,22 +56,6 @@ func (service *service) MarkRead(ctx context.Context, subject, notificationID st
 		return err
 	}
 	return service.repository.MarkRead(ctx, userID, notificationID)
-}
-
-func (service *service) RegisterDevice(ctx context.Context, subject, token, platform string) error {
-	userID, err := service.resolve(ctx, subject, authz.NotificationsList)
-	if err != nil {
-		return err
-	}
-	return service.repository.RegisterDevice(ctx, userID, token, platform)
-}
-
-func (service *service) UnregisterDevice(ctx context.Context, subject, token string) error {
-	userID, err := service.resolve(ctx, subject, authz.NotificationsList)
-	if err != nil {
-		return err
-	}
-	return service.repository.UnregisterDevice(ctx, userID, token)
 }
 
 func (service *service) resolve(ctx context.Context, subject string, operation authz.ReadOperation) (string, error) {

@@ -1,31 +1,11 @@
 # Parity exceptions
 
-The endpoint checker reads the exception table below. `partial` requires a static Docker parity test and a `PARCIAL` marker in `v2-endpoint-map.json`; it records an external success path that the isolated monolith cannot safely exercise. `missing-case` is reserved for code-present Q26 lifecycle routes kept disabled while the local fake-based deletion tests run. Each exception names unit/fake evidence and an owner stage check.
-
-## Q-D: las 24 rutas del gap inicial
-
-Antes de añadir pruebas, se detectaron 24 operaciones con código Go/Terraform y
-sin un caso de paridad estático. El run aislado del 2026-12-30 añadió y ejecutó
-casos Docker para 20; cuatro rutas de autenticación tienen comparación parcial
-porque el camino exitoso depende de Cognito. Las 20 rutas reproducibles fueron:
-
-| Motivo inicial | Operaciones | Caso ejecutado |
-| --- | --- | --- |
-| No había caso escrito: invitaciones | POST `/api/v1/wallets/{walletId}/invitations`; POST `/api/v1/wallets/invitations/{token}/accept`; POST `/api/v1/wallets/invitations/{token}/reject`; POST `/api/v1/wallets/invitations/id/{invitationId}/accept`; POST `/api/v1/wallets/invitations/id/{invitationId}/reject`; GET `/api/v1/wallets/invitations`; GET `/api/v1/wallets/{walletId}/invitations/sent`; GET `/api/v1/wallets/{walletId}/collaborators/search`; DELETE `/api/v1/wallets/invitations/{invitationId}` | `wallet_invitation_{read,rejection,success}_integration_test.go` |
-| No había caso escrito: receipts y archivos con S3/cola local | POST `/api/v1/receipts`; POST `/api/v1/receipts/{id}/confirm`; POST `/api/v1/files/presigned-upload`; POST `/api/v1/files/{id}/complete` | `receipt_routes_integration_test.go`, `file_upload_lifecycle_integration_test.go`; usa base aislada, S3 stub y publisher fake. No invoca Textract/SQS real. |
-| No había caso escrito: notificaciones | POST y DELETE `/api/v1/notifications/devices`; PATCH `/api/v1/notifications/{id}/read` | `notification_writes_integration_test.go`; el registro/desregistro y filas se comparan con la configuración Firebase deshabilitada. |
-| No había caso escrito: perfil y documento | GET y PATCH `/api/v1/users/me`; GET `/api/v1/legal/{documentType}` | `users_profile_integration_test.go`, `legal_integration_test.go`; respuestas, estado PostgreSQL y bytes del documento se comparan. |
-| No había caso escrito: contacto/SES | POST `/api/v1/contact` | `contact_integration_test.go`; usa SES stub y compara la petición de correo capturada. |
-| Éxito depende de Cognito | POST `/api/v1/auth/session`; POST `/api/v1/auth/session/restore`; POST `/api/v1/auth/session/logout`; POST `/api/v1/auth/password` | `auth_session_integration_test.go` compara rechazo/validación en Docker; los caminos Cognito positivos usan fakes. Siguen como `partial` hasta prueba del dueño en stage. |
-
-En este inventario de operaciones no hubo rutas Gmail, Polar ni Google sin
-caso: esas dependencias corresponden a jobs/flows de proveedor y se registran
-separadamente como **NO VERIFICADO** en `production-readiness.md`. No se
-consideran paridad HTTP ejecutada por haber probado un fake. Q26 conserva cinco
-excepciones `missing-case` por el límite explícito de probar el borrado solo en
-DB local con fakes y mantener sus rutas deshabilitadas.
-
-The checker reports separately static case presence and the `EJECUTADA_EN_DOCKER` date recorded in the map. It cannot independently attest that date: GitHub CI does not start `tools/monolith-isolated`. The local Docker run must pass before recording it; CI enforces Go/Terraform mappings, static case presence, and exception documentation.
+The endpoint checker reads the exception table below. `partial` requires a
+static Docker parity test and a `PARCIAL` marker in `v2-endpoint-map.json`;
+`missing-case` records implemented routes whose HTTP behavior has not been
+compared with the monolith. Every row contains evidence and an owner stage
+check. CI checks mappings and static case presence; it cannot confirm that a
+local Docker run passed or that a stage check was completed.
 
 | Type | Method | RouteV1 | Reason | Evidence | OwnerStageTest |
 | --- | --- | --- | --- | --- | --- |
@@ -33,8 +13,5 @@ The checker reports separately static case presence and the `EJECUTADA_EN_DOCKER
 | partial | POST | /api/v1/auth/session/restore | Refreshing expired cookies calls Cognito. The no-refresh cookie clearing path is compared with the monolith. | internal/parity/auth_session_integration_test.go::TestAuthenticationRoutesMatchMonolithWithoutCognitoSideEffects; internal/session/handler_test.go::TestRestoreRefreshesExpiredTokensAndUpdatesRotatedCookies uses a fake provider. | In stage, restore a synthetic user's expired access/ID cookies with a valid refresh cookie; verify token rotation and cookie paths, then verify invalid refresh clears cookies. |
 | partial | POST | /api/v1/auth/session/logout | Revoking a present refresh token calls Cognito. Cookie clearing without a refresh token is compared with the monolith. | internal/parity/auth_session_integration_test.go::TestAuthenticationRoutesMatchMonolithWithoutCognitoSideEffects; internal/session/handler_test.go::TestLogoutClearsCookiesEvenWhenCognitoRevokeFails uses a fake provider. | In stage, revoke a synthetic user's refresh token; confirm the browser cookies are cleared even if Cognito revoke returns an error. |
 | partial | POST | /api/v1/auth/password | Setting a permanent password calls Cognito AdminSetUserPassword. Validation is compared with the monolith; the provider write uses a fake in unit tests. | internal/parity/auth_session_integration_test.go::TestAuthenticationRoutesMatchMonolithWithoutCognitoSideEffects; internal/session/handler_test.go::TestPasswordValidatesAndUsesAuthenticatedSubject and TestPasswordRejectsNonFederatedUsers. | In stage with an explicitly disposable federated test user, set a valid password and confirm Cognito accepts it; do not use a production user. |
-| missing-case | GET | /api/v1/users/{userId}/picture | Q26 is constrained to local DB tests and faked storage; lifecycle endpoints remain disabled during this change. | internal/users/account_handler_test.go::TestGetPictureIsPublicBinaryAndCached; internal/users/account_service_test.go::TestUpdatePictureStoresModeratedBytesAtFixedKey. | With a synthetic stage user, retrieve that user's avatar and verify cache/content headers and owner-scoped object behavior; keep lifecycle routes disabled. |
-| missing-case | PATCH | /api/v1/users/me/picture | Upload touches S3 and Rekognition, which are faked in the Q26 local tests; the route remains disabled. | internal/users/account_handler_test.go::TestPatchPictureRouteAcceptsMultipartFile; internal/users/account_service_test.go::TestUpdatePictureStoresModeratedBytesAtFixedKey and TestUpdatePictureRejectsSignatureAndOversizeBeforeStorage. | With a synthetic stage user and test image, verify accepted/rejected moderation paths and stored avatar replacement; do not use a real user's account. |
-| missing-case | GET | /api/v1/users/me/export | Q26 export is tested with the local seeded database; the profile lifecycle route is kept disabled from cutover. | internal/users/account_handler_test.go::TestExportIsDirectJSONAndNoStore; internal/users/account_service_test.go::TestCancelDeletionAndExport. | With a synthetic stage user, compare exported sections and no-store headers with the monolith; verify no other user's data is included. |
-| missing-case | DELETE | /api/v1/users/me | Account deletion combines PostgreSQL, S3, and Cognito changes. Q26 tests use a local disposable database and fake external providers; real execution remains NO VERIFICADO and the route stays disabled. | internal/users/account_service_test.go and internal/maintenance/account_deletion_integration_test.go cover local state, dry-run, partial failures, retries, and idempotency with fakes. | Do not call against a real account. In stage, use a disposable synthetic user, keep the hard-delete schedule disabled, and verify dry-run output and the request/cancel grace-period flow only. |
-| missing-case | POST | /api/v1/users/me/deletion/cancel | Cancellation mutates pending-deletion state and sends mail; Q26 tests use local DB and fake email effects; the route stays disabled. | internal/users/account_service_test.go::TestCancelDeletionAndExport; internal/platform/effects/account_deletion_email_test.go verifies requested/cancelled templates and recipients. | With a synthetic stage user, request deletion, cancel within 30 days, and verify state and email; never run the definitive deletion schedule. |
+| missing-case | GET | /api/v1/users/{userId}/picture | Q26 is constrained to local DB tests and faked storage; all five account routes remain disabled pending stage validation. | internal/users/account_handler_test.go::TestGetPictureIsPublicBinaryAndCached; internal/users/account_service_test.go::TestUpdatePictureStoresModeratedBytesAtFixedKey. | With a synthetic stage user, retrieve that user's avatar and verify cache/content headers and owner-scoped object behavior; keep all Q26 routes disabled until reviewed. |
+| missing-case | PATCH | /api/v1/users/me/picture | Upload touches S3 and Rekognition, which are faked in the Q26 local tests; the route remains disabled. | internal/users/account_handler_test.go::TestPatchPictureRouteAcceptsMultipartFile; internal/users/account_service_test.go::TestUpdatePictureStoresModeratedBytesAtFixedKey and TestUpdatePictureRejectsSignatureAndOversizeBeforeStorage. | With a synthetic stage user and test image, verify accepted/rejected moderation paths and stored avatar replacement; keep all Q26 routes disabled until reviewed. |

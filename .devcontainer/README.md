@@ -1,24 +1,28 @@
 # Devcontainer
 
-La imagen usa la versión menor Go 1.27 requerida por `go.mod`; el toolchain
-preciso del repo es Go 1.27.5. El tag `1-1.27-bookworm` no existe;
-`mcr.microsoft.com/devcontainers/go:1.27-bookworm` se verificó con
-`docker manifest inspect` y es el tag más cercano disponible.
-`golangci-lint` queda en 2.16.0, como `go-quality.yml`. Terraform queda en 1.17.3,
-la versión de `infra-ci.yml`; satisface `terraform/versions.tf` (`>= 1.10.0`).
+The image uses the Go 1.27 minor release required by `go.mod`; the repository
+toolchain is Go 1.27.5. The `1-1.27-bookworm` tag does not exist;
+`mcr.microsoft.com/devcontainers/go:1.27-bookworm` was verified with
+`docker manifest inspect` and is the closest available tag.
 
-## AWS de desarrollo
+`golangci-lint` is pinned to 2.16.0, as in `go-quality.yml`. Terraform 1.17.3
+is included for infrastructure work. Terraform configuration now lives in
+[BFlow-Infrastructure](https://github.com/DiazzzDev/BFlow-Infrastructure);
+that repository is the source of truth for its Terraform version and workflow.
 
-El contenedor no monta `~/.aws` ni importa credenciales del host. Configura
-Identity Center dentro del contenedor y elige un perfil de sandbox con permisos
-mínimos, preferiblemente de solo lectura:
+## AWS development
 
-```sh
+The container does not mount `~/.aws` or import credentials from the host.
+Configure IAM Identity Center inside the container and choose a sandbox profile
+with minimal permissions, preferably read-only:
+
+~~~sh
 aws configure sso --profile bflow-dev-readonly
 aws sso login --profile bflow-dev-readonly
 export AWS_PROFILE=bflow-dev-readonly
 aws sts get-caller-identity
-```
+~~~
 
-No guardes tokens, claves ni archivos de credenciales en el repo. Producción
-solo se toca con aprobación explícita del dueño y el rol de producción aprobado.
+Do not save tokens, keys, or credential files in the repository. Production
+access requires explicit approval from the owner and the approved production
+role.

@@ -1,40 +1,71 @@
-# ADR-0002: Acceso a Supabase PostgreSQL desde Lambda
+# ADR-0002: Supabase PostgreSQL access from Lambda
 
-- **Estado:** Aceptado, con parámetros de Supabase pendientes de verificación
-- **Fecha:** 2026-12-14
+- **Status:** Accepted; Supabase connection details still need verification
+- **Date:** 2026-12-14
 
-## Contexto
+## Context
 
-El monolito y las Lambdas comparten Supabase PostgreSQL. Flyway sigue siendo propiedad exclusiva del monolito: Go no ejecuta Flyway, no define migraciones y no cambia el esquema. Las escrituras de Go deben usar únicamente columnas/tablas que el monolito ya haya creado.
+The monolith and Lambdas share Supabase PostgreSQL. Flyway remains owned by the
+monolith: Go does not run Flyway, define migrations, or change the schema. Go
+writes may use only columns and tables already created by the monolith.
 
-Una Lambda puede escalar más rápido que el límite de conexiones de la base compartida. Cada entorno de ejecución conserva su propio pool de `pgx`; no existe un pool global compartido entre Lambdas.
+A Lambda can scale faster than the shared database connection limit. Each
+execution environment has its own pgx pool; Lambdas do not share one global
+pool.
 
-## Decisión
+## Decision
 
-1. Usar la URL del **pooler de Supabase en modo transacción** almacenada como SSM Standard SecureString. La aplicación recibe el nombre del parámetro en una variable de entorno y lo lee con `ssm:GetParameter(WithDecryption=true)` al iniciar el entorno; el valor se mantiene solo en memoria por entorno Lambda. La rotación no invalida automáticamente el valor de entornos ya calientes; requiere reciclarlos/desplegar una versión nueva. Terraform no lee ni escribe valores secretos y por ello no los guarda en state.
-2. No asociar las Lambdas a una VPC solo para acceder a Supabase público; se evita introducir NAT Gateway. Exigir conexión TLS en la URL (por ejemplo, `sslmode=require`).
-3. Configurar `pgxpool` con `MinConns=0`, `MaxConns=1` por entorno por defecto, cierre de conexiones ociosas tras un minuto y duración máxima de 30 minutos. `DB_POOL_MAX_CONNS` solo se incrementa tras verificar límites y concurrencia.
-4. Usar `pgx.QueryExecModeSimpleProtocol`, sin caché de sentencias preparadas del lado del cliente; no cambiar el `search_path`, crear tipos ni ejecutar sentencias de preparación persistentes. Las operaciones que requieran atomicidad usan transacciones explícitas.
-5. Si se configura `reserved_concurrent_executions`, el límite superior aproximado de conexiones de una función es `concurrencia reservada × DB_POOL_MAX_CONNS`; sin reserva, Lambda puede escalar hasta sus cuotas y límites de cuenta. La concurrencia debe acordarse con la capacidad real del pooler antes del despliegue.
+1. Use the Supabase transaction-mode pooler URL stored as an SSM Standard
+   SecureString. The application receives the parameter name in an environment
+   variable and reads it with ssm:GetParameter(WithDecryption=true) at startup.
+   Keep the value only in that Lambda environment's memory. Rotation does not
+   refresh warm environments; recycle them or deploy a new version. Terraform
+   does not read or write secret values, so they are not stored in state.
+2. Do not attach Lambdas to a VPC solely to reach public Supabase; avoid adding
+   a NAT Gateway. Require TLS in the URL, for example sslmode=require.
+3. Configure pgxpool with MinConns=0, MaxConns=1 per environment by default,
+   close idle connections after one minute, and set a 30-minute maximum
+   lifetime. Increase DB_POOL_MAX_CONNS only after checking limits and
+   concurrency.
+4. Use pgx.QueryExecModeSimpleProtocol, with no client-side prepared-statement
+   cache. Do not change search_path, create types, or keep server-side prepared
+   statements. Use explicit transactions where atomicity is required.
+5. If reserved_concurrent_executions is set, the approximate upper bound for a
+   function is reserved concurrency × DB_POOL_MAX_CONNS. Without a reservation,
+   Lambda can scale to its service and account quotas. Agree on concurrency
+   only after checking the pooler's actual capacity.
 
-## Compatibilidad y puntos NO VERIFICADOS
+## Compatibility and unverified items
 
-- **Verificado solo localmente —** PgBouncer 1.24.0 (`pool_mode=transaction`,
-  `max_prepared_statements=0`) accepted the repository's pgx simple-protocol
-  transaction, parameterized SQL, and `INSERT ... ON CONFLICT` probe against a
-  disposable local PostgreSQL 16 container. See
-  [pgbouncer-local-validation.md](../pgbouncer-local-validation.md). Esto no
-  confirma la configuración ni los límites del pooler de Supabase.
-- **NO VERIFICADO —** host, puerto, formato exacto de URL y disponibilidad del pooler transaccional del proyecto Supabase. Se confirma con el connection string del proyecto y una conexión de prueba desde una ejecución efímera en la región prevista.
-- **NO VERIFICADO —** comportamiento del pooler del proyecto con la versión de `pgx` y `QueryExecModeSimpleProtocol`, incluidos `BEGIN/COMMIT` y `INSERT ... ON CONFLICT`. La compatibilidad genérica se comprobó localmente; falta la prueba de integración controlada contra el pooler de staging y verificar que no se filtran transacciones entre conexiones.
-- **NO VERIFICADO —** conexiones máximas permitidas y límites de Lambda/Supabase para el plan activo. Se confirma revisando la pantalla de Database Settings/Pooler y haciendo una prueba de concurrencia gradual, observando errores de conexión antes de fijar la concurrencia reservada.
-- **NO VERIFICADO —** que el endpoint de Supabase permita acceso de salida desde la región elegida sin configuración de red adicional. Se confirma con una invocación Lambda de prueba sin VPC.
+- **Verified locally only:** PgBouncer 1.24.0 with pool_mode=transaction and
+  max_prepared_statements=0 accepted the repository's pgx simple-protocol
+  transaction, parameterized SQL, and INSERT ... ON CONFLICT probe against a
+  disposable PostgreSQL 16 container. This does not verify the project's
+  Supabase pooler configuration or limits.
+- **NOT VERIFIED:** project pooler host, port, URL format, and availability.
+  Confirm them with the project connection string and a short-lived connection
+  test from the target region.
+- **NOT VERIFIED:** project pooler behavior with the pgx version and
+  QueryExecModeSimpleProtocol, including BEGIN/COMMIT and INSERT ... ON
+  CONFLICT. The generic behavior was checked locally; a controlled staging
+  integration test must confirm that transactions do not leak across
+  connections.
+- **NOT VERIFIED:** maximum connections and Lambda/Supabase limits for the
+  active plan. Check Database Settings/Pooler and increase concurrency
+  gradually while watching connection errors.
+- **NOT VERIFIED:** outbound access to the Supabase endpoint from the chosen
+  region without additional networking. Confirm with a test Lambda outside a
+  VPC.
 
-La opción `simple_protocol` se eligió para evitar dependencia de sentencias preparadas del lado servidor en un pooler transaccional; no se presenta como comportamiento confirmado del proyecto hasta pasar esas pruebas.
+Simple protocol avoids depending on server-side prepared statements in a
+transaction pooler. It is not confirmed for this project until the tests above
+pass.
 
-## Consecuencias
+## Consequences
 
-- Sin recursos con coste fijo de red ni base de datos, y con pool por entorno mínimo.
-- La reserva de concurrencia puede proteger Postgres, pero puede throttlear webhooks; si se activa, Polar debe reintentar ante respuestas `429/5xx`.
-- La tabla `processed_payment_events` y `idempotency_keys` son propiedad del esquema gobernado por Flyway; la Lambda solo escribe en ellas.
-
+- No fixed-cost network or database resources are added; each environment uses
+  a minimal pool.
+- Reserved concurrency can protect PostgreSQL but throttle webhooks. If used,
+  Polar must retry 429 and 5xx responses.
+- processed_payment_events and idempotency_keys belong to the Flyway-managed
+  schema; Lambda only writes to them.

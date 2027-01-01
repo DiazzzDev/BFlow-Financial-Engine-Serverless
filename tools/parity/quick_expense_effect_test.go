@@ -45,7 +45,7 @@ func TestQuickExpenseSESFailureDoesNotRollbackMonolithBehavior(t *testing.T) {
 		cleanupQuickWrite(t, ctx, goAdmin, "", goExpenseID, "", key, "", startBalance, startVersion, goStatuses[writeBudgetIDs[0]], goNoticeIDs)
 		restoreBudgetStatuses(t, ctx, goAdmin, goStatuses)
 	})
-	notifier := &persistedNotificationRecorder{database: goAdmin, failBeforeCommit: true}
+	notifier := &persistedNotificationRecorder{failBeforeCommit: true}
 	handler := transactions.NewWriteHandlerWithNotifier(
 		transactions.NewWriteService(transactions.NewWriteRepository(goDB, goDB)),
 		idempotency.Middleware{Pool: goDB}, "expense", nil, notifier)
@@ -66,7 +66,7 @@ func TestQuickExpenseSESFailureDoesNotRollbackMonolithBehavior(t *testing.T) {
 		monoExpenseRows: monoExpenseRows, goExpenseRows: goExpenseRows,
 		startBalance: startBalance, auditMono: auditMono, auditGo: auditGo, path: path,
 	})
-	t.Log("quick-expense persists matching notification, expense, and debit after SES rejection; SES/FCM live delivery NO VERIFICADO")
+	t.Log("quick-expense persists matching notification, expense, and debit after SES rejection; SES live delivery NO VERIFICADO")
 }
 
 type quickExpenseFailureInput struct {
@@ -128,9 +128,6 @@ func assertQuickExpenseFailureEffects(t *testing.T, evidence quickExpenseFailure
 		t.Fatalf("isolated monolith SES rejected count=%d, want %d", got, evidence.rejectedBefore+1)
 	}
 	assertBudgetNotificationRows(t, evidence.ctx, evidence.mono, evidence.monoNoticeIDs, evidence.goAdmin, evidence.goNoticeIDs)
-	if len(evidence.notifier.items) != len(evidence.goNoticeIDs) {
-		t.Fatalf("post-commit notifications dispatched=%d rows=%d", len(evidence.notifier.items), len(evidence.goNoticeIDs))
-	}
 	if evidence.notifier.beforeCommitFailures != len(evidence.goNoticeIDs) {
 		t.Fatalf("simulated Go SES failures=%d, want one for each generated notice (%d)", evidence.notifier.beforeCommitFailures, len(evidence.goNoticeIDs))
 	}
@@ -309,8 +306,6 @@ func restoreBudgetStatuses(t *testing.T, ctx context.Context, pool *pgxpool.Pool
 }
 
 type persistedNotificationRecorder struct {
-	database             *pgxpool.Pool
-	items                []effects.Notification
 	failBeforeCommit     bool
 	beforeCommitFailures int
 }
@@ -320,19 +315,5 @@ func (recorder *persistedNotificationRecorder) BeforeCommit(context.Context, eff
 		recorder.beforeCommitFailures++
 		return nil // monolith logs SES failure and keeps the notification transaction
 	}
-	return nil
-}
-
-func (recorder *persistedNotificationRecorder) Dispatch(ctx context.Context, item effects.Notification) error {
-	var id, userID, kind, title, message string
-	err := recorder.database.QueryRow(ctx, `SELECT id::text,user_id::text,type,title,message FROM notifications WHERE id=$1::uuid`, item.ID).
-		Scan(&id, &userID, &kind, &title, &message)
-	if err != nil {
-		return fmt.Errorf("notification is not committed before dispatch: %w", err)
-	}
-	if id != item.ID || userID != item.UserID || kind != item.Type || title != item.Title || message != item.Message {
-		return fmt.Errorf("committed notification differs from event %s", item.ID)
-	}
-	recorder.items = append(recorder.items, item)
 	return nil
 }

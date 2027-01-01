@@ -1,45 +1,41 @@
-# ADR-0005: propuesta de límite de concurrencia y conexiones
+# ADR-0005: proposed concurrency and connection limits
 
-**Estado: PROPUESTO — no aprobado y sin cambios a Terraform.**
+**Status: PROPOSED — not approved; Terraform is unchanged.**
 
-## Situación actual
+## Current state
 
-Las seis Lambdas de lectura declaran
-`reserved_concurrent_executions = -1` (sin límite reservado por función).
-`DB_POOL_MAX_CONNS` toma `var.db_pool_max_conns`, cuyo valor predeterminado es
-1. Por tanto, para las seis funciones:
-
-```text
-conexiones de lectura = sum(concurrencia máxima por función) × DB_POOL_MAX_CONNS
-                     = concurrencia agregada no acotada en esta configuración × 1
-                     = no hay máximo finito derivable de Terraform
-```
-
-La cuota efectiva de concurrencia de Lambda, el número real de entornos y el
-límite de conexiones del pooler no fueron medidos: **NO VERIFICADO**. Tampoco
-se conoce aquí el consumo concurrente del monolito u otros clientes del
-pooler. No se afirma que la capacidad actual del pooler soporte la carga.
-
-## Propuesta de límite
-
-Como punto inicial sujeto a capacidad real, limitar cada una de las seis
-funciones de lectura a 5 ejecuciones concurrentes y mantener
-`DB_POOL_MAX_CONNS = 1`:
+The six read Lambdas declare reserved_concurrent_executions = -1, meaning no
+per-function reserved limit. DB_POOL_MAX_CONNS uses var.db_pool_max_conns and
+defaults to 1. Therefore:
 
 ```text
-6 funciones × 5 ejecuciones × 1 conexión = 30 conexiones máximas de lectura
+read connections = sum(max concurrency per function) × DB_POOL_MAX_CONNS
+                 = unbounded aggregate concurrency × 1
+                 = no finite maximum can be derived from Terraform
 ```
 
-Comparación con el pooler: **NO VERIFICADO**, porque no se midió su límite ni
-la carga concurrente del monolito. Antes de aprobar/aplicar el valor, medir
-ambos y ajustar con este presupuesto:
+The effective Lambda concurrency quota, actual execution-environment count,
+and pooler connection limit have not been measured: NOT VERIFIED. Concurrent
+monolith and other pooler clients are also unknown. Do not assume the pooler
+can support the current potential load.
+
+## Proposed limit
+
+As an initial value, subject to measured capacity, limit each of the six read
+functions to five concurrent executions and keep DB_POOL_MAX_CONNS = 1:
+
+```text
+6 functions × 5 executions × 1 connection = at most 30 read connections
+```
+
+Pooler capacity is NOT VERIFIED. Before approval or apply, measure both sides
+and keep:
 
 ```text
 C_read × DB_POOL_MAX_CONNS
   ≤ pooler_max_connections - monolith_peak_connections - safety_reserve
 ```
 
-La Lambda de suscripciones también debe incluirse si comparte el pooler; su
-concurrencia máxima debe fijarse o sumarse por separado. Terraform no se toca
-en este cambio; la propuesta solo se incorpora después de medir y aprobar el
-límite.
+Include the subscriptions Lambda if it shares the pooler; set or add its
+maximum concurrency separately. Do not change Terraform in this proposal.
+Apply a limit only after measurement and approval.

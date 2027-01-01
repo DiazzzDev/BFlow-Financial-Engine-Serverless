@@ -26,8 +26,6 @@ const unreadNotificationCountSQL = `
 `
 
 const markNotificationReadSQL = `UPDATE notifications SET "read"=true WHERE id=$1::uuid AND user_id=$2::uuid`
-const upsertDeviceSQL = `INSERT INTO notification_device_tokens(user_id,token,platform,enabled,created_at,updated_at) VALUES($1::uuid,$2,$3,true,now(),now()) ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id,platform=EXCLUDED.platform,enabled=true,updated_at=now()`
-const deleteDeviceSQL = `DELETE FROM notification_device_tokens WHERE token=$1 AND user_id=$2::uuid`
 
 type notificationDatabase interface {
 	pg.Queryer
@@ -87,18 +85,6 @@ func (repository *postgresRepository) UnreadCount(ctx context.Context, userID st
 func (repository *postgresRepository) MarkRead(ctx context.Context, userID, id string) error {
 	if _, err := repository.database.Exec(ctx, markNotificationReadSQL, id, userID); err != nil {
 		return &repositoryError{operation: "mark notification read", cause: err}
-	}
-	return nil
-}
-func (repository *postgresRepository) RegisterDevice(ctx context.Context, userID, token, platform string) error {
-	if _, err := repository.database.Exec(ctx, upsertDeviceSQL, userID, token, platform); err != nil {
-		return &repositoryError{operation: "register notification device", cause: err}
-	}
-	return nil
-}
-func (repository *postgresRepository) UnregisterDevice(ctx context.Context, userID, token string) error {
-	if _, err := repository.database.Exec(ctx, deleteDeviceSQL, token, userID); err != nil {
-		return &repositoryError{operation: "unregister notification device", cause: err}
 	}
 	return nil
 }

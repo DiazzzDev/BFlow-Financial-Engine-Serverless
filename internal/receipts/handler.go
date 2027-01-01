@@ -38,7 +38,6 @@ func NewHandler(service *Service, logger *slog.Logger, notifier effects.Notifier
 // Handle handles a request using this package.
 func (handler *Handler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	ctx = effects.WithBeforeCommitNotifier(ctx, handler.notifier)
-	ctx, _ = effects.WithBatch(ctx)
 	return handler.dispatch.Handle(ctx, event)
 }
 
@@ -99,25 +98,7 @@ func (handler *Handler) discard(ctx context.Context, _ apigw.Request, identity a
 }
 
 func (handler *Handler) audit(ctx context.Context, request apigw.Request, identity apigw.Identity, status int) error {
-	if status < http.StatusBadRequest {
-		handler.dispatchNotifications(ctx)
-	}
 	return handler.service.RecordAudit(ctx, identity.UserID, request.Method, request.Path, status)
-}
-
-func (handler *Handler) dispatchNotifications(ctx context.Context) {
-	if handler.notifier == nil {
-		return
-	}
-	batch := effects.FromContext(ctx)
-	if batch == nil {
-		return
-	}
-	for _, notification := range batch.Drain() {
-		if err := handler.notifier.Dispatch(ctx, notification); err != nil {
-			slog.ErrorContext(ctx, "receipt transaction notification delivery failed", "notification_id", notification.ID, "error", err)
-		}
-	}
 }
 
 func (handler *Handler) mapError(err error) error {

@@ -103,8 +103,7 @@
       "group": "Expenses",
       "method": "PUT",
       "externalEffects": [
-        "SES",
-        "FCM"
+        "SES"
       ],
       "externalEffectDelivery": "NO VERIFICADO",
       "status": "implementada",
@@ -121,8 +120,7 @@
       "group": "Expenses",
       "method": "DELETE",
       "externalEffects": [
-        "SES",
-        "FCM"
+        "SES"
       ],
       "externalEffectDelivery": "NO VERIFICADO",
       "status": "implementada",
@@ -183,8 +181,7 @@
       "group": "Wallet Invitations",
       "method": "POST",
       "externalEffects": [
-        "SES",
-        "FCM"
+        "SES"
       ],
       "status": "implementada",
       "triggersNotifications": true,
@@ -255,14 +252,16 @@
     {
       "group": "Users",
       "method": "POST",
-      "externalEffects": [
-        "Cognito"
-      ],
+      "externalEffects": [],
       "status": "pendiente",
       "triggersNotifications": false,
       "routeV2": "/api/v2/users/me/deletion/cancel",
       "routeV1": "/api/v1/users/me/deletion/cancel",
-      "suggestedFlag": "apiV2PostUsersMeDeletionCancel"
+      "suggestedFlag": "apiV2PostUsersMeDeletionCancel",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestUserExportAndDeletionLifecycleMatchMonolith compares cancellation and duplicate 409 behavior, response, and PostgreSQL state.",
+      "parityRunDate": "2026-12-31"
     },
     {
       "group": "Transfers",
@@ -410,38 +409,6 @@
       "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/receipt_upload_integration_test.go."
     },
     {
-      "group": "Notifications",
-      "method": "POST",
-      "externalEffects": [
-        "FCM"
-      ],
-      "status": "implementada",
-      "triggersNotifications": false,
-      "routeV2": "/api/v2/notifications/devices",
-      "routeV1": "/api/v1/notifications/devices",
-      "suggestedFlag": "apiV2PostNotificationsDevices",
-      "implementationStatus": "implementada",
-      "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/notification_writes_integration_test.go.",
-      "parityRunDate": "2026-12-30"
-    },
-    {
-      "group": "Notifications",
-      "method": "DELETE",
-      "externalEffects": [
-        "FCM"
-      ],
-      "status": "implementada",
-      "triggersNotifications": false,
-      "routeV2": "/api/v2/notifications/devices",
-      "routeV1": "/api/v1/notifications/devices",
-      "suggestedFlag": "apiV2DeleteNotificationsDevices",
-      "implementationStatus": "implementada",
-      "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/notification_writes_integration_test.go.",
-      "parityRunDate": "2026-12-30"
-    },
-    {
       "group": "Gmail Integration",
       "method": "POST",
       "externalEffects": [
@@ -454,8 +421,8 @@
       "suggestedFlag": "apiV2PostIntegrationsGmailSync",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestGmailRoutesMatchMonolithForDisconnectedAccount compares all six routes for a disconnected account."
     },
     {
       "group": "Income",
@@ -535,8 +502,7 @@
       "group": "Expenses",
       "method": "POST",
       "externalEffects": [
-        "SES",
-        "FCM"
+        "SES"
       ],
       "externalEffectDelivery": "NO VERIFICADO",
       "status": "implementada",
@@ -553,8 +519,7 @@
       "group": "Quick Expenses",
       "method": "POST",
       "externalEffects": [
-        "SES",
-        "FCM"
+        "SES"
       ],
       "externalEffectDelivery": "NO VERIFICADO",
       "status": "implementada",
@@ -652,8 +617,8 @@
       "suggestedFlag": "apiV2PostAuthSync",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/auth_sync_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestAuthSyncMatchesMonolith compares HTTP response and user state."
     },
     {
       "group": "Authentication",
@@ -668,7 +633,8 @@
       "suggestedFlag": "apiV2PostAuthSession",
       "implementationStatus": "implementada",
       "parityStatus": "PARCIAL",
-      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "La validación/rechazo se comparó en Docker el 2026-12-31; el flujo positivo Cognito usa fake y requiere prueba del dueño en stage."
     },
     {
       "group": "Authentication",
@@ -683,7 +649,8 @@
       "suggestedFlag": "apiV2PostAuthSessionRestore",
       "implementationStatus": "implementada",
       "parityStatus": "PARCIAL",
-      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "La limpieza de cookies sin refresh se comparó en Docker el 2026-12-31; el refresh exitoso Cognito usa fake y requiere prueba del dueño en stage."
     },
     {
       "group": "Authentication",
@@ -698,7 +665,8 @@
       "suggestedFlag": "apiV2PostAuthSessionLogout",
       "implementationStatus": "implementada",
       "parityStatus": "PARCIAL",
-      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "La limpieza de cookies sin refresh se comparó en Docker el 2026-12-31; revocar un refresh token requiere prueba del dueño en stage."
     },
     {
       "group": "Authentication",
@@ -713,7 +681,8 @@
       "suggestedFlag": "apiV2PostAuthPassword",
       "implementationStatus": "implementada",
       "parityStatus": "PARCIAL",
-      "parityEvidence": "El caso negativo se compara con el monolito en Docker; la ruta exitosa con Cognito se verifica con fake y requiere prueba del dueño en stage."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "La validación de password se comparó en Docker el 2026-12-31; establecer password en Cognito requiere prueba del dueño en stage."
     },
     {
       "group": "Wallets",
@@ -768,8 +737,8 @@
       "suggestedFlag": "apiV2GetUsersMe",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/users_profile_integration_test.go.",
-      "parityRunDate": "2026-12-30"
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestUserProfileGetAndPatchMatchMonolith compares profile responses and database state.",
+      "parityRunDate": "2026-12-31"
     },
     {
       "group": "Users",
@@ -779,7 +748,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/users/me",
       "routeV1": "/api/v1/users/me",
-      "suggestedFlag": "apiV2DeleteUsersMe"
+      "suggestedFlag": "apiV2DeleteUsersMe",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestUserExportAndDeletionLifecycleMatchMonolith compares deletion request and duplicate 409 behavior, response, email attempt, and PostgreSQL state.",
+      "parityRunDate": "2026-12-31"
     },
     {
       "group": "Users",
@@ -792,8 +765,8 @@
       "suggestedFlag": "apiV2PatchUsersMe",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/users_profile_integration_test.go.",
-      "parityRunDate": "2026-12-30"
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestUserProfileGetAndPatchMatchMonolith compares profile responses and database state.",
+      "parityRunDate": "2026-12-31"
     },
     {
       "group": "Users",
@@ -1039,7 +1012,11 @@
       "triggersNotifications": false,
       "routeV2": "/api/v2/users/me/export",
       "routeV1": "/api/v1/users/me/export",
-      "suggestedFlag": "apiV2GetUsersMeExport"
+      "suggestedFlag": "apiV2GetUsersMeExport",
+      "implementationStatus": "implementada",
+      "parityStatus": "EJECUTADA_EN_DOCKER",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestUserExportAndDeletionLifecycleMatchMonolith compares JSON scope and download headers.",
+      "parityRunDate": "2026-12-31"
     },
     {
       "group": "Financial History",
@@ -1246,8 +1223,8 @@
       "suggestedFlag": "apiV2GetIntegrationsGmailStatus",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestGmailRoutesMatchMonolithForDisconnectedAccount compares all six routes for a disconnected account."
     },
     {
       "group": "Gmail Integration",
@@ -1262,8 +1239,8 @@
       "suggestedFlag": "apiV2GetIntegrationsGmailImports",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestGmailRoutesMatchMonolithForDisconnectedAccount compares all six routes for a disconnected account."
     },
     {
       "group": "Gmail Integration",
@@ -1278,8 +1255,8 @@
       "suggestedFlag": "apiV2GetIntegrationsGmailConnect",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestGmailRoutesMatchMonolithForDisconnectedAccount compares all six routes for a disconnected account."
     },
     {
       "group": "Gmail Integration",
@@ -1294,8 +1271,8 @@
       "suggestedFlag": "apiV2GetIntegrationsGmailCallback",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestGmailRoutesMatchMonolithForDisconnectedAccount compares all six routes for a disconnected account."
     },
     {
       "group": "Storage",
@@ -1480,8 +1457,8 @@
       "suggestedFlag": "apiV2DeleteIntegrationsGmail",
       "implementationStatus": "implementada",
       "parityStatus": "EJECUTADA_EN_DOCKER",
-      "parityRunDate": "2026-12-30",
-      "parityEvidence": "Successful isolated Docker parity run on 2026-12-30; case detected in internal/parity/gmail_integration_test.go."
+      "parityRunDate": "2026-12-31",
+      "parityEvidence": "Successful isolated Docker parity run on 2026-12-31; TestGmailRoutesMatchMonolithForDisconnectedAccount compares all six routes for a disconnected account."
     }
   ]
 }

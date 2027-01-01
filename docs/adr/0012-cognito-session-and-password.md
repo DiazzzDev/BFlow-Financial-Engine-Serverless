@@ -30,5 +30,5 @@ receive 403 and must use the current-password flow.
 
 Session and password behavior is covered with fakes. No live Cognito call,
 deployed API Gateway authorizer, or AWS IAM policy was exercised; those remain
-**NO VERIFICADO**. Terraform was validated locally only; never apply it as part
+**NOT VERIFIED**. Terraform was validated locally only; never apply it as part
 of this slice.

@@ -2,19 +2,35 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 5
   - package-ecosystem: gomod
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
-  - package-ecosystem: terraform
-    directory: /terraform
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /tools/pgbouncer
+    target-branch: develop
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 5
+  - package-ecosystem: devcontainers
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5

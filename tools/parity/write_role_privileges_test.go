@@ -47,7 +47,6 @@ func TestWriteRoleHasOnlyRequiredTablePrivileges(t *testing.T) {
 		"transfer":                   {"SELECT", "INSERT"},
 		"recurring_transactions":     {"SELECT", "INSERT", "UPDATE", "DELETE"},
 		"notifications":              {"SELECT", "INSERT", "UPDATE"},
-		"notification_device_tokens": {"SELECT", "INSERT", "UPDATE", "DELETE"},
 		"audit_records":              {"INSERT"},
 		"idempotency_keys":           {"SELECT", "INSERT", "DELETE"},
 		"shedlock":                   {"SELECT", "INSERT", "UPDATE"},

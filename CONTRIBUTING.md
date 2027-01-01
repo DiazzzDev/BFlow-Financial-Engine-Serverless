@@ -5,9 +5,9 @@ Thank you for contributing.
 ## Guidelines
 
 - Keep pull requests focused and explain the behavior change.
-- Follow the existing Go, Terraform, and workflow conventions.
+- Follow the existing Go and application workflow conventions.
 - Include tests for changed behavior and update relevant documentation.
-- Never commit credentials, local Terraform state, generated Lambda ZIPs, or production data.
+- Never commit credentials, generated Lambda ZIPs, or production data.
 
 ## Checks
 
@@ -19,15 +19,12 @@ docker compose run --rm test
 docker compose down
 ```
 
-Run Terraform formatting and validation without using the remote backend:
-
-```powershell
-terraform -chdir=terraform fmt -check -recursive
-terraform -chdir=terraform init -backend=false
-terraform -chdir=terraform validate
-```
-
-GitHub Actions also runs `go vet`, `golangci-lint`, `govulncheck`, Lambda packaging, migration-grant checks, Semgrep, Trivy, and Gitleaks. Changes to API behavior should include isolated parity coverage where the harness supports that route.
+GitHub Actions in this repository runs Go tests and quality checks, Lambda
+package validation, migration-grant checks, Semgrep, Trivy, and Gitleaks.
+Terraform formatting, validation, security scans, and deployment are owned by
+[BFlow-Infrastructure](https://github.com/DiazzzDev/BFlow-Infrastructure).
+Changes to API behavior should include isolated parity coverage where the
+harness supports that route.
 
 ## Pull requests
 

@@ -61,7 +61,6 @@ func NewWriteHandlerWithCSVImport(config WriteHandlerConfig) *WriteHandler {
 // Handle handles a request using this package.
 func (handler *WriteHandler) Handle(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
 	ctx = effects.WithBeforeCommitNotifier(ctx, handler.notifier)
-	ctx, _ = effects.WithBatch(ctx)
 	return handler.dispatch.Handle(ctx, event)
 }
 
@@ -83,36 +82,17 @@ func (handler *WriteHandler) routes() map[string]apigw.Route {
 	}
 	if handler.kind == "expense" && handler.csvImport != nil {
 		routes["POST /api/v1/import/csv"] = apigw.Route{Middleware: []apigw.Middleware{resolve}, MessageKey: "transactionImport.processed",
-			Handle: handler.importCSV, MapError: handler.mapError, After: func(ctx context.Context, _ apigw.Request, _ apigw.Identity, status int) error {
-				handler.dispatchNotifications(ctx, status)
-				return nil
-			}}
+			Handle: handler.importCSV, MapError: handler.mapError}
 	}
 	return routes
 }
 
 func (handler *WriteHandler) audit(resource string) apigw.AfterResponse {
 	return func(ctx context.Context, request apigw.Request, identity apigw.Identity, status int) error {
-		handler.dispatchNotifications(ctx, status)
 		if identity.UserID == "" {
 			return nil
 		}
 		return handler.service.RecordAudit(ctx, identity.UserID, request.Method, request.Path, resource, status)
-	}
-}
-
-func (handler *WriteHandler) dispatchNotifications(ctx context.Context, status int) {
-	if handler.notifier == nil || status >= http.StatusBadRequest {
-		return
-	}
-	batch := effects.FromContext(ctx)
-	if batch == nil {
-		return
-	}
-	for _, notification := range batch.Drain() {
-		if err := handler.notifier.Dispatch(ctx, notification); err != nil {
-			slog.ErrorContext(ctx, "post-commit notification delivery failed", "notification_id", notification.ID, "error", err)
-		}
 	}
 }
 

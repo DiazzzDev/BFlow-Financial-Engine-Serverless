@@ -103,9 +103,7 @@ var messages = map[string]map[string]string{
 		"en": "Unread count retrieved.",
 		"es": "Conteo de no leídas obtenido.",
 	},
-	"notification.markedRead":          {"en": "Notification marked as read.", "es": "Notificación marcada como leída."},
-	"notification.device.registered":   {"en": "Device registered for notifications.", "es": "Dispositivo registrado para notificaciones."},
-	"notification.device.unregistered": {"en": "Device removed from notifications.", "es": "Dispositivo eliminado de las notificaciones."},
+	"notification.markedRead": {"en": "Notification marked as read.", "es": "Notificación marcada como leída."},
 	"wallet.list.retrieved": {
 		"en": "Wallets retrieved successfully.",
 		"es": "Billeteras obtenidas.",

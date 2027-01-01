@@ -23,7 +23,7 @@ type qDHTTPHandler interface {
 	Handle(context.Context, events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error)
 }
 
-func assertQDEndpointParity(t *testing.T, handler qDHTTPHandler, method, path, routeKey, query, body, subject string, pathParameters map[string]string, headers map[string]string, normalize ...func(map[string]any)) {
+func assertQDEndpointParity(t *testing.T, handler qDHTTPHandler, method, path, routeKey, query, body, subject string, pathParameters map[string]string, headers map[string]string, normalize ...func(map[string]any)) (http.Header, events.APIGatewayV2HTTPResponse) {
 	t.Helper()
 	baseURL := strings.TrimRight(os.Getenv("MONOLITH_BASE_URL"), "/")
 	issuer, clientID, keyPath := os.Getenv("PARITY_ISSUER_URI"), os.Getenv("PARITY_CLIENT_ID"), os.Getenv("PARITY_PRIVATE_KEY_PATH")
@@ -94,7 +94,7 @@ func assertQDEndpointParity(t *testing.T, handler qDHTTPHandler, method, path, r
 		t.Fatalf("Set-Cookie headers differ for %s %s: monolith=%v Go=%v", method, path, normalizeParityCookies(monolithCookies), normalizeParityCookies(goResponse.Cookies))
 	}
 	if len(monolithBody) == 0 && goResponse.Body == "" {
-		return
+		return monolithResponse.Header, goResponse
 	}
 	var monolithJSON, goJSON map[string]any
 	if err := json.Unmarshal(monolithBody, &monolithJSON); err != nil {
@@ -116,6 +116,7 @@ func assertQDEndpointParity(t *testing.T, handler qDHTTPHandler, method, path, r
 		goBody, _ := json.Marshal(goJSON)
 		t.Fatalf("JSON differs for %s %s:\nmonolith: %s\nGo:       %s", method, path, monolithBody, goBody)
 	}
+	return monolithResponse.Header, goResponse
 }
 
 func parityTestSourceIP(method, path, subject string) string {

@@ -147,11 +147,10 @@ func createBudgetAlert(ctx context.Context, tx idempotency.Transaction, userID, 
 	}
 	var notification effects.Notification
 	err := tx.QueryRow(ctx, insertBudgetNotificationSQL, userID, "BUDGET_"+status, title, message).Scan(
-		&notification.ID, &notification.UserID, &notification.Type, &notification.Title, &notification.Message)
+		&notification.ID, &notification.UserID, &notification.Type, &notification.Message)
 	if err != nil {
 		return fmt.Errorf("insert budget notification: %w", err)
 	}
-	effects.Add(ctx, notification)
 	if err := effects.BeforeCommit(ctx, notification); err != nil {
 		return fmt.Errorf("send budget alert email before commit: %w", err)
 	}
@@ -177,11 +176,10 @@ func insertBudgetSuccess(ctx context.Context, tx idempotency.Transaction, userID
 	var notification effects.Notification
 	err := tx.QueryRow(ctx, insertBudgetNotificationSQL, userID, "BUDGET_SUCCESS", "Budget Completed!",
 		"You successfully stayed within your budget").Scan(
-		&notification.ID, &notification.UserID, &notification.Type, &notification.Title, &notification.Message)
+		&notification.ID, &notification.UserID, &notification.Type, &notification.Message)
 	if err != nil {
 		return fmt.Errorf("insert budget success notification: %w", err)
 	}
-	effects.Add(ctx, notification)
 	if err := effects.BeforeCommit(ctx, notification); err != nil {
 		return fmt.Errorf("send budget completion email before commit: %w", err)
 	}
@@ -196,12 +194,11 @@ func insertGroupBudgetNotifications(ctx context.Context, tx idempotency.Transact
 	defer rows.Close()
 	for rows.Next() {
 		var notification effects.Notification
-		if err := rows.Scan(&notification.ID, &notification.UserID, &notification.Type, &notification.Title, &notification.Message); err != nil {
+		if err := rows.Scan(&notification.ID, &notification.UserID, &notification.Type, &notification.Message); err != nil {
 			return fmt.Errorf("scan group budget notification: %w", err)
 		}
 		notification.WalletName, notification.BudgetLimit = walletName, budget.Amount
 		notification.Spent, notification.Percentage = spent, percentage
-		effects.Add(ctx, notification)
 		if err := effects.BeforeCommit(ctx, notification); err != nil {
 			return fmt.Errorf("send group budget email before commit: %w", err)
 		}
