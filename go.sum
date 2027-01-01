@@ -38,8 +38,8 @@ github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.4 h1:5kVkj+fL4QU++Y/eR
 github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.4/go.mod h1:pkZCFq0quMJaYKB9Yrt/zagJUvxCDj6tawiLu3DVw7Q=
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.38.0 h1:Nz9WltbMWYjdToRqG4hXAEPzf/UVI7qgqcI5nimJr+w=
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.38.0/go.mod h1:XUFz1JwejDI6wpMZ1hkBd4wWQbsoi4whFbU4zgyJAgw=
-github.com/aws/aws-sdk-go-v2/service/sqs v1.52.10 h1:ojdbdSOuwvVqcY+yfFO7Kz9Qow7brLZCALVBhorjUv8=
-github.com/aws/aws-sdk-go-v2/service/sqs v1.52.10/go.mod h1:zPf8oFenYL6wvZ8izCh+fzFsSwpNNIBQP965awjBaXQ=
+github.com/aws/aws-sdk-go-v2/service/sqs v1.55.3 h1:tIpTVpNlAu5GnS1ARtHcDtPcZuh5r8cNrZrcq+vZOps=
+github.com/aws/aws-sdk-go-v2/service/sqs v1.55.3/go.mod h1:6MDgChPCCEQDi/xJ5lEj+Lt/W5Lmf2oovfX3tcj4mTM=
 github.com/aws/aws-sdk-go-v2/service/ssm v1.54.4 h1:TJwizmS7V5/FBS1gVaCaqVczmurC1Pt8ecS48C6TqUE=
 github.com/aws/aws-sdk-go-v2/service/ssm v1.54.4/go.mod h1:qs3TBNpFEnVubl0WL3jruj7NJMF1RCAPEPQ1f+fLTBE=
 github.com/aws/aws-sdk-go-v2/service/sso v1.25.1 h1:8JdC7Gr9NROg1Rusk25IcZeTO59zLxsKgE0gkh5O6h0=
